@@ -31,9 +31,10 @@ About 1,370 added lines over 15 files:
 - **Headless campaigns.** `--nogui` now works with `--campaign` and `--load`. Story screens are skipped, and the process exits when the campaign or loaded game ends instead of sitting at a menu nobody can see.
 - **`data/lua/wesnoth_bench.lua`**, loaded for every scenario. At scenario start it hands every human side to the agent and reports scenario starts (army and gold), unit deaths, and results to the harness.
 - **`data/ai/lua/wesnoth_bench_stage.lua`**, the agent side's only AI stage. Each turn it sends the visible state, runs one command, and repeats until `end_turn`. It uses the game's own action functions, so every move, attack, recruit and recall follows the normal rules.
-- **Fixes so the run is the one asked for.** `--campaign-difficulty` is honored on the headless path (upstream ignored it there, so every earlier run played on the default level), and a level the campaign lacks is an error. `WESNOTH_BENCH_SEED` seeds the engine's other random sources, so traits and names repeat with the seed.
+- **Fixes so the run is the one asked for.** `--campaign-difficulty` is honored on the headless path (upstream ignored it there, so every earlier run played on the default level), and a level the campaign lacks is an error. `WESNOTH_BENCH_SEED` seeds the engine's other random sources, so a seed replays the same game. Upstream `--rng-seed` only calls `srand`. The engine's default generator seeded itself from the OS (`random.cpp`), and the built-in AI plans its turns with that generator, so before this fix the enemy AI played differently every run whatever the seed (tested: identical traces on repeat, different with another seed).
+- **Run isolation.** Each run gets its own preferences and cache folders. Shared ones let concurrent runs with different add-on sets read each other's cached game data.
 - **Human-equivalent behavior.** The agent's moves stop when an enemy comes into view, as a human's do (the AI move action normally keeps going). `wesnoth.agent_dialog_weapon` returns the weapon the attack dialog preselects for a human, using the same rule as `mouse_events.cpp`. Story screens and map labels are captured in C++ for the harness to show.
-- **The agent's side counts as the player.** The engine hands the agent's side to its AI controller, and its victory check only treats *human* sides as the player. Without the fix, killing the last enemy leader in an ordinary scenario scored as a defeat, and a scenario with `victory_when_enemies_defeated=no` was lost the moment no enemy leader was left. Checked both ways on Dead Water scenario 12: defeat without the fix, victory with it. The South Guard's old baseline "defeat on turn 8" was this bug.
+- **The agent's side counts as the player.** The engine hands the agent's side to its AI controller, and its victory check only treats *human* sides as the player. Without the fix, killing the last enemy leader in an ordinary scenario scored as a defeat, and a scenario with `victory_when_enemies_defeated=no` was lost the moment no enemy leader was left. Checked both ways on Dead Water scenario 12: defeat without the fix, victory with it.
 - **Level-up choices go to the agent.** For AI sides the engine picks advancements at random. The hook asks the agent first (with each option's stats) and leaves the unit only the chosen advancement.
 - **Turn cap for scenarios with no turn limit.** After turn 100 the run stops and is recorded as `turn_cap`. It is not set as the game's own turn limit, because that would pay early-finish bonus gold the campaign never pays. The model sees the cap in its view and in the system prompt.
 
@@ -102,11 +103,13 @@ About 38 scenarios from 4 authors. The cutoff fits models trained through mid-20
 
 | Campaign | Built-in AI result |
 |---|---|
-| Where The Waters Fell | wins scenarios 1 to 3, then loses scenario 4 on time (turn 51 of 50) |
-| Not Born to Die | wins scenario 1 on turn 10, loses scenario 2 on turn 4 |
-| Echoes of Parthyn | loses scenario 1 on turn 14 of 18 |
-| Father and Sons | loses scenario 1 on turn 2 (charges its leader into the gryphons) |
+| Where The Waters Fell | wins all 4 scenarios (137 units lost) |
+| Echoes of Parthyn | wins scenarios 1 to 3, loses 4 on turn 15 of 22 |
+| Father and Sons | loses scenario 1 on time (turn 11 of 10) |
+| Not Born to Die | loses scenario 1 on turn 11 (no turn limit; 16 units lost) |
 | Blossom & Autumn Moon | wanders scenario 1, an escape maze with no turn limit, until the turn cap |
+
+The built-in AI finishing Where The Waters Fell on the easiest level suggests scoring the held-out set on a harder level.
 
 Running them is what exposed the victory-check and level-up bugs above. Before those fixes, Father and Sons and Blossom & Autumn Moon ended in a false defeat on turn 1.
 
@@ -141,10 +144,10 @@ Running them is what exposed the victory-check and level-up bugs above. Before t
 - the summary records `replies_by_other_model`, `forced_end_turns` and `choices`
 - no saving or reloading, for every model, ironman style
 
-**Tests.** `tests/test_fairness.py` checks the above against ground truth from debug-only commands. It has 48 checks, and they all pass:
+**Tests.** `tests/test_fairness.py` checks the above against ground truth from debug-only commands. It has 50 checks, and they all pass:
 - debug commands refused in a normal run, command injection
 - hidden units by engine id and alias, fogged villages, no engine counters in the state
-- difficulty and seed, missing difficulty levels
+- difficulty and seed, missing difficulty levels, the same seed replaying the same game (enemy AI included)
 - speaker names, dialogue from the middle of a reply, dialogue with no speaker, choices and their record
 - recruit aliases, enemy move range, preview rules, and the default weapon re-derived independently from the engine's rule
 - attack scoring: a killing attack is scored, a refused one is not, and a blow that ends the scenario is scored
@@ -172,15 +175,17 @@ All of it comes from engine messages, so no model judges anything.
 
 ## Baselines
 
-`--policy baseline` gives the agent's side to Wesnoth's own default AI (RCA). That gives a zero-cost reference with no human players, and a full campaign runs in seconds. Results at difficulty 1 (the easiest level), seed 1:
+`--policy baseline` gives the agent's side to Wesnoth's own default AI (RCA). That gives a zero-cost reference with no human players, and a full campaign runs in seconds. Results at difficulty 1 (the easiest level), seed 1, reproducible:
 
 | Campaign | Built-in AI result |
 |---|---|
-| Two Brothers | wins scenarios 1 and 2 (8 units lost, 26 kills), then loses scenario 3 on time (turn 31 of 30) |
+| Two Brothers | wins scenarios 1 and 2, then loses scenario 3 on time (turn 31 of 30) |
 | The South Guard | loses scenario 1 on time (turn 25 of 24) |
-| Heir to the Throne | loses scenario 1 on time (turn 17 of 16) |
+| Heir to the Throne | loses scenario 1 on turn 4 when Delfador dies |
 
 Earlier numbers in this file were played on the default level, because the engine ignored `--campaign-difficulty`, and some were false defeats from the victory-check bug. Both are fixed.
+
+**Why it runs out the clock.** The built-in AI scores fights and villages; it never reads the objectives. In Two Brothers 3 it killed the orc leader and everything near by turn 10, then nothing died for 21 turns: it never killed the dark sorcerer who carries the cell key, and Arvith never walked to the cell. In The South Guard 1 it killed three bandits by turn 6 and then held position for 19 turns without going to the river fort or after Urza Mathin.
 
 The built-in AI is built for open multiplayer battles. Campaign scenarios have specific goals: escape, hold out, protect a unit, or kill one named enemy. The generic AI ignores those, so it sets a low floor. Reading and acting on the objectives is part of what the benchmark measures.
 
@@ -190,7 +195,7 @@ Working and tested:
 - headless campaigns
 - the agent bridge
 - carryover between scenarios (checked with a test-only shortcut)
-- the fairness suite (48 checks)
+- the fairness suite (50 checks)
 - all five held-out campaigns
 - the baseline runner
 - attack scoring

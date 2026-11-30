@@ -117,6 +117,10 @@ class WesnothEnv:
         if self.seed is not None:
             # Seeds the engine's other random sources (unit traits, names) so a seed replays the same game.
             env["WESNOTH_BENCH_SEED"] = str(self.seed)
+        # Each run gets its own preferences and cache folders. Shared ones let one run's saved
+        # preferences or cached game data (built with a different add-on set) leak into another.
+        env["XDG_CONFIG_HOME"] = str(self.tmp / "config")
+        env["XDG_CACHE_HOME"] = str(self.tmp / "cache")
         env.setdefault("SDL_VIDEODRIVER", "dummy")
         env.setdefault("SDL_AUDIODRIVER", "dummy")
         self._log = open(self.log_path, "w")

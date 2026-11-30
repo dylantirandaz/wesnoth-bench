@@ -1433,6 +1433,32 @@ index b41f7802..531f19e7 100644
  		// Combine all the [story] tags into a single config. Handle this here since
  		// storyscreen::controller doesn't have a default constructor.
  		config cfg;
+diff --git a/src/random.cpp b/src/random.cpp
+index 204dd67f..2adbe69c 100644
+--- a/src/random.cpp
++++ b/src/random.cpp
+@@ -17,6 +17,7 @@
+ #include "log.hpp"
+ 
+ #include <boost/random/random_device.hpp>
++#include <cstdlib>
+ 
+ #include <cassert>
+ #include <limits>
+@@ -41,6 +42,13 @@ namespace {
+ 			/* Note: do not replace this with std::random_device.
+ 			 * @cbeck88 told in IRC (2016-10-16) that std::random_device
+ 			 * is very poorly implemented in MinGW. */
++			// Wesnoth Bench: with WESNOTH_BENCH_SEED set, seed from it. The AI plans its turns outside the
++			// synced context and draws from this generator, so without this a fixed seed still gave
++			// a different enemy AI every run.
++			if(const char* bench_seed = std::getenv("WESNOTH_BENCH_SEED")) {
++				gen_.seed(static_cast<uint32_t>(std::strtoul(bench_seed, nullptr, 10)) ^ 0x9E3779B9u);
++				return;
++			}
+ 			boost::random_device entropy_source;
+ 			gen_.seed(entropy_source());
+ 		}
 diff --git a/src/scripting/game_lua_kernel.cpp b/src/scripting/game_lua_kernel.cpp
 index a8f27489..03b3eb04 100644
 --- a/src/scripting/game_lua_kernel.cpp

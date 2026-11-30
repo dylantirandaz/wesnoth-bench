@@ -116,6 +116,15 @@ try:
     check(m is None or m.kind == "exit", "a difficulty level the campaign lacks is an error, not a silent fallback")
 finally:
     env.close()
+from wesnoth_bench.agent import run_baseline
+import tempfile
+def baseline_trace(seed):
+    out = Path(tempfile.mkdtemp()) / "t.jsonl"
+    run_baseline(RunConfig(campaign="The_South_Guard", difficulty=1, seed=seed, trace_path=out))
+    return [l for l in out.read_text().splitlines() if '"summary"' not in l]
+a, b, c = baseline_trace(1), baseline_trace(1), baseline_trace(2)
+check(a == b, "the same seed replays the same game, enemy AI included")
+check(a != c, "a different seed gives a different game")
 check(traits[7][0] == traits[7][1], "the same seed gives the same unit traits")
 check(traits[7][0] != traits[8][0], "a different seed gives different unit traits")
 check(any(t for _, t in traits[7][0]), "unit traits are shown")
