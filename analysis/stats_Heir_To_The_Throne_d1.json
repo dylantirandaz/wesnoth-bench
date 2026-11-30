@@ -1,0 +1,280 @@
+[
+ {
+  "scenario": "01_The_Elves_Besieged",
+  "max_turns": 14,
+  "units": 2,
+  "recall": 0,
+  "enemies_seen": 3,
+  "map": "33x51",
+  "obs_chars_full": 7662,
+  "obs_chars_no_map": 1897
+ },
+ {
+  "scenario": "02_Blackwater_Port",
+  "max_turns": 12,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "35x30",
+  "obs_chars_full": 5504,
+  "obs_chars_no_map": 1737
+ },
+ {
+  "scenario": "03_The_Isle_of_Alduin",
+  "max_turns": 25,
+  "units": 2,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "34x45",
+  "obs_chars_full": 6473,
+  "obs_chars_no_map": 1194
+ },
+ {
+  "scenario": "04_The_Bay_of_Pearls",
+  "max_turns": 24,
+  "units": 1,
+  "recall": 0,
+  "enemies_seen": 5,
+  "map": "32x40",
+  "obs_chars_full": 5989,
+  "obs_chars_no_map": 1491
+ },
+ {
+  "scenario": "05a_Muff_Malals_Peninsula",
+  "max_turns": 24,
+  "units": 2,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "27x31",
+  "obs_chars_full": 4272,
+  "obs_chars_no_map": 1163
+ },
+ {
+  "scenario": "05b_Isle_of_the_Damned",
+  "max_turns": 26,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 2,
+  "map": "33x40",
+  "obs_chars_full": 6450,
+  "obs_chars_no_map": 1829
+ },
+ {
+  "scenario": "06_The_Siege_of_Elensefar",
+  "max_turns": 36,
+  "units": 2,
+  "recall": 0,
+  "enemies_seen": 2,
+  "map": "25x45",
+  "obs_chars_full": 5329,
+  "obs_chars_no_map": 1292
+ },
+ {
+  "scenario": "07_Crossroads",
+  "max_turns": 32,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 2,
+  "map": "40x30",
+  "obs_chars_full": 5608,
+  "obs_chars_no_map": 1376
+ },
+ {
+  "scenario": "08_The_Princess_of_Wesnoth",
+  "max_turns": 28,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "43x41",
+  "obs_chars_full": 7501,
+  "obs_chars_no_map": 1516
+ },
+ {
+  "scenario": "09_The_Valley_of_Death",
+  "max_turns": 12,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 3,
+  "map": "42x50",
+  "obs_chars_full": 8947,
+  "obs_chars_no_map": 1909
+ },
+ {
+  "scenario": "10_Gryphon_Mountain",
+  "max_turns": 24,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 5,
+  "map": "24x39",
+  "obs_chars_full": 5297,
+  "obs_chars_no_map": 1860
+ },
+ {
+  "scenario": "11_The_Ford_of_Abez",
+  "max_turns": 24,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 8,
+  "map": "44x34",
+  "obs_chars_full": 7327,
+  "obs_chars_no_map": 2175
+ },
+ {
+  "scenario": "12_Northern_Winter",
+  "max_turns": 32,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 2,
+  "map": "40x40",
+  "obs_chars_full": 7153,
+  "obs_chars_no_map": 1671
+ },
+ {
+  "scenario": "13_The_Dwarven_Doors",
+  "max_turns": 22,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 3,
+  "map": "29x45",
+  "obs_chars_full": 6406,
+  "obs_chars_no_map": 1817
+ },
+ {
+  "scenario": "14_Plunging_into_the_Darkness",
+  "note": "no decision (exit)"
+ },
+ {
+  "scenario": "15_The_Lost_General",
+  "max_turns": 46,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "38x30",
+  "obs_chars_full": 5211,
+  "obs_chars_no_map": 1165
+ },
+ {
+  "scenario": "16_Hasty_Alliance",
+  "max_turns": 24,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 8,
+  "map": "19x20",
+  "obs_chars_full": 4068,
+  "obs_chars_no_map": 2409
+ },
+ {
+  "scenario": "17_Sceptre_of_Fire",
+  "max_turns": 41,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "48x73",
+  "obs_chars_full": 12703,
+  "obs_chars_no_map": 1320
+ },
+ {
+  "scenario": "18_A_Choice_Must_Be_Made",
+  "max_turns": 27,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 2,
+  "map": "38x53",
+  "obs_chars_full": 8483,
+  "obs_chars_no_map": 1700
+ },
+ {
+  "scenario": "19a_Snow_Plains",
+  "max_turns": 40,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "31x38",
+  "obs_chars_full": 5583,
+  "obs_chars_no_map": 1404
+ },
+ {
+  "scenario": "19b_Swamp_Of_Dread",
+  "max_turns": 30,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 5,
+  "map": "34x33",
+  "obs_chars_full": 6328,
+  "obs_chars_no_map": 2333
+ },
+ {
+  "scenario": "19c_Cliffs_of_Thoria",
+  "max_turns": 50,
+  "units": 5,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "55x22",
+  "obs_chars_full": 5773,
+  "obs_chars_no_map": 1506
+ },
+ {
+  "scenario": "20a_North_Elves",
+  "max_turns": 20,
+  "units": 5,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "80x38",
+  "obs_chars_full": 11703,
+  "obs_chars_no_map": 1791
+ },
+ {
+  "scenario": "20b_Underground_Channels",
+  "max_turns": 50,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "50x35",
+  "obs_chars_full": 7198,
+  "obs_chars_no_map": 1261
+ },
+ {
+  "scenario": "21_Elven_Council",
+  "max_turns": 28,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 3,
+  "map": "45x37",
+  "obs_chars_full": 7411,
+  "obs_chars_no_map": 1734
+ },
+ {
+  "scenario": "22_Return_to_Wesnoth",
+  "max_turns": 28,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 3,
+  "map": "45x37",
+  "obs_chars_full": 7411,
+  "obs_chars_no_map": 1734
+ },
+ {
+  "scenario": "23_Test_of_the_Clans",
+  "max_turns": 39,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 4,
+  "map": "86x58",
+  "obs_chars_full": 17982,
+  "obs_chars_no_map": 2108
+ },
+ {
+  "scenario": "24_Battle_for_Wesnoth",
+  "max_turns": 60,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 4,
+  "map": "42x25",
+  "obs_chars_full": 5641,
+  "obs_chars_no_map": 1878
+ },
+ {
+  "scenario": "25_HttT_Epilogue",
+  "note": "no decision (exit)"
+ }
+]

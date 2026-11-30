@@ -1,0 +1,46 @@
+[
+ {
+  "scenario": "01_Rooting_Out_a_Mage",
+  "max_turns": 18,
+  "units": 10,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "38x30",
+  "obs_chars_full": 6618,
+  "obs_chars_no_map": 2572
+ },
+ {
+  "scenario": "02_The_Chase",
+  "max_turns": 24,
+  "units": 2,
+  "recall": 0,
+  "enemies_seen": 9,
+  "map": "19x53",
+  "obs_chars_full": 6130,
+  "obs_chars_no_map": 2425
+ },
+ {
+  "scenario": "03_Guarded_Castle",
+  "max_turns": 24,
+  "units": 1,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "37x31",
+  "obs_chars_full": 4825,
+  "obs_chars_no_map": 756
+ },
+ {
+  "scenario": "04_Return_to_the_Village",
+  "max_turns": 24,
+  "units": 1,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "26x31",
+  "obs_chars_full": 3807,
+  "obs_chars_no_map": 794
+ },
+ {
+  "scenario": "05_Epilogue",
+  "note": "no decision (exit)"
+ }
+]
