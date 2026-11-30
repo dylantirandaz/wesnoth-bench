@@ -1,0 +1,734 @@
+diff --git a/data/ai/lua/wesnoth_bench_stage.lua b/data/ai/lua/wesnoth_bench_stage.lua
+new file mode 100644
+index 00000000..c30d569d
+--- /dev/null
++++ b/data/ai/lua/wesnoth_bench_stage.lua
+@@ -0,0 +1,306 @@
++-- Wesnoth Bench: the agent's turn. Runs as the only AI stage of the agent's side.
++--
++-- Loop: send the visible game state to the harness, read one command, carry it
++-- out with the game's own AI action functions, repeat until the agent ends the turn.
++-- Everything the agent sees is what a human player of that side could see
++-- (fog and shroud respected). Hidden evaluation data goes under "_eval" and the
++-- harness strips it before the agent sees anything.
++
++local json = wesnoth.dofile 'lua/wesnoth_bench_json.lua'
++
++local side_number = wesnoth.current.side
++local side = wesnoth.sides[side_number]
++local map = wesnoth.current.map
++local MAX_COMMANDS = 500           -- safety valve against a stuck agent within one turn
++
++local function loc_key(x, y) return x .. ',' .. y end
++
++local function visible_to_agent(x, y)
++	return not wesnoth.sides.is_fogged(side_number, {x, y})
++		and not wesnoth.sides.is_shrouded(side_number, {x, y})
++end
++
++local function attack_list(u)
++	local out = {}
++	for i, a in ipairs(u.attacks) do
++		local specials = {}
++		for _, sp in ipairs(a.specials or {}) do
++			specials[#specials + 1] = sp[2] and (sp[2].id or sp[1]) or sp[1]
++		end
++		out[#out + 1] = { index = i, name = a.name, range = a.range, damage = a.damage,
++			strikes = a.number, type = a.type, specials = specials }
++	end
++	return out
++end
++
++local function trait_list(u)
++	local out = {}
++	for _, t in ipairs(u.traits or {}) do out[#out + 1] = t end
++	return out
++end
++
++local function status_list(u)
++	local out = {}
++	for _, s in ipairs({ "poisoned", "slowed", "petrified", "uncovered", "not_living", "invulnerable" }) do
++		if u.status[s] then out[#out + 1] = s end
++	end
++	return out
++end
++
++local function unit_record(u, own)
++	local r = {
++		id = u.id, type = u.type, name = tostring(u.name or ""), side = u.side, x = u.x, y = u.y,
++		hp = u.hitpoints, max_hp = u.max_hitpoints, level = u.level,
++		xp = u.experience, max_xp = u.max_experience, leader = u.canrecruit,
++		attacks = attack_list(u), traits = trait_list(u), status = status_list(u),
++		alignment = u.alignment, race = u.race,
++		terrain_defense = wesnoth.units.defense_on(u, map[{u.x, u.y}]),
++	}
++	if own then
++		r.moves = u.moves
++		r.max_moves = u.max_moves
++		r.attacks_left = u.attacks_left
++		r.advances_to = u.advances_to
++	end
++	return r
++end
++
++local function is_enemy_of_agent(other_side)
++	return wesnoth.sides.is_enemy(side_number, other_side)
++end
++
++local function gather_state(full)
++	local s = {
++		scenario = wesnoth.scenario.id,
++		scenario_name = tostring(wesnoth.scenario.name or ""),
++		turn = wesnoth.current.turn,
++		max_turns = wesnoth.scenario.turns,
++		side = side_number,
++		gold = side.gold,
++		base_income = side.base_income,
++		village_support = side.village_support,
++		recall_cost = side.recall_cost,
++		objectives = tostring(side.objectives or ""),
++	}
++	local tod = wesnoth.schedule.get_time_of_day(nil, wesnoth.current.turn)
++	s.time_of_day = { id = tod.id, name = tostring(tod.name or ""), lawful_bonus = tod.lawful_bonus }
++
++	s.units, s.allies, s.enemies = {}, {}, {}
++	for _, u in ipairs(wesnoth.units.find_on_map{}) do
++		if u.side == side_number then
++			s.units[#s.units + 1] = unit_record(u, true)
++		elseif visible_to_agent(u.x, u.y) then
++			local visible = #wesnoth.units.find_on_map{ id = u.id, wml.tag.filter_vision{ side = side_number, visible = true } } > 0
++			if visible then
++				if is_enemy_of_agent(u.side) then
++					s.enemies[#s.enemies + 1] = unit_record(u, false)
++				else
++					s.allies[#s.allies + 1] = unit_record(u, false)
++				end
++			end
++		end
++	end
++
++	s.recall_list = {}
++	for _, u in ipairs(wesnoth.units.find_on_recall{ side = side_number }) do
++		s.recall_list[#s.recall_list + 1] = { id = u.id, type = u.type, name = tostring(u.name or ""),
++			level = u.level, xp = u.experience, max_xp = u.max_experience, traits = trait_list(u),
++			cost = (u.recall_cost and u.recall_cost >= 0) and u.recall_cost or side.recall_cost }
++	end
++
++	s.recruits = {}
++	local types = {}
++	for _, t in ipairs(side.recruit or {}) do types[t] = true end
++	for _, leader in ipairs(wesnoth.units.find_on_map{ side = side_number, canrecruit = true }) do
++		for _, t in ipairs(leader.extra_recruit or {}) do types[t] = true end
++	end
++	for t in pairs(types) do
++		local ut = wesnoth.unit_types[t]
++		if ut then s.recruits[#s.recruits + 1] = { type = t, cost = ut.cost } end
++	end
++	table.sort(s.recruits, function(a, b) return a.type < b.type end)
++
++	s.villages = {}
++	for _, loc in ipairs(wesnoth.map.find{ gives_income = true }) do
++		local x, y = loc[1], loc[2]
++		if not wesnoth.sides.is_shrouded(side_number, {x, y}) then
++			s.villages[#s.villages + 1] = { x = x, y = y, owner = wesnoth.map.get_owner({x, y}) or 0 }
++		end
++	end
++
++	if full then
++		local rows = {}
++		local codes = {}
++		for y = 1, map.playable_height do
++			local row = {}
++			for x = 1, map.playable_width do
++				if wesnoth.sides.is_shrouded(side_number, {x, y}) then
++					row[#row + 1] = "?"
++				else
++					local code = map[{x, y}]
++					row[#row + 1] = code
++					codes[code] = true
++				end
++			end
++			rows[#rows + 1] = table.concat(row, " ")
++		end
++		s.map = { width = map.playable_width, height = map.playable_height, rows = rows }
++		local legend = {}
++		for code in pairs(codes) do
++			local info = wesnoth.terrain_types[code]
++			legend[code] = info and tostring(info.editor_name or info.name or code) or code
++		end
++		s.terrain_legend = json.object(legend)
++		s.fogged = {}
++		for y = 1, map.playable_height do
++			for x = 1, map.playable_width do
++				if wesnoth.sides.is_fogged(side_number, {x, y}) and not wesnoth.sides.is_shrouded(side_number, {x, y}) then
++					s.fogged[#s.fogged + 1] = loc_key(x, y)
++				end
++			end
++		end
++	end
++	return s
++end
++
++local function find_own_unit(id)
++	if not id then return nil end
++	local u = wesnoth.units.find_on_map{ id = id, side = side_number }[1]
++	return u
++end
++
++local function find_target(cmd)
++	if cmd.target then
++		local u = wesnoth.units.find_on_map{ id = cmd.target }[1]
++		if u then return u end
++	end
++	if cmd.target_x and cmd.target_y then
++		return wesnoth.units.get(cmd.target_x, cmd.target_y)
++	end
++	return nil
++end
++
++local function combat_summary(att_stats, def_stats)
++	return {
++		attacker_hp_after = att_stats.average_hp, defender_hp_after = def_stats.average_hp,
++		attacker_dies = att_stats.hp_chance[0] or 0, defender_dies = def_stats.hp_chance[0] or 0,
++	}
++end
++
++-- Hidden: how good the chosen attack was compared with this unit's other options from the same hex.
++local function evaluate_attack(attacker, defender, weapon)
++	local options = {}
++	for _, adj in ipairs({ wesnoth.map.get_adjacent_hexes(attacker.x, attacker.y) }) do
++		local enemy = wesnoth.units.get(adj.x or adj[1], adj.y or adj[2])
++		if enemy and is_enemy_of_agent(enemy.side) then
++			for i in ipairs(attacker.attacks) do
++				local ok, a, d = pcall(wesnoth.simulate_combat, attacker, i, enemy)
++				if ok then
++					local dmg_dealt = enemy.hitpoints - d.average_hp
++					local dmg_taken = attacker.hitpoints - a.average_hp
++					options[#options + 1] = {
++						target = enemy.id, weapon = i,
++						expected_damage_dealt = dmg_dealt, expected_damage_taken = dmg_taken,
++						kill_chance = d.hp_chance[0] or 0, death_chance = a.hp_chance[0] or 0,
++						value = enemy.cost * (dmg_dealt / enemy.max_hitpoints) - attacker.cost * (dmg_taken / attacker.max_hitpoints),
++						chosen = (enemy.id == defender.id and (weapon == nil or weapon == i)),
++					}
++				end
++			end
++		end
++	end
++	return options
++end
++
++local function do_command(cmd)
++	local kind = cmd.cmd
++	if kind == "move" then
++		local u = find_own_unit(cmd.unit)
++		if not u then return { ok = false, error = "no unit of yours with id " .. tostring(cmd.unit) } end
++		local check = ai.check_move(u, cmd.x, cmd.y)
++		if not check.ok then return { ok = false, error = "move refused: " .. tostring(check.result) } end
++		local res = ai.move(u, cmd.x, cmd.y)
++		local moved = find_own_unit(cmd.unit)
++		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil,
++			now_at = moved and { moved.x, moved.y } or nil }
++	elseif kind == "attack" then
++		local u = find_own_unit(cmd.unit)
++		local target = find_target(cmd)
++		if not u then return { ok = false, error = "no unit of yours with id " .. tostring(cmd.unit) } end
++		if not target then return { ok = false, error = "no target found" } end
++		local weapon = cmd.weapon
++		local eval = evaluate_attack(u, target, weapon)
++		local check = ai.check_attack(u, target, weapon or -1)
++		if not check.ok then return { ok = false, error = "attack refused: " .. tostring(check.result), _eval = eval } end
++		local res = ai.attack(u, target, weapon or -1)
++		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil, _eval = eval }
++	elseif kind == "recruit" then
++		local check = ai.check_recruit(cmd.type, cmd.x, cmd.y)
++		if not check.ok then return { ok = false, error = "recruit refused: " .. tostring(check.result) } end
++		local res = ai.recruit(cmd.type, cmd.x, cmd.y)
++		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil }
++	elseif kind == "recall" then
++		local check = ai.check_recall(cmd.unit, cmd.x, cmd.y)
++		if not check.ok then return { ok = false, error = "recall refused: " .. tostring(check.result) } end
++		local res = ai.recall(cmd.unit, cmd.x, cmd.y)
++		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil }
++	elseif kind == "reach" then
++		local u = find_own_unit(cmd.unit)
++		if not u then return { ok = false, error = "no unit of yours with id " .. tostring(cmd.unit) } end
++		local hexes = {}
++		for _, r in ipairs(wesnoth.paths.find_reach(u)) do
++			hexes[#hexes + 1] = { r[1], r[2], r[3] }
++		end
++		return { ok = true, reach = hexes }
++	elseif kind == "preview_attack" then
++		-- The same attack prediction a human player sees in the game's attack dialog.
++		local u = find_own_unit(cmd.unit)
++		local target = find_target(cmd)
++		if not u or not target then return { ok = false, error = "need unit and target" } end
++		local from = (cmd.from_x and cmd.from_y) and { cmd.from_x, cmd.from_y } or { u.x, u.y }
++		local ok, a, d = pcall(wesnoth.simulate_combat, u, cmd.weapon or 1, target)
++		if from[1] ~= u.x or from[2] ~= u.y then
++			local copy = u:clone()
++			copy.x, copy.y = from[1], from[2]
++			ok, a, d = pcall(wesnoth.simulate_combat, copy, cmd.weapon or 1, target)
++		end
++		if not ok then return { ok = false, error = tostring(a) } end
++		return { ok = true, preview = combat_summary(a, d) }
++	elseif kind == "__debug_victory" and wesnoth.agent_debug and wesnoth.agent_debug() then
++		-- Harness self-test only: remove every enemy leader so the scenario's own victory logic fires.
++		for _, u in ipairs(wesnoth.units.find_on_map{ canrecruit = true }) do
++			if is_enemy_of_agent(u.side) then
++				wesnoth.wml_actions.kill{ id = u.id, fire_event = true, animate = false }
++			end
++		end
++		return { ok = true }
++	elseif kind == "end_turn" then
++		return { ok = true, end_turn = true }
++	end
++	return { ok = false, error = "unknown command " .. tostring(kind) }
++end
++
++-- The turn loop.
++local result = json.null
++local full = true
++for _ = 1, MAX_COMMANDS do
++	local msg = json.encode{ type = "decision", state = gather_state(full), last_result = result }
++	full = false
++	local line = wesnoth.agent_exchange(msg)
++	if line == nil then
++		break                    -- harness gone: stop acting, let the turn end
++	end
++	local cmd, err = json.decode(line)
++	if not cmd then
++		result = { ok = false, error = "could not parse command: " .. tostring(err) }
++	else
++		local ok, res = pcall(do_command, cmd)
++		if not ok then
++			result = { ok = false, error = "engine error: " .. tostring(res) }
++		else
++			result = res
++			if res.end_turn then break end
++		end
++		if cmd.full_state then full = true end
++	end
++end
+diff --git a/data/ai/wesnoth_bench_ai.cfg b/data/ai/wesnoth_bench_ai.cfg
+new file mode 100644
+index 00000000..23587196
+--- /dev/null
++++ b/data/ai/wesnoth_bench_ai.cfg
+@@ -0,0 +1,11 @@
++#textdomain wesnoth-lib
++# Wesnoth Bench: the agent's side runs this AI. One Lua stage that relays every
++# decision to the external harness and ends the turn when the agent says so.
++[ai]
++    id=wesnoth_bench_agent
++    description=_"Wesnoth Bench agent bridge" # wmllint: no spellcheck
++    [stage]
++        engine=lua
++        code="wesnoth.dofile 'ai/lua/wesnoth_bench_stage.lua'"
++    [/stage]
++[/ai]
+diff --git a/data/core/_main.cfg b/data/core/_main.cfg
+index b5bfd270..32752506 100644
+--- a/data/core/_main.cfg
++++ b/data/core/_main.cfg
+@@ -9,6 +9,7 @@ wesnoth.dofile 'lua/wml-tags.lua'
+ wesnoth.dofile 'lua/feeding.lua'
+ wesnoth.dofile 'lua/diversion.lua'
+ wesnoth.dofile 'lua/stun.lua'
++wesnoth.dofile 'lua/wesnoth_bench.lua'
+ >>
+ [/lua]
+ 
+diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
+new file mode 100644
+index 00000000..6f2d3f5c
+--- /dev/null
++++ b/data/lua/wesnoth_bench.lua
+@@ -0,0 +1,86 @@
++-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
++-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
++--
++-- When active it hands every human-controlled side to the agent: the side becomes
++-- AI-controlled and its AI is a single Lua stage (ai/lua/wesnoth_bench_stage.lua) that
++-- relays state and commands to the harness. With WESNOTH_BENCH_BASELINE set, the side is
++-- given that built-in AI instead (the baseline). Either way, the hook reports scenario
++-- starts, unit deaths and scenario results to the harness for scoring.
++
++if not (wesnoth.agent_enabled and wesnoth.agent_enabled()) then
++	return
++end
++
++local json = wesnoth.dofile 'lua/wesnoth_bench_json.lua'
++
++local function agent_ai()
++	return wesnoth.agent_baseline() or "ai/wesnoth_bench_ai.cfg"
++end
++
++local function agent_sides()
++	local out = {}
++	for _, side in ipairs(wesnoth.sides) do
++		if side.variables.wesnoth_bench_agent then out[#out + 1] = side.side end
++	end
++	return out
++end
++
++local function is_agent_side(n)
++	return wesnoth.sides[n] and wesnoth.sides[n].variables.wesnoth_bench_agent == true
++end
++
++local function take_over_sides()
++	for _, side in ipairs(wesnoth.sides) do
++		if (side.controller == "human" and side.is_local ~= false) or side.variables.wesnoth_bench_agent then
++			side.controller = "ai"
++			wesnoth.sides.switch_ai(side.side, agent_ai())
++			side.variables.wesnoth_bench_agent = true
++		end
++	end
++end
++
++local function notify(kind, extra)
++	local msg = { type = kind, scenario = wesnoth.scenario.id, turn = wesnoth.current.turn }
++	for k, v in pairs(extra or {}) do msg[k] = v end
++	wesnoth.agent_exchange(json.encode(msg))
++end
++
++local function army_snapshot(side_n)
++	local s = wesnoth.sides[side_n]
++	local units = {}
++	for _, u in ipairs(wesnoth.units.find_on_map{ side = side_n }) do
++		units[#units + 1] = { id = u.id, type = u.type, level = u.level, xp = u.experience, hp = u.hitpoints, on_map = true }
++	end
++	for _, u in ipairs(wesnoth.units.find_on_recall{ side = side_n }) do
++		units[#units + 1] = { id = u.id, type = u.type, level = u.level, xp = u.experience, on_map = false }
++	end
++	return { side = side_n, gold = s.gold, units = units }
++end
++
++wesnoth.game_events.add{ name = "prestart", priority = 1000, first_time_only = false,
++	action = function()
++		take_over_sides()
++		local armies = {}
++		for _, n in ipairs(agent_sides()) do armies[#armies + 1] = army_snapshot(n) end
++		notify("scenario_start", { armies = armies, max_turns = wesnoth.scenario.turns,
++			baseline = wesnoth.agent_baseline() or json.null })
++	end }
++wesnoth.game_events.add{ name = "preload", priority = 1000, first_time_only = false,
++	action = take_over_sides }
++wesnoth.game_events.add{ name = "die", first_time_only = false,
++	action = function()
++		local ctx = wesnoth.current.event_context
++		local dead = wesnoth.units.get(ctx.x1, ctx.y1)
++		if not dead then return end
++		local killer = (ctx.x2 and ctx.y2) and wesnoth.units.get(ctx.x2, ctx.y2) or nil
++		if is_agent_side(dead.side) or (killer and is_agent_side(killer.side)) then
++			notify("unit_died", { unit = dead.id, unit_type = dead.type, unit_side = dead.side, level = dead.level,
++				own = is_agent_side(dead.side), killer_side = killer and killer.side or json.null })
++		end
++	end }
++wesnoth.game_events.add{ name = "victory", first_time_only = false,
++	action = function() notify("scenario_end", { result = "victory" }) end }
++wesnoth.game_events.add{ name = "defeat", first_time_only = false,
++	action = function() notify("scenario_end", { result = "defeat" }) end }
++wesnoth.game_events.add{ name = "time over", first_time_only = false,
++	action = function() notify("time_over") end }
+diff --git a/data/lua/wesnoth_bench_json.lua b/data/lua/wesnoth_bench_json.lua
+new file mode 100644
+index 00000000..8f81a5e0
+--- /dev/null
++++ b/data/lua/wesnoth_bench_json.lua
+@@ -0,0 +1,146 @@
++-- Wesnoth Bench: a small JSON encoder and decoder (Wesnoth's Lua has no JSON library).
++
++local json = {}
++
++local escapes = { ['"'] = '\\"', ['\\'] = '\\\\', ['\b'] = '\\b', ['\f'] = '\\f',
++	['\n'] = '\\n', ['\r'] = '\\r', ['\t'] = '\\t' }
++
++local function encode_string(s)
++	return '"' .. s:gsub('[%c"\\]', function(c)
++		return escapes[c] or string.format('\\u%04x', c:byte())
++	end) .. '"'
++end
++
++local function is_array(t)
++	local n = 0
++	for k in pairs(t) do
++		if type(k) ~= 'number' or k < 1 or math.floor(k) ~= k then return false end
++		n = math.max(n, k)
++	end
++	return n == #t
++end
++
++function json.encode(v)
++	local tv = type(v)
++	if v == nil or v == json.null then
++		return 'null'
++	elseif tv == 'boolean' then
++		return v and 'true' or 'false'
++	elseif tv == 'number' then
++		if v ~= v or v == math.huge or v == -math.huge then return 'null' end
++		if math.type and math.type(v) == 'integer' then return tostring(v) end
++		if v == math.floor(v) and math.abs(v) < 1e15 then return string.format('%d', v) end
++		return string.format('%.6g', v)
++	elseif tv == 'string' then
++		return encode_string(v)
++	elseif tv == 'userdata' then
++		return encode_string(tostring(v))   -- translatable strings
++	elseif tv == 'table' then
++		local parts = {}
++		if next(v) == nil then
++			return (getmetatable(v) == json.object_mt) and '{}' or '[]'
++		end
++		if is_array(v) then
++			for i = 1, #v do parts[i] = json.encode(v[i]) end
++			return '[' .. table.concat(parts, ',') .. ']'
++		end
++		local keys = {}
++		for k in pairs(v) do keys[#keys + 1] = tostring(k) end
++		table.sort(keys)
++		for _, k in ipairs(keys) do
++			local val = v[k]
++			if val == nil then val = v[tonumber(k)] end
++			parts[#parts + 1] = encode_string(k) .. ':' .. json.encode(val)
++		end
++		return '{' .. table.concat(parts, ',') .. '}'
++	end
++	return 'null'
++end
++
++json.null = setmetatable({}, { __tostring = function() return 'null' end })
++json.object_mt = {}
++function json.object(t) return setmetatable(t or {}, json.object_mt) end
++
++-- Decoder
++local function skip(s, i)
++	return s:find('[^ \t\r\n]', i) or #s + 1
++end
++
++local decode_value
++
++local function decode_string(s, i)
++	local out, j = {}, i + 1
++	while true do
++		local c = s:sub(j, j)
++		if c == '' then error('unterminated string') end
++		if c == '"' then return table.concat(out), j + 1 end
++		if c == '\\' then
++			local n = s:sub(j + 1, j + 1)
++			local map = { b = '\b', f = '\f', n = '\n', r = '\r', t = '\t', ['"'] = '"', ['\\'] = '\\', ['/'] = '/' }
++			if map[n] then
++				out[#out + 1] = map[n]; j = j + 2
++			elseif n == 'u' then
++				local code = tonumber(s:sub(j + 2, j + 5), 16)
++				out[#out + 1] = utf8 and utf8.char(code) or '?'; j = j + 6
++			else
++				error('bad escape')
++			end
++		else
++			out[#out + 1] = c; j = j + 1
++		end
++	end
++end
++
++function decode_value(s, i)
++	i = skip(s, i)
++	local c = s:sub(i, i)
++	if c == '{' then
++		local obj = {}
++		i = skip(s, i + 1)
++		if s:sub(i, i) == '}' then return obj, i + 1 end
++		while true do
++			local key
++			key, i = decode_string(s, skip(s, i))
++			i = skip(s, i)
++			if s:sub(i, i) ~= ':' then error('expected :') end
++			obj[key], i = decode_value(s, i + 1)
++			i = skip(s, i)
++			local d = s:sub(i, i)
++			if d == '}' then return obj, i + 1 end
++			if d ~= ',' then error('expected , or }') end
++			i = i + 1
++		end
++	elseif c == '[' then
++		local arr = {}
++		i = skip(s, i + 1)
++		if s:sub(i, i) == ']' then return arr, i + 1 end
++		while true do
++			arr[#arr + 1], i = decode_value(s, i)
++			i = skip(s, i)
++			local d = s:sub(i, i)
++			if d == ']' then return arr, i + 1 end
++			if d ~= ',' then error('expected , or ]') end
++			i = i + 1
++		end
++	elseif c == '"' then
++		return decode_string(s, i)
++	elseif s:sub(i, i + 3) == 'true' then
++		return true, i + 4
++	elseif s:sub(i, i + 4) == 'false' then
++		return false, i + 5
++	elseif s:sub(i, i + 3) == 'null' then
++		return nil, i + 4
++	else
++		local num = s:match('^-?%d+%.?%d*[eE]?[-+]?%d*', i)
++		if not num or num == '' then error('unexpected character at ' .. i) end
++		return tonumber(num), i + #num
++	end
++end
++
++function json.decode(s)
++	local ok, v = pcall(function() return (decode_value(s, 1)) end)
++	if ok then return v end
++	return nil, v
++end
++
++return json
+diff --git a/src/game_launcher.cpp b/src/game_launcher.cpp
+index b17affd8..bf2a4cb2 100644
+--- a/src/game_launcher.cpp
++++ b/src/game_launcher.cpp
+@@ -54,6 +54,7 @@
+ #include "serialization/string_utils.hpp" // for split
+ #include "tstring.hpp"       // for operator==, operator!=
+ #include "video.hpp"
++#include "game_end_exceptions.hpp"
+ #include "wesnothd_connection_error.hpp"
+ #include "wml_exception.hpp" // for wml_exception
+ 
+@@ -329,6 +330,7 @@ bool game_launcher::init_video()
+ 		|| cmdline_opts_.render_image)
+ 	{
+ 		if(!(cmdline_opts_.multiplayer
++			|| cmdline_opts_.campaign   // Wesnoth Bench: headless campaigns
+ 			|| cmdline_opts_.screenshot
+ 			|| cmdline_opts_.plugin_file
+ 			|| cmdline_opts_.headless_unit_test
+@@ -794,9 +796,13 @@ bool game_launcher::goto_campaign()
+ {
+ 	if(jump_to_campaign_.jump) {
+ 		if(new_campaign()) {
+-			state_.set_skip_story(jump_to_campaign_.skip_story);
++			state_.set_skip_story(jump_to_campaign_.skip_story || cmdline_opts_.nogui);
+ 			jump_to_campaign_.jump = false;
+ 			launch_game(reload_mode::NO_RELOAD_DATA);
++			if(cmdline_opts_.nogui) {
++				// Wesnoth Bench: a headless campaign has no menu to return to.
++				throw quit_game_exception();
++			}
+ 		} else {
+ 			jump_to_campaign_.jump = false;
+ 			return false;
+diff --git a/src/scripting/lua_kernel_base.cpp b/src/scripting/lua_kernel_base.cpp
+index 477fdd4e..365579b0 100644
+--- a/src/scripting/lua_kernel_base.cpp
++++ b/src/scripting/lua_kernel_base.cpp
+@@ -15,6 +15,9 @@
+ 
+ #include "scripting/lua_kernel_base.hpp"
+ 
++#include <cstdio>
++#include <cstdlib>
++
+ #include "game_config.hpp"
+ #include "game_errors.hpp"
+ #include "gui/core/gui_definition.hpp" // for remove_single_widget_definition
+@@ -521,6 +524,74 @@ static int intf_ms_since_init(lua_State *L) {
+ 	return 1;
+ }
+ 
++/**
++ * Wesnoth Bench: one round trip with an external agent harness.
++ * Writes the string argument as one line to the file named by WESNOTH_AGENT_OUT,
++ * then blocks until one line arrives on WESNOTH_AGENT_IN and returns it.
++ * Returns nil when agent mode is off (the variables are unset) or the harness is gone.
++ * - Arg 1: string (usually JSON)
++ * - Ret 1: string or nil
++ */
++static int intf_agent_exchange(lua_State* L)
++{
++	static std::FILE* out = nullptr;
++	static std::FILE* in = nullptr;
++	static bool tried = false;
++	const char* msg = luaL_checkstring(L, 1);
++	if(!tried) {
++		tried = true;
++		const char* out_path = std::getenv("WESNOTH_AGENT_OUT");
++		const char* in_path = std::getenv("WESNOTH_AGENT_IN");
++		if(out_path && in_path) {
++			out = std::fopen(out_path, "w");   // open order matches the harness: out first, then in
++			in = std::fopen(in_path, "r");
++		}
++	}
++	if(!out || !in) {
++		lua_pushnil(L);
++		return 1;
++	}
++	std::fputs(msg, out);
++	std::fputc('\n', out);
++	std::fflush(out);
++	std::string line;
++	int c;
++	while((c = std::fgetc(in)) != EOF && c != '\n') {
++		line.push_back(static_cast<char>(c));
++	}
++	if(c == EOF && line.empty()) {
++		lua_pushnil(L);
++		return 1;
++	}
++	lua_pushlstring(L, line.data(), line.size());
++	return 1;
++}
++
++static int intf_agent_enabled(lua_State* L)
++{
++	lua_pushboolean(L, std::getenv("WESNOTH_AGENT_OUT") && std::getenv("WESNOTH_AGENT_IN"));
++	return 1;
++}
++
++static int intf_agent_debug(lua_State* L)
++{
++	// Harness self-tests only: enables shortcut commands. Never set for scored runs.
++	lua_pushboolean(L, std::getenv("WESNOTH_BENCH_DEBUG") != nullptr);
++	return 1;
++}
++
++static int intf_agent_baseline(lua_State* L)
++{
++	// Name of a built-in AI config to run instead of the external agent (e.g. "ai/ais/ai_default_rca.cfg"), or nil.
++	const char* v = std::getenv("WESNOTH_BENCH_BASELINE");
++	if(v && *v) {
++		lua_pushstring(L, v);
++	} else {
++		lua_pushnil(L);
++	}
++	return 1;
++}
++
+ static int intf_get_language(lua_State* L)
+ {
+ 	lua_push(L, get_language().localename);
+@@ -815,6 +886,10 @@ lua_kernel_base::lua_kernel_base()
+ 		{ "version",                  &intf_make_version       },
+ 		{ "current_version",          &intf_current_version    },
+ 		{ "print_attributes",         &intf_object_dir         },
++		{ "agent_exchange",           &intf_agent_exchange     },
++		{ "agent_enabled",            &intf_agent_enabled      },
++		{ "agent_debug",              &intf_agent_debug        },
++		{ "agent_baseline",           &intf_agent_baseline     },
+ 		{ nullptr, nullptr }
+ 	};
+ 
+diff --git a/src/wesnoth.cpp b/src/wesnoth.cpp
+index 5e610c2a..0bc00be6 100644
+--- a/src/wesnoth.cpp
++++ b/src/wesnoth.cpp
+@@ -927,6 +927,9 @@ static int do_gameloop(const std::vector<std::string>& args)
+ 		// If loading a game, skip the titlescreen entirely
+ 		if(game->has_load_data() && game->load_game()) {
+ 			game->launch_game(game_launcher::reload_mode::RELOAD_DATA);
++			if(cmdline_opts.nogui) {
++				return 0;   // Wesnoth Bench: headless loaded games exit when they end
++			}
+ 			continue;
+ 		}
+ 

@@ -1,0 +1,4 @@
+wesnoth/
+runs/
+__pycache__/
+*.pyc
