@@ -60,6 +60,8 @@ def _unit_line(u: dict, own: bool) -> str:
         bits.append("status " + ",".join(u["status"]))
     if u.get("traits"):
         bits.append("traits " + ",".join(map(str, u["traits"])))
+    if u.get("abilities"):
+        bits.append("abilities " + ",".join(map(str, u["abilities"])))
     return "  " + " | ".join(bits) + f" | {atk}"
 
 
@@ -94,13 +96,18 @@ def render_map(state: dict, map_info: dict) -> list[str]:
 def render_observation(state: dict, map_info: dict | None, notes: list[str] | None = None,
                        include_map: bool = True) -> str:
     s = state
+    tod, nxt = s["time_of_day"], s.get("next_time_of_day")
     out = [f"SCENARIO {s['scenario_name']} ({s['scenario']})   TURN {s['turn']}"
            + (f"/{s['max_turns']}" if s.get("max_turns", -1) and s["max_turns"] > 0 else "")
-           + f"   TIME OF DAY {s['time_of_day']['name']} (lawful bonus {s['time_of_day']['lawful_bonus']:+d}%)"]
+           + f"   TIME OF DAY {tod['name']} (lawful bonus {tod['lawful_bonus']:+d}%)"
+           + (f", next turn {nxt['name']} ({nxt['lawful_bonus']:+d}%)" if nxt else "")]
     villages = s.get("villages", [])
     mine = sum(1 for v in villages if v["owner"] == s["side"])
-    out.append(f"GOLD {s['gold']}   VILLAGES yours {mine} of {len(villages)} seen   "
+    out.append(f"GOLD {s['gold']}   INCOME {s.get('net_income', '?')} per turn (income {s.get('income', '?')}, "
+               f"upkeep {s.get('upkeep', '?')})   VILLAGES yours {mine} of {len(villages)} seen   "
                f"RECALL COST {s['recall_cost']}")
+    if s.get("story"):
+        out += ["", "WHAT HAPPENED", s["story"].strip()]
     obj = strip_markup(s.get("objectives", ""))
     if obj:
         out += ["", "OBJECTIVES", obj]
@@ -115,9 +122,11 @@ def render_observation(state: dict, map_info: dict | None, notes: list[str] | No
         out += ["", "RECALL LIST"] + [f"  {r['id']} ({r['type']}, L{r['level']}, XP {r['xp']}/{r['max_xp']}, "
                                        f"{r['cost']}g)" for r in s["recall_list"]]
     if villages:
-        theirs = [f"{v['x']},{v['y']}" for v in villages if v["owner"] not in (0, s["side"])]
+        theirs = [f"{v['x']},{v['y']}" for v in villages if v["owner"] not in (0, -1, s["side"])]
         free = [f"{v['x']},{v['y']}" for v in villages if v["owner"] == 0]
-        out += ["", "VILLAGES  unowned: " + (" ".join(free) or "none") + "   enemy/other: " + (" ".join(theirs) or "none")]
+        unknown = [f"{v['x']},{v['y']}" for v in villages if v["owner"] == -1]
+        out += ["", "VILLAGES  unowned: " + (" ".join(free) or "none") + "   enemy/other: " + (" ".join(theirs) or "none")
+                + (f"   owner unknown (fogged): {' '.join(unknown)}" if unknown else "")]
     if include_map and map_info:
         out += ["", "MAP (x across, y down; @ your unit, E enemy, a ally; lowercase = fogged)", GLYPH_HELP]
         out += render_map(s, map_info)

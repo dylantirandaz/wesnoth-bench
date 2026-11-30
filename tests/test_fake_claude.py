@@ -51,7 +51,7 @@ acts = [r for r in rows if r["type"] == "action"]
 skipped = [m for k in log for msg in k["messages"] if msg["role"] == "user" and isinstance(msg["content"], list)
            for m in msg["content"] if "Skipped: an earlier action" in m.get("content", "")]
 resets = [r for r in rows if r["type"] == "memory_reset"]
-assert log[0]["betas"] == ["server-side-fallback-2026-07-01"] and log[0]["fallbacks"] == "default"
+assert "fallbacks" not in log[0] and "betas" not in log[0], "model fallback must be off for benchmark runs"
 assert any('"ok": false' in a["result"] for a in acts if a["tool"] == "attack"), "failed attack not reported"
 assert skipped, "action after a failure was not skipped"
 assert resets and resets[-1]["notes"].startswith("note"), "notes did not survive a reset"

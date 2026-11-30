@@ -46,7 +46,14 @@ GAME_TOOLS = [
     _tool("end_turn", "End your turn."),
 ]
 QUERY_TOOLS = [
-    _tool("reach", "List the hexes one of your units can reach this turn (x, y, moves left).", UNIT, ["unit"]),
+    _tool("reach", "List the hexes one of your units can reach this turn (x, y, moves left, its defense % there).",
+          UNIT, ["unit"]),
+    _tool("enemy_reach", "Hexes a visible enemy unit could move to (what a human sees when hovering it).",
+          {"target": {"type": "string", "description": "enemy unit id"}}, ["target"]),
+    _tool("unit_info", "Full details of a visible unit, a unit on your recall list, or a unit type you can recruit: "
+          "abilities and weapon specials with descriptions, resistances, and defense and movement cost on each "
+          "terrain on this map. Give unit (an id) or type.",
+          {"unit": {"type": "string"}, "type": {"type": "string"}}, []),
     _tool("preview_attack", "The game's attack prediction (what a human player sees before attacking): expected HP "
           "after the fight and chance each side dies. Optionally from another hex the unit could move to.",
           {**UNIT, "target": {"type": "string"}, "weapon": {"type": "integer"},
@@ -57,6 +64,18 @@ META_TOOLS = [
           {"notes": {"type": "string"}}, ["notes"]),
 ]
 TOOLS = GAME_TOOLS + QUERY_TOOLS + META_TOOLS
+# The only fields each tool may pass to the engine. Anything else the model sends is dropped,
+# so tool input can never select a different engine command.
+ALLOWED_FIELDS = {t["name"]: set(t["input_schema"]["properties"]) for t in GAME_TOOLS + QUERY_TOOLS}
+CHOICE_TOOL = _tool("choose_option", "Pick one of the options the game is offering.",
+                    {"option": {"type": "integer", "description": "option number, starting at 1"}}, ["option"])
+
+
+def build_command(name: str, tool_input: dict) -> dict:
+    allowed = ALLOWED_FIELDS[name]
+    cmd = {k: v for k, v in (tool_input or {}).items() if k in allowed and isinstance(v, (str, int, float))}
+    cmd["cmd"] = name
+    return cmd
 GAME_TOOL_NAMES = {t["name"] for t in GAME_TOOLS}
 QUERY_TOOL_NAMES = {t["name"] for t in QUERY_TOOLS}
 
@@ -66,7 +85,8 @@ HOW TO PLAY
 Each turn you receive the visible state: your units, enemies in sight, gold, villages, objectives and the map. Act with tools; you may call several in one reply and they run in order, stopping at the first one that fails. Call end_turn when you are done with the turn.
 Read the OBJECTIVES: they say how to win and lose each scenario, and scenarios differ.
 Coordinates are hex columns x and rows y. Hexes in even-numbered columns sit half a hex lower than odd ones, so the six neighbours of (x, y) are (x, y-1), (x, y+1), and, for odd x: (x-1, y-1), (x-1, y), (x+1, y-1), (x+1, y); for even x: (x-1, y), (x-1, y+1), (x+1, y), (x+1, y+1).
-To attack, first move next to the enemy, then attack. Use reach to see where a unit can go and preview_attack for the game's own attack prediction.
+To attack, first move next to the enemy, then attack. Use reach to see where a unit can go, enemy_reach to see where an enemy could go, preview_attack for the game's own attack prediction, and unit_info for full unit details (abilities, resistances, terrain defense).
+Story text and dialogue the game shows appear under WHAT HAPPENED. When the game offers a choice, you will be asked to pick an option.
 Units in a campaign carry over: surviving units, their experience and part of your gold go into the next scenario, and units that gain enough experience level up. Losing veterans now makes later scenarios harder.
 
 YOUR MEMORY
@@ -108,6 +128,7 @@ class Run:
     scenarios: list[dict] = field(default_factory=list)
     turn_key: tuple | None = None
     replies_this_turn: int = 0
+    policy: object = None
 
     def log(self, **record):
         record.setdefault("decision", self.decision)
@@ -150,8 +171,17 @@ def _handle_event(run: Run, m: Message):
 
 
 def advance_events(run: Run):
-    """Ack engine messages until the next decision or exit."""
+    """Ack engine messages (answering any in-game choice) until the next decision or exit."""
     while run.msg.kind not in ("decision", "exit"):
+        if run.msg.kind == "choice":
+            r = run.msg.raw
+            pick = 1
+            if run.policy is not None and hasattr(run.policy, "choose"):
+                pick = run.policy.choose(run, r)
+            run.log(type="choice", speaker=r.get("speaker"), message=r.get("message"), options=r.get("options"),
+                    picked=pick)
+            run.msg = run.env.send({"choice": pick})
+            continue
         _handle_event(run, run.msg)
         run.msg = run.env.ack()
     if run.msg.kind == "decision":
@@ -195,6 +225,9 @@ def summarize(run: Run, policy, stop: str, t0: float) -> dict:
         "attacks": len(evals),
         "mean_attack_regret": (sum(e["regret"] for e in evals) / len(evals)) if evals else None,
         "decisions": run.decision, "cost_usd": round(policy.cost_usd(), 3),
+        "choices": sum(1 for t in run.trace if t["type"] == "choice"),
+        "replies_by_other_model": getattr(policy, "other_model_replies", 0),
+        "forced_end_turns": sum(1 for t in run.trace if t["type"] == "forced_end_turn"),
         "wall_seconds": round(time.time() - t0, 1),
     }
 
@@ -205,6 +238,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         Path(cfg.trace_path).write_text("")
     env = WesnothEnv(campaign=cfg.campaign, difficulty=cfg.difficulty, scenario=cfg.scenario, seed=cfg.seed)
     run = Run(cfg, env)
+    run.policy = policy
     t0 = time.time()
     stop = "exit"
     try:
@@ -306,11 +340,15 @@ class GreedyAttackPolicy:
 
 
 class ClaudePolicy:
-    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium", max_tokens: int = 16000, client=None):
+    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium", max_tokens: int = 16000, client=None,
+                 allow_fallback: bool = False):
         import anthropic
         self.anthropic = anthropic
         self.client = client or anthropic.Anthropic()
         self.model, self.effort, self.max_tokens = model, effort, max_tokens
+        # Off for benchmark runs: a server-side fallback would let a different model play part of the game.
+        self.allow_fallback = allow_fallback
+        self.other_model_replies = 0
         self.messages: list[dict] = []
         self.notes = ""
         self.segment_start = 0
@@ -332,6 +370,39 @@ class ClaudePolicy:
                         "cache_control": {"type": "ephemeral"}}]
         self._new_segment(run, first=True)
 
+    def choose(self, run: Run, choice: dict) -> int:
+        """An in-game choice. Asked in a short side conversation: the main one may be mid tool call."""
+        opts = choice.get("options") or []
+        text = ["The game is asking you to choose.", ""]
+        if choice.get("recent"):
+            text += ["WHAT HAPPENED", choice["recent"].strip(), ""]
+        text += [f"{choice.get('speaker') or 'Narrator'}: {choice.get('message') or ''}", ""]
+        text += [f"{i}. {o}" for i, o in enumerate(opts, start=1)]
+        if run.msg is not None and run.msg.kind == "decision":
+            text += ["", "CURRENT STATE", self._obs(run, include_map=False)]
+        text += ["", "YOUR NOTES", self.notes or "(none)", "", "Call choose_option with the option number."]
+        messages = [{"role": "user", "content": "\n".join(text)}]
+        for _ in range(2):
+            try:
+                resp = self.client.messages.create(model=self.model, max_tokens=4000, system=self.system,
+                                                   tools=[CHOICE_TOOL], messages=messages,
+                                                   output_config={"effort": self.effort})
+            except Exception as e:      # an API failure must not stall the engine
+                run.log(type="error", error=f"choice call failed: {e}")
+                return 1
+            u = resp.usage
+            self.usage["requests"] += 1
+            for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+                self.usage[k] += getattr(u, k, 0) or 0
+            for b in resp.content:
+                if b.type == "tool_use" and b.name == "choose_option":
+                    try:
+                        pick = int(b.input.get("option", 1))
+                    except (TypeError, ValueError):
+                        pick = 1
+                    return pick if 1 <= pick <= len(opts) else 1
+        return 1
+
     def _obs(self, run: Run, include_map: bool) -> str:
         return render_observation(run.msg.state, run.map_info, include_map=include_map)
 
@@ -350,7 +421,7 @@ class ClaudePolicy:
         kwargs = dict(model=self.model, max_tokens=self.max_tokens, system=self.system, tools=TOOLS,
                       messages=self.messages, output_config={"effort": self.effort},
                       cache_control={"type": "ephemeral"})
-        if self.model in ("claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5"):
+        if self.allow_fallback and self.model in ("claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5"):
             return self.client.beta.messages.create(betas=["server-side-fallback-2026-07-01"],
                                                     fallbacks="default", **kwargs)
         return self.client.messages.create(**kwargs)
@@ -380,8 +451,11 @@ class ClaudePolicy:
             return "refusal"
         self.messages.append({"role": "assistant", "content": response.content})
         calls = [b for b in response.content if b.type == "tool_use"]
+        served_by = getattr(response, "model", self.model)
+        if served_by and not str(served_by).startswith(self.model):
+            self.other_model_replies += 1
         run.log(type="model", text=" ".join(b.text for b in response.content if b.type == "text").strip(),
-                calls=[{"name": c.name, "input": c.input} for c in calls], served_by=response.model)
+                calls=[{"name": c.name, "input": c.input} for c in calls], served_by=served_by)
         if not calls:
             self.messages.append({"role": "user", "content": "Use the tools to act, and end_turn when done.\n\n"
                                   + self._obs(run, include_map=False)})
@@ -404,7 +478,7 @@ class ClaudePolicy:
                         out = "Skipped: too many actions in one reply."
                         results.append({"type": "tool_result", "tool_use_id": c.id, "content": out})
                         continue
-                cmd = {"cmd": c.name, **c.input}
+                cmd = build_command(c.name, c.input)
                 res = _strip_hidden(send(run, cmd))
                 if run.msg.kind != "decision":
                     out = "The game has ended."

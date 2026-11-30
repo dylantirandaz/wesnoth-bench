@@ -1,16 +1,24 @@
 diff --git a/data/ai/lua/wesnoth_bench_stage.lua b/data/ai/lua/wesnoth_bench_stage.lua
 new file mode 100644
-index 00000000..c30d569d
+index 00000000..f45fb795
 --- /dev/null
 +++ b/data/ai/lua/wesnoth_bench_stage.lua
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,436 @@
 +-- Wesnoth Bench: the agent's turn. Runs as the only AI stage of the agent's side.
 +--
-+-- Loop: send the visible game state to the harness, read one command, carry it
-+-- out with the game's own AI action functions, repeat until the agent ends the turn.
-+-- Everything the agent sees is what a human player of that side could see
-+-- (fog and shroud respected). Hidden evaluation data goes under "_eval" and the
-+-- harness strips it before the agent sees anything.
++-- Loop: send the visible game state to the harness, read one command, carry it out
++-- with the game's own AI action functions, repeat until the agent ends the turn.
++--
++-- Fairness rules this file enforces:
++--   * The agent sees what a human player of its side could see, and no more: units
++--     under fog or hidden by abilities are left out; enemy ownership of fogged villages is
++--     reported as unknown (the game does not draw those flags); targets for attacks,
++--     previews and queries must be visible units.
++--   * Error messages are coarse on purpose, so a refused action cannot be used to probe
++--     for hidden units.
++--   * Everything a human can look up in the game (unit stats, abilities, resistances,
++--     terrain defense, movement ranges, the attack prediction, income) is available.
++-- Hidden evaluation data goes under "_eval"; the harness strips it before the agent sees anything.
 +
 +local json = wesnoth.dofile 'lua/wesnoth_bench_json.lua'
 +
@@ -18,12 +26,22 @@ index 00000000..c30d569d
 +local side = wesnoth.sides[side_number]
 +local map = wesnoth.current.map
 +local MAX_COMMANDS = 500           -- safety valve against a stuck agent within one turn
++local DAMAGE_TYPES = { "blade", "pierce", "impact", "fire", "cold", "arcane" }
 +
 +local function loc_key(x, y) return x .. ',' .. y end
 +
-+local function visible_to_agent(x, y)
-+	return not wesnoth.sides.is_fogged(side_number, {x, y})
-+		and not wesnoth.sides.is_shrouded(side_number, {x, y})
++local function is_fogged(x, y) return wesnoth.sides.is_fogged(side_number, {x, y}) end
++local function is_shrouded(x, y) return wesnoth.sides.is_shrouded(side_number, {x, y}) end
++
++local function is_enemy_of_agent(other_side)
++	return wesnoth.sides.is_enemy(side_number, other_side)
++end
++
++-- A unit the agent's side can currently see (fog, shroud and hiding abilities respected).
++local function visible_unit(filter)
++	filter = filter or {}
++	table.insert(filter, wml.tag.filter_vision{ side = side_number, visible = true })
++	return wesnoth.units.find_on_map(filter)
 +end
 +
 +local function attack_list(u)
@@ -31,7 +49,7 @@ index 00000000..c30d569d
 +	for i, a in ipairs(u.attacks) do
 +		local specials = {}
 +		for _, sp in ipairs(a.specials or {}) do
-+			specials[#specials + 1] = sp[2] and (sp[2].id or sp[1]) or sp[1]
++			specials[#specials + 1] = sp[2] and (sp[2].id or sp[2].name or sp[1]) or sp[1]
 +		end
 +		out[#out + 1] = { index = i, name = a.name, range = a.range, damage = a.damage,
 +			strikes = a.number, type = a.type, specials = specials }
@@ -39,15 +57,15 @@ index 00000000..c30d569d
 +	return out
 +end
 +
-+local function trait_list(u)
++local function list_of(t)
 +	local out = {}
-+	for _, t in ipairs(u.traits or {}) do out[#out + 1] = t end
++	for _, v in ipairs(t or {}) do out[#out + 1] = tostring(v) end
 +	return out
 +end
 +
 +local function status_list(u)
 +	local out = {}
-+	for _, s in ipairs({ "poisoned", "slowed", "petrified", "uncovered", "not_living", "invulnerable" }) do
++	for _, s in ipairs({ "poisoned", "slowed", "petrified", "invulnerable" }) do
 +		if u.status[s] then out[#out + 1] = s end
 +	end
 +	return out
@@ -58,8 +76,8 @@ index 00000000..c30d569d
 +		id = u.id, type = u.type, name = tostring(u.name or ""), side = u.side, x = u.x, y = u.y,
 +		hp = u.hitpoints, max_hp = u.max_hitpoints, level = u.level,
 +		xp = u.experience, max_xp = u.max_experience, leader = u.canrecruit,
-+		attacks = attack_list(u), traits = trait_list(u), status = status_list(u),
-+		alignment = u.alignment, race = u.race,
++		attacks = attack_list(u), traits = list_of(u.traits), abilities = list_of(u.abilities),
++		status = status_list(u), alignment = u.alignment, race = u.race,
 +		terrain_defense = wesnoth.units.defense_on(u, map[{u.x, u.y}]),
 +	}
 +	if own then
@@ -71,8 +89,13 @@ index 00000000..c30d569d
 +	return r
 +end
 +
-+local function is_enemy_of_agent(other_side)
-+	return wesnoth.sides.is_enemy(side_number, other_side)
++local function village_owner_visible(x, y)
++	local owner = wesnoth.map.get_owner({x, y}) or 0
++	-- The game hides enemy flags on fogged villages (display.cpp); so do we.
++	if owner ~= 0 and is_fogged(x, y) and is_enemy_of_agent(owner) then
++		return -1          -- unknown
++	end
++	return owner
 +end
 +
 +local function gather_state(full)
@@ -83,26 +106,29 @@ index 00000000..c30d569d
 +		max_turns = wesnoth.scenario.turns,
 +		side = side_number,
 +		gold = side.gold,
-+		base_income = side.base_income,
++		income = side.total_income,
++		upkeep = side.total_upkeep,
++		net_income = side.net_income,
++		village_gold = side.village_gold,
 +		village_support = side.village_support,
 +		recall_cost = side.recall_cost,
 +		objectives = tostring(side.objectives or ""),
 +	}
 +	local tod = wesnoth.schedule.get_time_of_day(nil, wesnoth.current.turn)
 +	s.time_of_day = { id = tod.id, name = tostring(tod.name or ""), lawful_bonus = tod.lawful_bonus }
++	local nxt = wesnoth.schedule.get_time_of_day(nil, wesnoth.current.turn + 1)
++	s.next_time_of_day = { id = nxt.id, name = tostring(nxt.name or ""), lawful_bonus = nxt.lawful_bonus }
 +
 +	s.units, s.allies, s.enemies = {}, {}, {}
-+	for _, u in ipairs(wesnoth.units.find_on_map{}) do
-+		if u.side == side_number then
-+			s.units[#s.units + 1] = unit_record(u, true)
-+		elseif visible_to_agent(u.x, u.y) then
-+			local visible = #wesnoth.units.find_on_map{ id = u.id, wml.tag.filter_vision{ side = side_number, visible = true } } > 0
-+			if visible then
-+				if is_enemy_of_agent(u.side) then
-+					s.enemies[#s.enemies + 1] = unit_record(u, false)
-+				else
-+					s.allies[#s.allies + 1] = unit_record(u, false)
-+				end
++	for _, u in ipairs(wesnoth.units.find_on_map{ side = side_number }) do
++		s.units[#s.units + 1] = unit_record(u, true)
++	end
++	for _, u in ipairs(visible_unit{}) do
++		if u.side ~= side_number then
++			if is_enemy_of_agent(u.side) then
++				s.enemies[#s.enemies + 1] = unit_record(u, false)
++			else
++				s.allies[#s.allies + 1] = unit_record(u, false)
 +			end
 +		end
 +	end
@@ -110,7 +136,7 @@ index 00000000..c30d569d
 +	s.recall_list = {}
 +	for _, u in ipairs(wesnoth.units.find_on_recall{ side = side_number }) do
 +		s.recall_list[#s.recall_list + 1] = { id = u.id, type = u.type, name = tostring(u.name or ""),
-+			level = u.level, xp = u.experience, max_xp = u.max_experience, traits = trait_list(u),
++			level = u.level, xp = u.experience, max_xp = u.max_experience, traits = list_of(u.traits),
 +			cost = (u.recall_cost and u.recall_cost >= 0) and u.recall_cost or side.recall_cost }
 +	end
 +
@@ -129,18 +155,24 @@ index 00000000..c30d569d
 +	s.villages = {}
 +	for _, loc in ipairs(wesnoth.map.find{ gives_income = true }) do
 +		local x, y = loc[1], loc[2]
-+		if not wesnoth.sides.is_shrouded(side_number, {x, y}) then
-+			s.villages[#s.villages + 1] = { x = x, y = y, owner = wesnoth.map.get_owner({x, y}) or 0 }
++		if not is_shrouded(x, y) then
++			s.villages[#s.villages + 1] = { x = x, y = y, owner = village_owner_visible(x, y) }
 +		end
 +	end
 +
++	-- Dialogue and story text a human player would have read since the last decision.
++	local queued = wml.variables.wesnoth_bench_msgs
++	if queued and queued ~= "" then
++		s.story = queued
++		wml.variables.wesnoth_bench_msgs = nil
++	end
++
 +	if full then
-+		local rows = {}
-+		local codes = {}
++		local rows, codes = {}, {}
 +		for y = 1, map.playable_height do
 +			local row = {}
 +			for x = 1, map.playable_width do
-+				if wesnoth.sides.is_shrouded(side_number, {x, y}) then
++				if is_shrouded(x, y) then
 +					row[#row + 1] = "?"
 +				else
 +					local code = map[{x, y}]
@@ -160,7 +192,7 @@ index 00000000..c30d569d
 +		s.fogged = {}
 +		for y = 1, map.playable_height do
 +			for x = 1, map.playable_width do
-+				if wesnoth.sides.is_fogged(side_number, {x, y}) and not wesnoth.sides.is_shrouded(side_number, {x, y}) then
++				if is_fogged(x, y) and not is_shrouded(x, y) then
 +					s.fogged[#s.fogged + 1] = loc_key(x, y)
 +				end
 +			end
@@ -170,20 +202,13 @@ index 00000000..c30d569d
 +end
 +
 +local function find_own_unit(id)
-+	if not id then return nil end
-+	local u = wesnoth.units.find_on_map{ id = id, side = side_number }[1]
-+	return u
++	if type(id) ~= "string" then return nil end
++	return wesnoth.units.find_on_map{ id = id, side = side_number }[1]
 +end
 +
-+local function find_target(cmd)
-+	if cmd.target then
-+		local u = wesnoth.units.find_on_map{ id = cmd.target }[1]
-+		if u then return u end
-+	end
-+	if cmd.target_x and cmd.target_y then
-+		return wesnoth.units.get(cmd.target_x, cmd.target_y)
-+	end
-+	return nil
++local function find_visible_unit(id)
++	if type(id) ~= "string" then return nil end
++	return visible_unit{ id = id }[1]
 +end
 +
 +local function combat_summary(att_stats, def_stats)
@@ -198,7 +223,7 @@ index 00000000..c30d569d
 +	local options = {}
 +	for _, adj in ipairs({ wesnoth.map.get_adjacent_hexes(attacker.x, attacker.y) }) do
 +		local enemy = wesnoth.units.get(adj.x or adj[1], adj.y or adj[2])
-+		if enemy and is_enemy_of_agent(enemy.side) then
++		if enemy and is_enemy_of_agent(enemy.side) and find_visible_unit(enemy.id) then
 +			for i in ipairs(attacker.attacks) do
 +				local ok, a, d = pcall(wesnoth.simulate_combat, attacker, i, enemy)
 +				if ok then
@@ -218,72 +243,178 @@ index 00000000..c30d569d
 +	return options
 +end
 +
++-- What a human sees in the unit help / sidebar.
++local function describe(u)
++	local abilities = {}
++	local cfg = u.__cfg
++	local ab = wml.get_child(cfg, "abilities")
++	if ab then
++		for _, child in ipairs(ab) do
++			local c = child[2]
++			if c.name or c.description then
++				abilities[#abilities + 1] = { name = tostring(c.name or c.id or child[1]),
++					description = tostring(c.description or ""):gsub("%s+", " ") }
++			end
++		end
++	end
++	local specials = {}
++	for _, atk in ipairs(wml.child_array(cfg, "attack")) do
++		local sp = wml.get_child(atk, "specials")
++		if sp then
++			for _, child in ipairs(sp) do
++				local c = child[2]
++				if c.name or c.description then
++					specials[#specials + 1] = { attack = tostring(atk.name), name = tostring(c.name or c.id or child[1]),
++						description = tostring(c.description or ""):gsub("%s+", " ") }
++				end
++			end
++		end
++	end
++	local resist = {}
++	for _, t in ipairs(DAMAGE_TYPES) do resist[t] = wesnoth.units.resistance_against(u, t) end
++	local terrain = {}
++	local seen = {}
++	for y = 1, map.playable_height do
++		for x = 1, map.playable_width do
++			if not is_shrouded(x, y) then
++				local code = map[{x, y}]
++				if not seen[code] then
++					seen[code] = true
++					local info = wesnoth.terrain_types[code]
++					terrain[#terrain + 1] = { terrain = info and tostring(info.editor_name or info.name or code) or code,
++						code = code, defense = wesnoth.units.defense_on(u, code),
++						move_cost = wesnoth.units.movement_on(u, code) }
++				end
++			end
++		end
++	end
++	return { type = u.type, level = u.level, cost = u.cost, max_hp = u.max_hitpoints, max_moves = u.max_moves,
++		alignment = u.alignment, abilities = abilities, attack_specials = specials, resistance = json.object(resist),
++		terrain = terrain, advances_to = list_of(u.advances_to), attacks = attack_list(u) }
++end
++
++local REFUSED = "not possible (unit cannot do that from here, has no moves or attacks left, or the target is not reachable)"
++
 +local function do_command(cmd)
 +	local kind = cmd.cmd
 +	if kind == "move" then
 +		local u = find_own_unit(cmd.unit)
-+		if not u then return { ok = false, error = "no unit of yours with id " .. tostring(cmd.unit) } end
-+		local check = ai.check_move(u, cmd.x, cmd.y)
-+		if not check.ok then return { ok = false, error = "move refused: " .. tostring(check.result) } end
-+		local res = ai.move(u, cmd.x, cmd.y)
++		if not u then return { ok = false, error = "no unit of yours with that id" } end
++		local x, y = tonumber(cmd.x), tonumber(cmd.y)
++		if not x or not y then return { ok = false, error = "x and y must be numbers" } end
++		local before = { u.x, u.y }
++		local res = ai.move(u, x, y)
 +		local moved = find_own_unit(cmd.unit)
-+		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil,
-+			now_at = moved and { moved.x, moved.y } or nil }
++		local now = moved and { moved.x, moved.y } or before
++		if res.ok == false then
++			if res.status == 2005 then
++				return { ok = false, error = "the move was interrupted: an enemy was revealed", now_at = now }
++			end
++			return { ok = false, error = "move " .. REFUSED, now_at = now }
++		end
++		return { ok = true, now_at = now }
 +	elseif kind == "attack" then
 +		local u = find_own_unit(cmd.unit)
-+		local target = find_target(cmd)
-+		if not u then return { ok = false, error = "no unit of yours with id " .. tostring(cmd.unit) } end
-+		if not target then return { ok = false, error = "no target found" } end
-+		local weapon = cmd.weapon
++		local target = find_visible_unit(cmd.target)
++		if not u then return { ok = false, error = "no unit of yours with that id" } end
++		if not target then return { ok = false, error = "no visible unit with that id" } end
++		local weapon = tonumber(cmd.weapon)
 +		local eval = evaluate_attack(u, target, weapon)
-+		local check = ai.check_attack(u, target, weapon or -1)
-+		if not check.ok then return { ok = false, error = "attack refused: " .. tostring(check.result), _eval = eval } end
 +		local res = ai.attack(u, target, weapon or -1)
-+		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil, _eval = eval }
++		if res.ok == false then return { ok = false, error = "attack " .. REFUSED, _eval = eval } end
++		return { ok = true, _eval = eval }
 +	elseif kind == "recruit" then
-+		local check = ai.check_recruit(cmd.type, cmd.x, cmd.y)
-+		if not check.ok then return { ok = false, error = "recruit refused: " .. tostring(check.result) } end
-+		local res = ai.recruit(cmd.type, cmd.x, cmd.y)
-+		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil }
++		local x, y = tonumber(cmd.x), tonumber(cmd.y)
++		local check = ai.check_recruit(tostring(cmd.type or ""), x, y)
++		if not check.ok then
++			return { ok = false, error = "recruit not possible (leader must be on a keep, the hex must be an empty connected castle hex, and you need the gold)" }
++		end
++		local res = ai.recruit(tostring(cmd.type), x, y)
++		return { ok = res.ok ~= false, error = res.ok == false and "recruit failed" or nil }
 +	elseif kind == "recall" then
-+		local check = ai.check_recall(cmd.unit, cmd.x, cmd.y)
-+		if not check.ok then return { ok = false, error = "recall refused: " .. tostring(check.result) } end
-+		local res = ai.recall(cmd.unit, cmd.x, cmd.y)
-+		return { ok = res.ok ~= false, error = res.ok == false and tostring(res.result) or nil }
++		local x, y = tonumber(cmd.x), tonumber(cmd.y)
++		local check = ai.check_recall(tostring(cmd.unit or ""), x, y)
++		if not check.ok then
++			return { ok = false, error = "recall not possible (leader must be on a keep, the hex must be an empty connected castle hex, and you need the gold)" }
++		end
++		local res = ai.recall(tostring(cmd.unit), x, y)
++		return { ok = res.ok ~= false, error = res.ok == false and "recall failed" or nil }
 +	elseif kind == "reach" then
 +		local u = find_own_unit(cmd.unit)
-+		if not u then return { ok = false, error = "no unit of yours with id " .. tostring(cmd.unit) } end
++		if not u then return { ok = false, error = "no unit of yours with that id" } end
 +		local hexes = {}
-+		for _, r in ipairs(wesnoth.paths.find_reach(u)) do
-+			hexes[#hexes + 1] = { r[1], r[2], r[3] }
++		for _, r in ipairs(wesnoth.paths.find_reach(u)) do       -- planned with your side's knowledge only
++			hexes[#hexes + 1] = { r[1], r[2], r[3], wesnoth.units.defense_on(u, map[{r[1], r[2]}]) }
 +		end
-+		return { ok = true, reach = hexes }
++		return { ok = true, reach = hexes, format = "x, y, moves left, defense % there" }
++	elseif kind == "enemy_reach" then
++		-- What a human sees when hovering an enemy: where it could move next turn.
++		local u = find_visible_unit(cmd.target)
++		if not u or not is_enemy_of_agent(u.side) then return { ok = false, error = "no visible enemy with that id" } end
++		local hexes = {}
++		local saved = u.moves
++		for _, r in ipairs(wesnoth.paths.find_reach(u, { viewing_side = side_number, max_cost = 0 })) do
++			hexes[#hexes + 1] = { r[1], r[2] }
++		end
++		return { ok = true, reach = hexes, note = "with its current moves; at the start of its turn it has " .. u.max_moves }
 +	elseif kind == "preview_attack" then
-+		-- The same attack prediction a human player sees in the game's attack dialog.
 +		local u = find_own_unit(cmd.unit)
-+		local target = find_target(cmd)
-+		if not u or not target then return { ok = false, error = "need unit and target" } end
-+		local from = (cmd.from_x and cmd.from_y) and { cmd.from_x, cmd.from_y } or { u.x, u.y }
-+		local ok, a, d = pcall(wesnoth.simulate_combat, u, cmd.weapon or 1, target)
-+		if from[1] ~= u.x or from[2] ~= u.y then
-+			local copy = u:clone()
-+			copy.x, copy.y = from[1], from[2]
-+			ok, a, d = pcall(wesnoth.simulate_combat, copy, cmd.weapon or 1, target)
++		local target = find_visible_unit(cmd.target)
++		if not u or not target then return { ok = false, error = "need one of your units and a visible target" } end
++		local weapon = tonumber(cmd.weapon) or 1
++		local attacker = u
++		if cmd.from_x and cmd.from_y then
++			attacker = u:clone()
++			attacker.x, attacker.y = tonumber(cmd.from_x), tonumber(cmd.from_y)
 +		end
-+		if not ok then return { ok = false, error = tostring(a) } end
++		local ok, a, d = pcall(wesnoth.simulate_combat, attacker, weapon, target)
++		if not ok then return { ok = false, error = "preview not possible" } end
 +		return { ok = true, preview = combat_summary(a, d) }
++	elseif kind == "unit_info" then
++		local u = find_visible_unit(cmd.unit) or find_own_unit(cmd.unit)
++		if not u and cmd.unit then
++			local r = wesnoth.units.find_on_recall{ side = side_number, id = tostring(cmd.unit) }[1]
++			u = r
++		end
++		if not u and cmd.type and wesnoth.unit_types[tostring(cmd.type)] then
++			u = wesnoth.units.create{ type = tostring(cmd.type), side = side_number, random_traits = false }
++		end
++		if not u then return { ok = false, error = "give a visible unit id or a unit type" } end
++		return { ok = true, info = describe(u) }
++	elseif kind == "end_turn" then
++		return { ok = true, end_turn = true }
++	elseif kind == "__debug_all_units" and wesnoth.agent_debug and wesnoth.agent_debug() then
++		-- Harness self-test only: ground truth for the fog tests.
++		local out = {}
++		for _, u in ipairs(wesnoth.units.find_on_map{}) do
++			out[#out + 1] = { id = u.id, side = u.side, x = u.x, y = u.y,
++				visible = find_visible_unit(u.id) ~= nil, fogged = is_fogged(u.x, u.y) }
++		end
++		local villages = {}
++		for _, loc in ipairs(wesnoth.map.find{ gives_income = true }) do
++			villages[#villages + 1] = { x = loc[1], y = loc[2], owner = wesnoth.map.get_owner(loc) or 0,
++				fogged = is_fogged(loc[1], loc[2]) }
++		end
++		return { ok = true, units = out, villages = villages }
++	elseif kind == "__debug_choice" and wesnoth.agent_debug and wesnoth.agent_debug() then
++		-- Harness self-test only: fire a [message] with options and report which one took effect.
++		wesnoth.wml_actions.message{ speaker = "narrator", message = "Test choice: which road?",
++			{ "option", { label = "North road", { "command", { { "set_variable", { name = "bench_pick", value = "north" } } } } } },
++			{ "option", { label = "South road", { "command", { { "set_variable", { name = "bench_pick", value = "south" } } } } } },
++			{ "option", { label = "Stay", { "command", { { "set_variable", { name = "bench_pick", value = "stay" } } } } } } }
++		local picked = wml.variables.bench_pick
++		wml.variables.bench_pick = nil
++		return { ok = true, picked = picked }
 +	elseif kind == "__debug_victory" and wesnoth.agent_debug and wesnoth.agent_debug() then
-+		-- Harness self-test only: remove every enemy leader so the scenario's own victory logic fires.
++		-- Harness self-test only (WESNOTH_BENCH_DEBUG): remove enemy leaders so the scenario's victory logic fires.
 +		for _, u in ipairs(wesnoth.units.find_on_map{ canrecruit = true }) do
 +			if is_enemy_of_agent(u.side) then
 +				wesnoth.wml_actions.kill{ id = u.id, fire_event = true, animate = false }
 +			end
 +		end
 +		return { ok = true }
-+	elseif kind == "end_turn" then
-+		return { ok = true, end_turn = true }
 +	end
-+	return { ok = false, error = "unknown command " .. tostring(kind) }
++	return { ok = false, error = "unknown command" }
 +end
 +
 +-- The turn loop.
@@ -297,17 +428,16 @@ index 00000000..c30d569d
 +		break                    -- harness gone: stop acting, let the turn end
 +	end
 +	local cmd, err = json.decode(line)
-+	if not cmd then
-+		result = { ok = false, error = "could not parse command: " .. tostring(err) }
++	if type(cmd) ~= "table" then
++		result = { ok = false, error = "could not parse command" }
 +	else
 +		local ok, res = pcall(do_command, cmd)
 +		if not ok then
-+			result = { ok = false, error = "engine error: " .. tostring(res) }
++			result = { ok = false, error = "engine error" , _eval = { detail = tostring(res) } }
 +		else
 +			result = res
 +			if res.end_turn then break end
 +		end
-+		if cmd.full_state then full = true end
 +	end
 +end
 diff --git a/data/ai/wesnoth_bench_ai.cfg b/data/ai/wesnoth_bench_ai.cfg
@@ -341,24 +471,27 @@ index b5bfd270..32752506 100644
  
 diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
 new file mode 100644
-index 00000000..6f2d3f5c
+index 00000000..db5d2d09
 --- /dev/null
 +++ b/data/lua/wesnoth_bench.lua
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,195 @@
 +-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
 +-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
 +--
-+-- When active it hands every human-controlled side to the agent: the side becomes
-+-- AI-controlled and its AI is a single Lua stage (ai/lua/wesnoth_bench_stage.lua) that
-+-- relays state and commands to the harness. With WESNOTH_BENCH_BASELINE set, the side is
-+-- given that built-in AI instead (the baseline). Either way, the hook reports scenario
-+-- starts, unit deaths and scenario results to the harness for scoring.
++-- When active it:
++--   * hands every human-controlled side to the agent (or, with WESNOTH_BENCH_BASELINE set,
++--     to that built-in AI);
++--   * relays what a human player would read: scenario story text and [message] dialogue
++--     (queued in the WML variable wesnoth_bench_msgs, shown to the agent at its next decision);
++--   * forwards in-game choices ([message] with [option]s) to the agent instead of defaulting;
++--   * reports scenario starts, unit deaths and results to the harness for scoring.
 +
 +if not (wesnoth.agent_enabled and wesnoth.agent_enabled()) then
 +	return
 +end
 +
 +local json = wesnoth.dofile 'lua/wesnoth_bench_json.lua'
++local MAX_QUEUE_CHARS = 6000
 +
 +local function agent_ai()
 +	return wesnoth.agent_baseline() or "ai/wesnoth_bench_ai.cfg"
@@ -373,7 +506,7 @@ index 00000000..6f2d3f5c
 +end
 +
 +local function is_agent_side(n)
-+	return wesnoth.sides[n] and wesnoth.sides[n].variables.wesnoth_bench_agent == true
++	return wesnoth.sides[n] ~= nil and wesnoth.sides[n].variables.wesnoth_bench_agent == true
 +end
 +
 +local function take_over_sides()
@@ -389,7 +522,15 @@ index 00000000..6f2d3f5c
 +local function notify(kind, extra)
 +	local msg = { type = kind, scenario = wesnoth.scenario.id, turn = wesnoth.current.turn }
 +	for k, v in pairs(extra or {}) do msg[k] = v end
-+	wesnoth.agent_exchange(json.encode(msg))
++	return wesnoth.agent_exchange(json.encode(msg))
++end
++
++local function queue_text(line)
++	if wesnoth.agent_baseline() then return end
++	local q = wml.variables.wesnoth_bench_msgs or ""
++	q = q .. line .. "\n"
++	if #q > MAX_QUEUE_CHARS then q = "...\n" .. q:sub(-MAX_QUEUE_CHARS) end
++	wml.variables.wesnoth_bench_msgs = q
 +end
 +
 +local function army_snapshot(side_n)
@@ -404,9 +545,107 @@ index 00000000..6f2d3f5c
 +	return { side = side_n, gold = s.gold, units = units }
 +end
 +
++-- Story screens ([story], shown through wesnoth.wml_actions.story) are skipped in headless
++-- mode; pass their text on instead.
++local original_story = wesnoth.wml_actions.story
++function wesnoth.wml_actions.story(cfg)
++	if not wesnoth.agent_baseline() then
++		for part in wml.child_range(cfg, "part") do
++			local show_if = wml.get_child(part, "show_if")
++			if not show_if or wml.eval_conditional(show_if) then
++				local text = part.story and tostring(part.story) or ""
++				if text ~= "" then
++					queue_text("[story] " .. text:gsub("%s+", " "))
++				end
++			end
++		end
++	end
++	return original_story(cfg)
++end
++
++-- [message]: relay the dialogue, and let the agent make any choice it offers.
++local original_message = wesnoth.wml_actions.message
++function wesnoth.wml_actions.message(cfg)
++	if wesnoth.agent_baseline() then
++		return original_message(cfg)
++	end
++	local show_if = wml.get_child(cfg, "show_if") or {}
++	if not wml.eval_conditional(show_if) then
++		return original_message(cfg)
++	end
++
++	-- Who would see it: a side_for that excludes every agent side means the player would not.
++	local visible_to_agent = true
++	if cfg.side_for then
++		visible_to_agent = false
++		for _, s in ipairs(tostring(cfg.side_for):split()) do
++			if is_agent_side(tonumber(s)) then visible_to_agent = true end
++		end
++	end
++
++	local speaker_name = cfg.caption and tostring(cfg.caption) or nil
++	if not speaker_name then
++		local sp = cfg.speaker
++		if sp == "narrator" then
++			speaker_name = "Narrator"
++		else
++			local filter = wml.literal(cfg)
++			local found
++			if sp == "unit" or sp == "second_unit" then
++				local ctx = wesnoth.current.event_context
++				found = sp == "unit" and wesnoth.units.get(ctx.x1 or 0, ctx.y1 or 0)
++					or wesnoth.units.get(ctx.x2 or 0, ctx.y2 or 0)
++			elseif sp then
++				found = wesnoth.units.find_on_map{ id = sp }[1]
++			else
++				local ok, matches = pcall(wesnoth.units.find_on_map, filter)
++				found = ok and matches and matches[1] or nil
++			end
++			speaker_name = found and (tostring(found.name or "") ~= "" and tostring(found.name) or found.type) or "Narrator"
++		end
++	end
++
++	local text = cfg.message and tostring(cfg.message) or ""
++	local labels = {}
++	for option in wml.child_range(cfg, "option") do
++		local condition = wml.get_child(option, "show_if") or {}
++		if wml.eval_conditional(condition) then
++			local label = option.label or option.message or option.description or ""
++			labels[#labels + 1] = tostring(label)
++		end
++	end
++
++	if visible_to_agent and text ~= "" then
++		queue_text(speaker_name .. ": " .. text:gsub("%s+", " "))
++	end
++
++	if #labels > 0 and visible_to_agent and #agent_sides() > 0 then
++		local queued = wml.variables.wesnoth_bench_msgs or ""
++		wml.variables.wesnoth_bench_msgs = nil
++		local reply = notify("choice", { speaker = speaker_name, message = text, options = labels, recent = queued })
++		local decoded = reply and json.decode(reply) or nil
++		local idx = decoded and tonumber(decoded.choice) or 1
++		if idx < 1 or idx > #labels then idx = 1 end
++		queue_text("(you chose: " .. labels[idx] .. ")")
++		-- Answer the engine's own choice request with the agent's pick.
++		local saved = wesnoth.sync.evaluate_single
++		wesnoth.sync.evaluate_single = function(...) return { value = idx } end
++		local ok, err = pcall(original_message, cfg)
++		wesnoth.sync.evaluate_single = saved
++		if not ok then error(err, 0) end
++		return
++	end
++	return original_message(cfg)
++end
++
 +wesnoth.game_events.add{ name = "prestart", priority = 1000, first_time_only = false,
 +	action = function()
 +		take_over_sides()
++		wml.variables.wesnoth_bench_msgs = nil
++		local intro = wesnoth.agent_take_story and wesnoth.agent_take_story() or ""
++		if intro ~= "" and not wesnoth.agent_baseline() then
++			queue_text((intro:gsub("[ \t]+", " ")))
++		end
 +		local armies = {}
 +		for _, n in ipairs(agent_sides()) do armies[#armies + 1] = army_snapshot(n) end
 +		notify("scenario_start", { armies = armies, max_turns = wesnoth.scenario.turns,
@@ -618,8 +857,43 @@ index b17affd8..bf2a4cb2 100644
  		} else {
  			jump_to_campaign_.jump = false;
  			return false;
+diff --git a/src/playsingle_controller.cpp b/src/playsingle_controller.cpp
+index b41f7802..c37bbfa2 100644
+--- a/src/playsingle_controller.cpp
++++ b/src/playsingle_controller.cpp
+@@ -44,6 +44,9 @@
+ #include "replay_controller.hpp"
+ #include "replay_helper.hpp"
+ #include "resources.hpp"
++
++#include <cstdlib>
++#include <string>
+ #include "saved_game.hpp"
+ #include "savegame.hpp"
+ #include "scripting/plugins/context.hpp"
+@@ -407,7 +410,19 @@ level_result::type playsingle_controller::play_scenario(const config& level)
+ 
+ 	sound::commit_music_changes();
+ 
+-	if(!is_skipping_replay() && !is_skipping_story()) {
++	if(std::getenv("WESNOTH_AGENT_OUT")) {
++		// Wesnoth Bench: in harness mode the story is not drawn; its text goes to the agent instead.
++		extern std::string wesnoth_bench_pending_story;
++		wesnoth_bench_pending_story.clear();
++		for(const auto& story : level.child_range("story")) {
++			for(const auto& part : story.child_range("part")) {
++				const std::string text = part["story"].str();
++				if(!text.empty()) {
++					wesnoth_bench_pending_story += "[story] " + text + "\n";
++				}
++			}
++		}
++	} else if(!is_skipping_replay() && !is_skipping_story()) {
+ 		// Combine all the [story] tags into a single config. Handle this here since
+ 		// storyscreen::controller doesn't have a default constructor.
+ 		config cfg;
 diff --git a/src/scripting/lua_kernel_base.cpp b/src/scripting/lua_kernel_base.cpp
-index 477fdd4e..365579b0 100644
+index 477fdd4e..35eaf627 100644
 --- a/src/scripting/lua_kernel_base.cpp
 +++ b/src/scripting/lua_kernel_base.cpp
 @@ -15,6 +15,9 @@
@@ -632,7 +906,7 @@ index 477fdd4e..365579b0 100644
  #include "game_config.hpp"
  #include "game_errors.hpp"
  #include "gui/core/gui_definition.hpp" // for remove_single_widget_definition
-@@ -521,6 +524,74 @@ static int intf_ms_since_init(lua_State *L) {
+@@ -521,6 +524,84 @@ static int intf_ms_since_init(lua_State *L) {
  	return 1;
  }
  
@@ -679,6 +953,16 @@ index 477fdd4e..365579b0 100644
 +	return 1;
 +}
 +
++// Wesnoth Bench: scenario [story] text captured in harness mode (see playsingle_controller.cpp).
++std::string wesnoth_bench_pending_story;
++
++static int intf_agent_take_story(lua_State* L)
++{
++	lua_pushlstring(L, wesnoth_bench_pending_story.data(), wesnoth_bench_pending_story.size());
++	wesnoth_bench_pending_story.clear();
++	return 1;
++}
++
 +static int intf_agent_enabled(lua_State* L)
 +{
 +	lua_pushboolean(L, std::getenv("WESNOTH_AGENT_OUT") && std::getenv("WESNOTH_AGENT_IN"));
@@ -707,7 +991,7 @@ index 477fdd4e..365579b0 100644
  static int intf_get_language(lua_State* L)
  {
  	lua_push(L, get_language().localename);
-@@ -815,6 +886,10 @@ lua_kernel_base::lua_kernel_base()
+@@ -815,6 +896,11 @@ lua_kernel_base::lua_kernel_base()
  		{ "version",                  &intf_make_version       },
  		{ "current_version",          &intf_current_version    },
  		{ "print_attributes",         &intf_object_dir         },
@@ -715,6 +999,7 @@ index 477fdd4e..365579b0 100644
 +		{ "agent_enabled",            &intf_agent_enabled      },
 +		{ "agent_debug",              &intf_agent_debug        },
 +		{ "agent_baseline",           &intf_agent_baseline     },
++		{ "agent_take_story",         &intf_agent_take_story   },
  		{ nullptr, nullptr }
  	};
  

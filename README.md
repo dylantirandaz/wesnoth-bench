@@ -49,9 +49,13 @@ The full view is about 6,600 characters with the map. The map is sent once per t
 
 **Tools:**
 - `move`, `attack`, `recruit`, `recall`, `end_turn`
-- `reach`: hexes a unit can reach
+- `reach`: hexes a unit can reach, with terrain defense
+- `enemy_reach`: where a visible enemy could move
 - `preview_attack`: the game's own attack prediction, the same one a human sees
+- `unit_info`: full unit details
 - `update_notes`
+
+When a scenario asks the player to choose, the model gets a `choose_option` call.
 
 Several actions can go in one reply. They run in order and stop at the first failure.
 
@@ -61,6 +65,44 @@ Several actions can go in one reply. They run in order and stop at the first fai
 - at most 15 actions per reply
 - at most 40 replies per turn, after which the harness ends the turn
 - a dollar cap per run
+
+## Sandboxing and fairness
+
+**What the model can touch.** The model has no code execution, no files and no network. It can only call the tools listed above. The harness builds every engine command from the tool's own fields, takes only plain values, and always sets the command name itself. A model cannot reach anything else by adding fields such as `cmd`; this is tested. The engine runs game logic in Wesnoth's own Lua sandbox, which has no file or OS access. Test-only commands work only when the operator sets `WESNOTH_BENCH_DEBUG`, and scored runs never set it.
+
+**What the model can see.** The same as a human player of its side, and no more:
+- Units under fog, or hidden by abilities such as ambush or nightstalk, are left out of the state.
+- Attacks, attack previews, `unit_info` and `enemy_reach` only accept visible units. Asking about a hidden unit gives exactly the same answer as asking about one that does not exist (tested).
+- Enemy ownership of fogged villages shows as unknown, because the game does not draw those flags for humans either (`display.cpp`).
+- Refused actions return coarse messages, so error text cannot be used to probe for hidden units.
+
+**What the model gets that a human gets.**
+- the scenario intro story and in-game dialogue, under WHAT HAPPENED
+- the scenario's objectives text
+- the game's choices: when a scenario asks the player to choose, the model picks, rather than the harness picking a default
+- income and upkeep, the current and next time of day
+- reachable hexes with terrain defense, and enemy movement ranges
+- the game's own attack prediction
+- full unit details: abilities and weapon specials with the game's descriptions, resistances, defense and movement cost per terrain
+
+**Same conditions for every model.**
+- same system prompt, observation format, tools and caps
+- same engine seeds (`--seed`, default 1)
+- effort is set explicitly and recorded
+- the API's server-side model fallback is off, so a refusal cannot hand part of the game to a different model; `--allow-fallback` turns it on for non-benchmark use
+- the summary records `replies_by_other_model`, `forced_end_turns` and `choices`
+- no saving or reloading, for every model, ironman style
+
+**Tests.** `tests/test_fairness.py` checks all of the above against ground truth from debug-only commands. It covers hidden units in a fogged scenario, fogged villages, command injection, story and dialogue delivery, and choices taking effect. It passes.
+
+**Known gaps.**
+- *Pretraining contamination.* Mainline campaigns have walkthroughs online, so a model may know a scenario's tricks. Unseen add-on campaigns would address this; not done yet.
+- *Move edge case.* "Interrupted by a revealed enemy" is reported differently from other refusals, as the game shows humans. I have not verified that the engine's move action plans routes with only the side's own knowledge.
+- *Choices are answered in a short side conversation.* The model sees recent story text, the current state and its notes, but not its in-progress conversation for that turn.
+- *Intro story conditions.* `[show_if]` conditions on intro story pages are not evaluated, so a conditional page can appear.
+- *Text instead of a picture.* The view is a text map, not the game screen. It is identical for every model, but only approximately what a human sees.
+- *Missing human views.* The enemy gold/status table is not shown.
+- *Future coding track.* An agent writing Lua AIs would execute model code, which would need a real sandbox such as a locked-down container. Not built.
 
 ## Scoring
 
@@ -96,4 +138,3 @@ Not done:
 - no real model has played yet
 - branch experiments from save files
 - unseen add-on campaigns for testing how fast an agent learns new scenarios
-- campaign `[message]` choices: when a scenario asks the player a question, the agent's side currently takes the default answer

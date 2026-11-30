@@ -15,13 +15,14 @@ ap.add_argument("--policy", choices=["claude", "baseline", "greedy", "endturn"],
 ap.add_argument("--campaign", default="Two_Brothers")
 ap.add_argument("--difficulty", type=int, default=1)
 ap.add_argument("--scenario", default=None, help="start from this scenario id")
-ap.add_argument("--seed", type=int, default=None)
+ap.add_argument("--seed", type=int, default=1, help="engine RNG seed; use the same seeds for every model")
 ap.add_argument("--model", default="claude-opus-5-5")
 ap.add_argument("--effort", default="medium")
 ap.add_argument("--segment", type=int, default=40, help="decisions between memory resets")
 ap.add_argument("--max-decisions", type=int, default=3000)
 ap.add_argument("--max-cost", type=float, default=30.0, help="USD cap for the whole run")
 ap.add_argument("--out", default="runs")
+ap.add_argument("--allow-fallback", action="store_true", help="let the API switch models on refusal (off for benchmark runs)")
 a = ap.parse_args()
 
 tag = a.policy if a.policy != "claude" else f"{a.model}-{a.effort}"
@@ -31,7 +32,7 @@ cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenari
 if a.policy == "baseline":
     s = run_baseline(cfg)
 else:
-    policy = {"claude": lambda: ClaudePolicy(a.model, a.effort), "greedy": GreedyAttackPolicy,
+    policy = {"claude": lambda: ClaudePolicy(a.model, a.effort, allow_fallback=a.allow_fallback), "greedy": GreedyAttackPolicy,
               "endturn": EndTurnPolicy}[a.policy]()
     s = run_campaign(policy, cfg)
 print(json.dumps(s, indent=1))
