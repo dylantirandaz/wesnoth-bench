@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from wesnoth_bench.env import WesnothEnv
 from wesnoth_bench.agent import Run, RunConfig, build_command, send, advance_events, _strip_hidden, hex_neighbors
-from wesnoth_bench.render import render_observation
+from wesnoth_bench.render import render_observation, strip_markup as strip
 
 failures = []
 def check(cond, label):
@@ -245,6 +245,62 @@ try:
               "the end of the scenario and its text are kept for the debrief")
 finally:
     env.close()
+
+# 6. Level-up choices belong to the agent (the engine picks at random for AI sides).
+env = WesnothEnv(campaign="Two_Brothers", difficulty=1, seed=3, debug=True)
+try:
+    st = first_decision(env).state
+    sp = next(u for u in st["units"] if u["type"] == "Spearman")
+    m = env.send({"cmd": "__debug_advance", "unit": sp["id"]})
+    check(m.kind == "choice" and len(m.raw.get("options", [])) == 3 and m.raw["options"][1].startswith("Pikeman"),
+          "a level-up with several options is forwarded to the agent as a choice")
+    m = pump(env, env.send({"choice": 2}))
+    now = next(u for u in m.state["units"] if u["id"] == sp["id"])
+    check(now["type"] == "Pikeman", f"the agent's level-up pick takes effect ({now['type']})")
+    check(now.get("advances_to") == ["Halberdier"],
+          "the restriction does not stick to the new unit type")
+    check("advanced into Pikeman" in (m.state.get("story") or ""), "the level-up is recorded under WHAT HAPPENED")
+finally:
+    env.close()
+
+# 7. The agent's side counts as the player in the engine's victory check.
+def kill_all_leaders(campaign, scenario):
+    env = WesnothEnv(campaign=campaign, difficulty=1, scenario=scenario, seed=1, debug=True)
+    result = None
+    try:
+        m = env.start()
+        def drain(m):
+            nonlocal result
+            while m.kind not in ("decision", "exit"):
+                if m.kind == "scenario_end" and result is None:
+                    result = m.raw["result"]
+                m = env.send({"choice": 1}) if m.kind == "choice" else env.ack()
+            return m
+        m = drain(m)
+        m = drain(env.send({"cmd": "__debug_victory"}))
+        if result is None and m.kind == "decision" and m.state["scenario"] == scenario:
+            m = drain(env.send({"cmd": "end_turn"}))
+        return result, m
+    finally:
+        env.close()
+r, _ = kill_all_leaders("Dead_Water", "12_Revenge")
+check(r == "victory", f"killing every enemy leader under the default rule is a victory (got {r})")
+r, m = kill_all_leaders("The_South_Guard", "01_Born_to_the_Banner")
+check(r is None and m.kind == "decision", "with victory_when_enemies_defeated=no the scenario goes on, as it does for a human")
+
+# 8. Held-out campaigns, if fetched: each one reaches the agent's first decision.
+heldout = Path(__file__).resolve().parent.parent / "heldout" / "campaigns"
+if heldout.exists():
+    for cid in ("Afatsumun_Yolu", "Where_the_Waters_Fell", "Not_Born_to_Die", "Blossom_Autumn_Moon", "The_Forgotten_Frontier"):
+        env = WesnothEnv(campaign=cid, difficulty=1, seed=1, addons_dir=heldout)
+        try:
+            m = first_decision(env)
+            ok = m.kind == "decision" and bool(m.state["units"]) and bool(strip(m.state.get("objectives")))
+            check(ok, f"held-out {cid}: reaches the first decision with units and objectives")
+        finally:
+            env.close()
+else:
+    print("   (held-out campaigns not fetched; run heldout/fetch.py)")
 
 print(f"\n{len(failures)} failure(s)")
 sys.exit(1 if failures else 0)

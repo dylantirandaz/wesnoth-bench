@@ -33,6 +33,9 @@ About 1,370 added lines over 15 files:
 - **`data/ai/lua/wesnoth_bench_stage.lua`**, the agent side's only AI stage. Each turn it sends the visible state, runs one command, and repeats until `end_turn`. It uses the game's own action functions, so every move, attack, recruit and recall follows the normal rules.
 - **Fixes so the run is the one asked for.** `--campaign-difficulty` is honored on the headless path (upstream ignored it there, so every earlier run played on the default level), and a level the campaign lacks is an error. `WESNOTH_BENCH_SEED` seeds the engine's other random sources, so traits and names repeat with the seed.
 - **Human-equivalent behavior.** The agent's moves stop when an enemy comes into view, as a human's do (the AI move action normally keeps going). `wesnoth.agent_dialog_weapon` returns the weapon the attack dialog preselects for a human, using the same rule as `mouse_events.cpp`. Story screens and map labels are captured in C++ for the harness to show.
+- **The agent's side counts as the player.** The engine hands the agent's side to its AI controller, and its victory check only treats *human* sides as the player. Without the fix, killing the last enemy leader in an ordinary scenario scored as a defeat, and a scenario with `victory_when_enemies_defeated=no` was lost the moment no enemy leader was left. Checked both ways on Dead Water scenario 12: defeat without the fix, victory with it. The South Guard's old baseline "defeat on turn 8" was this bug.
+- **Level-up choices go to the agent.** For AI sides the engine picks advancements at random. The hook asks the agent first (with each option's stats) and leaves the unit only the chosen advancement.
+- **Turn cap for scenarios with no turn limit.** After turn 100 the run stops and is recorded as `turn_cap`. It is not set as the game's own turn limit, because that would pay early-finish bonus gold the campaign never pays. The model sees the cap in its view and in the system prompt.
 
 Fog and shroud are respected: the agent sees what a human player of that side would see.
 
@@ -95,7 +98,17 @@ About 38 scenarios from 4 authors. The cutoff fits models trained through mid-20
 
 **Code review.** Three campaigns embed Lua: terrain flooding in Where The Waters Fell, recall ordering in Echoes of Parthyn, image settings in Blossom & Autumn Moon. A static scan found no file, OS or loader calls and nothing that touches the harness bridge. The code runs inside Wesnoth's Lua sandbox.
 
-**Status.** Selected, pinned and unpacked. **Not yet run in the engine.** Running third-party add-on code needs the operator's approval in this session, and it hasn't been given yet. Until then nobody has confirmed that each campaign loads headless and plays to a result.
+**Status.** All five load headless, reach the agent's first decision with units and objectives, and play to a result (tested). Built-in AI at difficulty 1, seed 1:
+
+| Campaign | Built-in AI result |
+|---|---|
+| Where The Waters Fell | wins scenarios 1 to 3, then loses scenario 4 on time (turn 51 of 50) |
+| Not Born to Die | wins scenario 1 on turn 10, loses scenario 2 on turn 4 |
+| Echoes of Parthyn | loses scenario 1 on turn 14 of 18 |
+| Father and Sons | loses scenario 1 on turn 2 (charges its leader into the gryphons) |
+| Blossom & Autumn Moon | wanders scenario 1, an escape maze with no turn limit, until the turn cap |
+
+Running them is what exposed the victory-check and level-up bugs above. Before those fixes, Father and Sons and Blossom & Autumn Moon ended in a false defeat on turn 1.
 
 ## Sandboxing and fairness
 
@@ -128,19 +141,22 @@ About 38 scenarios from 4 authors. The cutoff fits models trained through mid-20
 - the summary records `replies_by_other_model`, `forced_end_turns` and `choices`
 - no saving or reloading, for every model, ironman style
 
-**Tests.** `tests/test_fairness.py` checks the above against ground truth from debug-only commands. It has 37 checks, and they all pass:
+**Tests.** `tests/test_fairness.py` checks the above against ground truth from debug-only commands. It has 48 checks, and they all pass:
 - debug commands refused in a normal run, command injection
 - hidden units by engine id and alias, fogged villages, no engine counters in the state
 - difficulty and seed, missing difficulty levels
 - speaker names, dialogue from the middle of a reply, dialogue with no speaker, choices and their record
 - recruit aliases, enemy move range, preview rules, and the default weapon re-derived independently from the engine's rule
 - attack scoring: a killing attack is scored, a refused one is not, and a blow that ends the scenario is scored
+- level-up choices forwarded and applied; the victory check with and without `victory_when_enemies_defeated`
+- each held-out campaign reaches the first decision with units and objectives
 
 `tests/test_fake_claude.py` runs the Claude policy against a fake API.
 
 **Known gaps.**
 - *Pretraining contamination.* Addressed for mainline campaigns by the held-out set above. That set is small (5 campaigns) and its cutoff fits models trained through mid-2026.
 - *Move edge case.* "Interrupted by a revealed enemy" is reported differently from other refusals, as the game shows humans. Moves now stop when an enemy comes into view, but there is no test for it yet.
+- *Scripted pop-up dialogs.* Some mainline campaigns open their own Lua dialogs (item pickups in Eastern Invasion, a recruit dialog in Secrets of the Ancients, several in World Conquest). On the agent's side the engine answers these as it would for an AI. None of the held-out campaigns use them.
 - *Choices are answered in a short side conversation.* The model sees recent story text, the current state and its notes, but not its in-progress conversation for that turn.
 - *Text instead of a picture.* The view is a text map, not the game screen. It is identical for every model, but only approximately what a human sees.
 - *Missing human views.* Unit portraits, animations and sounds carry no game information. The hover tooltips for terrain are covered by `unit_info`.
@@ -160,11 +176,11 @@ All of it comes from engine messages, so no model judges anything.
 
 | Campaign | Built-in AI result |
 |---|---|
-| Two Brothers | wins scenarios 1 and 2 (9 units lost, 23 kills), then loses scenario 3 on turn 1 when its leader charges in |
-| The South Guard | loses scenario 1 on turn 8 of 24 |
-| Heir to the Throne | loses scenario 1 on turn 14 of 16 (11 units lost) |
+| Two Brothers | wins scenarios 1 and 2 (8 units lost, 26 kills), then loses scenario 3 on time (turn 31 of 30) |
+| The South Guard | loses scenario 1 on time (turn 25 of 24) |
+| Heir to the Throne | loses scenario 1 on time (turn 17 of 16) |
 
-Earlier numbers in this file were played on the default level, because the engine ignored `--campaign-difficulty`. That is now fixed.
+Earlier numbers in this file were played on the default level, because the engine ignored `--campaign-difficulty`, and some were false defeats from the victory-check bug. Both are fixed.
 
 The built-in AI is built for open multiplayer battles. Campaign scenarios have specific goals: escape, hold out, protect a unit, or kill one named enemy. The generic AI ignores those, so it sets a low floor. Reading and acting on the objectives is part of what the benchmark measures.
 
@@ -174,7 +190,8 @@ Working and tested:
 - headless campaigns
 - the agent bridge
 - carryover between scenarios (checked with a test-only shortcut)
-- the fairness suite (37 checks)
+- the fairness suite (48 checks)
+- all five held-out campaigns
 - the baseline runner
 - attack scoring
 - the Claude policy against a fake API
@@ -182,4 +199,3 @@ Working and tested:
 Not done:
 - no real model has played yet
 - branch experiments from save files
-- the held-out add-on campaigns are selected and pinned but not yet run in the engine

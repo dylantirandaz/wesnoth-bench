@@ -87,7 +87,7 @@ SYSTEM_PROMPT = """You are playing a campaign of The Battle for Wesnoth, a turn-
 
 HOW TO PLAY
 Each turn you receive the visible state: your units, enemies in sight, gold, villages, objectives and the map. Act with tools; you may call several in one reply and they run in order, stopping at the first one that fails. Call end_turn when you are done with the turn.
-Read the OBJECTIVES: they say how to win and lose each scenario, and scenarios differ.
+Read the OBJECTIVES: they say how to win and lose each scenario, and scenarios differ. A scenario with no turn limit is stopped by the benchmark after turn 100, which ends the run.
 Coordinates are hex columns x and rows y. Hexes in even-numbered columns sit half a hex lower than odd ones, so the six neighbours of (x, y) are (x, y-1), (x, y+1), and, for odd x: (x-1, y-1), (x-1, y), (x+1, y-1), (x+1, y); for even x: (x-1, y), (x-1, y+1), (x+1, y), (x+1, y+1).
 To attack, first move next to the enemy, then attack. Use reach to see where a unit can go, enemy_reach to see where an enemy could go, preview_attack for the game's own attack prediction, and unit_info for full unit details (abilities, resistances, terrain defense).
 Story text and dialogue the game shows appear under WHAT HAPPENED, including lines marked [enemy turn] that summarize the attacks made on other sides' turns. When the game offers a choice, you will be asked to pick an option.
@@ -143,6 +143,7 @@ class Run:
     story_buf: list[str] = field(default_factory=list)   # text shown since the agent last looked
     ended: list[dict] = field(default_factory=list)      # scenarios that ended and have not been debriefed
     forced_end_turn: bool = False        # the harness ended the agent's last turn for it
+    capped: bool = False                 # a scenario without a turn limit passed the benchmark's turn cap
 
     def take_story(self) -> str:
         text = "\n".join(self.story_buf).strip()
@@ -193,6 +194,12 @@ def _handle_event(run: Run, m: Message):
         run.log(type="scenario_end", scenario=r["scenario"], result=r["result"], turn=r["turn"])
     elif m.kind == "attack_eval":
         run.pending_eval = r.get("options") or []
+    elif m.kind == "turn_cap":
+        cur = run.current()
+        if cur and cur["result"] is None:
+            cur["result"], cur["end_turn"] = "turn_cap", r["turn"]
+        run.capped = True
+        run.log(type="turn_cap", scenario=r["scenario"], turn=r["turn"], cap=r.get("cap"))
 
 
 def advance_events(run: Run):
@@ -208,6 +215,9 @@ def advance_events(run: Run):
             run.msg = run.env.send({"choice": pick})
             continue
         _handle_event(run, run.msg)
+        if run.capped:          # the run stops here; the engine is closed by the caller
+            run.msg = Message("exit", {"reason": "turn_cap"})
+            break
         run.msg = run.env.ack()
     if run.msg.kind == "decision":
         st = run.msg.state
@@ -315,6 +325,8 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
                 break
     finally:
         env.close()
+    if run.capped:
+        stop = "turn_cap"
     s = summarize(run, policy, stop, t0)
     run.log(**s)
     return s
@@ -340,10 +352,12 @@ def run_baseline(cfg: RunConfig, ai_config: str = "ai/ais/ai_default_rca.cfg") -
                 run.msg = env.send({"cmd": "end_turn"})
                 continue
             _handle_event(run, run.msg)
+            if run.capped:
+                break
             run.msg = env.ack()
     finally:
         env.close()
-    s = summarize(run, _B(), "exit", t0)
+    s = summarize(run, _B(), "turn_cap" if run.capped else "exit", t0)
     run.log(**s)
     return s
 

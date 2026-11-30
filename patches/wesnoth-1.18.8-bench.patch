@@ -1,9 +1,9 @@
 diff --git a/data/ai/lua/wesnoth_bench_stage.lua b/data/ai/lua/wesnoth_bench_stage.lua
 new file mode 100644
-index 00000000..9f424883
+index 00000000..83c6bb3e
 --- /dev/null
 +++ b/data/ai/lua/wesnoth_bench_stage.lua
-@@ -0,0 +1,617 @@
+@@ -0,0 +1,625 @@
 +-- Wesnoth Bench: the agent's turn. Runs as the only AI stage of the agent's side.
 +--
 +-- Loop: send the visible game state to the harness, read one command, carry it out with the
@@ -207,6 +207,7 @@ index 00000000..9f424883
 +		difficulty = tostring(wesnoth.scenario.difficulty or ""),
 +		turn = wesnoth.current.turn,
 +		max_turns = wesnoth.scenario.turns,
++		turn_cap = ((wesnoth.scenario.turns or -1) < 0) and 100 or nil,     -- TURN_CAP in wesnoth_bench.lua
 +		side = side_number,
 +		gold = side.gold,
 +		income = side.total_income,
@@ -580,6 +581,13 @@ index 00000000..9f424883
 +			if not u or not x or not y or wesnoth.units.get(x, y) then return { ok = false } end
 +			u:to_map(x, y)
 +			return { ok = true }
++		elseif kind == "__debug_advance" then
++			local u = find_own_unit(cmd.unit)
++			if not u then return { ok = false } end
++			u.experience = u.max_experience
++			wesnoth.units.advance(u, false, true)
++			local now = find_own_unit(cmd.unit) or wesnoth.units.get(u.x, u.y)
++			return { ok = true, type = now and now.type }
 +		elseif kind == "__debug_victory" then
 +			for _, u in ipairs(wesnoth.units.find_on_map{ canrecruit = true }) do
 +				if is_enemy_of_agent(u.side) then
@@ -652,10 +660,10 @@ index b5bfd270..32752506 100644
  
 diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
 new file mode 100644
-index 00000000..f559e42d
+index 00000000..6638bc7b
 --- /dev/null
 +++ b/data/lua/wesnoth_bench.lua
-@@ -0,0 +1,353 @@
+@@ -0,0 +1,415 @@
 +-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
 +-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
 +--
@@ -680,6 +688,11 @@ index 00000000..f559e42d
 +local MAX_QUEUE_CHARS = 20000
 +
 +local function baseline() return wesnoth.agent_baseline() ~= nil end
++
++-- Scenarios with no turn limit could run forever. The benchmark stops the run after this many turns in
++-- such a scenario (the harness records it as turn_cap). It is not set as the game's own turn limit,
++-- because that would add early-finish bonus gold the campaign never gives. Same value in the stage.
++local TURN_CAP = 100
 +local function agent_ai() return wesnoth.agent_baseline() or "ai/wesnoth_bench_ai.cfg" end
 +
 +local function agent_sides()
@@ -1002,11 +1015,68 @@ index 00000000..f559e42d
 +				own = is_agent_side(dead.side), killer_side = killer and killer.side or json.null })
 +		end
 +	end }
++-- Level-up choices. A human picks what a unit advances into; for an AI side the engine picks at random
++-- (actions/advancement.cpp). So the agent is asked here, before the engine's pick, and the unit is left
++-- with only the chosen advancement. advance_to() resets advances_to from the new type afterwards.
++local function advancement_label(u, t)
++	local ok, c = pcall(function()
++		local copy = u:clone()
++		copy:transform(t)
++		return copy
++	end)
++	local ut = wesnoth.unit_types[t]
++	local name = ut and tostring(ut.name) or t
++	if not ok or not c then return name end
++	local atk = {}
++	for _, a in ipairs(c.attacks) do
++		local sp = {}
++		for _, special in ipairs(a.specials or {}) do
++			local cfg = special[2] or {}
++			if cfg.name and tostring(cfg.name) ~= "" then sp[#sp + 1] = tostring(cfg.name) end
++		end
++		atk[#atk + 1] = string.format("%s %d-%d %s %s%s", tostring(a.description or a.name), a.damage, a.number,
++			a.range, a.type, #sp > 0 and (" [" .. table.concat(sp, ",") .. "]") or "")
++	end
++	return string.format("%s (level %d, %d HP, %d moves; %s)", name, c.level, c.max_hitpoints, c.max_moves,
++		table.concat(atk, "; "))
++end
++
++wesnoth.game_events.add{ name = "pre advance", priority = -1000, first_time_only = false,
++	action = function()
++		if baseline() then return end
++		local ctx = wesnoth.current.event_context
++		local u = wesnoth.units.get(ctx.x1, ctx.y1)
++		if not u or not is_agent_side(u.side) then return end
++		local opts = {}
++		for _, t in ipairs(u.advances_to or {}) do
++			if wesnoth.unit_types[t] then opts[#opts + 1] = t end
++		end
++		if #opts < 2 then return end
++		local labels = {}
++		for i, t in ipairs(opts) do labels[i] = advancement_label(u, t) end
++		local who = unit_label(u)
++		local queued = wml.variables.wesnoth_bench_msgs or ""
++		local reply = notify("choice", { speaker = "Level up",
++			message = who .. " has enough experience to advance. Choose what it becomes.",
++			options = labels, recent = queued })
++		local decoded = reply and json.decode(reply) or nil
++		local idx = decoded and tonumber(decoded.choice) or 1
++		if idx < 1 or idx > #opts then idx = 1 end
++		u.advances_to = { opts[idx] }
++		queue_text("(level up: " .. who .. " advanced into " .. labels[idx]:gsub(" %(.*", "") .. ")")
++	end }
++
 +-- Results fire last (low priority) so the scenario's own victory dialogue is queued first.
 +wesnoth.game_events.add{ name = "victory", priority = -1000, first_time_only = false,
 +	action = function() notify("scenario_end", { result = "victory", story = wml.variables.wesnoth_bench_msgs or "" }) end }
 +wesnoth.game_events.add{ name = "defeat", priority = -1000, first_time_only = false,
 +	action = function() notify("scenario_end", { result = "defeat", story = wml.variables.wesnoth_bench_msgs or "" }) end }
++wesnoth.game_events.add{ name = "new turn", first_time_only = false,
++	action = function()
++		if (wesnoth.scenario.turns or -1) < 0 and wesnoth.current.turn > TURN_CAP and #agent_sides() > 0 then
++			notify("turn_cap", { cap = TURN_CAP })
++		end
++	end }
 +wesnoth.game_events.add{ name = "time over", first_time_only = false,
 +	action = function() notify("time_over") end }
 diff --git a/data/lua/wesnoth_bench_alias.lua b/data/lua/wesnoth_bench_alias.lua
@@ -1238,6 +1308,22 @@ index a5f478e2..ea93c37d 100644
  			/*bool show_move*/ !preferences::skip_ai_moves(),
  			/*bool* interrupted*/ nullptr,
  			/*::actions::move_unit_spectator* move_spectator*/ &move_spectator);
+diff --git a/src/game_board.cpp b/src/game_board.cpp
+index 84d96626..be9ea356 100644
+--- a/src/game_board.cpp
++++ b/src/game_board.cpp
+@@ -170,7 +170,10 @@ void game_board::check_victory(bool& continue_level,
+ 			DBG_EE << "Side " << (side + 1) << " and " << *m << " are not enemies.";
+ 		}
+ 
+-		if(teams()[side].is_local_human()) {
++		// Wesnoth Bench: the agent's side is the player's side, though the engine sees an AI controller.
++		// Without this, a scenario with victory_when_enemies_defeated=no is lost as soon as no enemy
++		// leader is left, and killing the last enemy leader in an ordinary scenario counts as a defeat.
++		if(teams()[side].is_local_human() || teams()[side].variables()["wesnoth_bench_agent"].to_bool(false)) {
+ 			found_player = true;
+ 		}
+ 
 diff --git a/src/game_initialization/singleplayer.cpp b/src/game_initialization/singleplayer.cpp
 index 9dbc45d7..7d4d71e5 100644
 --- a/src/game_initialization/singleplayer.cpp

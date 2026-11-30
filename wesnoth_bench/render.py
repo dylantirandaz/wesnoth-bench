@@ -120,6 +120,7 @@ def render_observation(state: dict, map_info: dict | None, notes: list[str] | No
     tod, nxt = s["time_of_day"], s.get("next_time_of_day")
     out = [f"SCENARIO {strip_markup(s['scenario_name'])} ({s['scenario']})   TURN {s['turn']}"
            + (f"/{s['max_turns']}" if s.get("max_turns", -1) and s["max_turns"] > 0 else "")
+           + (f" (no turn limit; the benchmark stops the run after turn {s['turn_cap']})" if s.get("turn_cap") else "")
            + f"   TIME OF DAY {tod['name']} (lawful bonus {tod['lawful_bonus']:+d}%)"
            + (f", next turn {nxt['name']} ({nxt['lawful_bonus']:+d}%)" if nxt else "")]
     villages = s.get("villages", [])
