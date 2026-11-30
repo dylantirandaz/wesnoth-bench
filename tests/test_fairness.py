@@ -255,6 +255,17 @@ try:
 finally:
     env.close()
 
+# 5b. A move past the unit's reach is described as such, not as an enemy sighting.
+env = WesnothEnv(campaign="Two_Brothers", difficulty=1, seed=3)
+try:
+    st = first_decision(env).state
+    far = next(u for u in st["units"] if u["moves"] > 0 and not u["leader"])
+    r = env.send({"cmd": "move", "unit": far["id"], "x": 2, "y": 2}).last_result
+    check(r and r.get("ok") and "beyond this turn's movement" in r.get("note", ""),
+          f"a move past the unit's reach says so, not that an enemy appeared ({r and r.get('note')})")
+finally:
+    env.close()
+
 # 6. Level-up choices belong to the agent (the engine picks at random for AI sides).
 env = WesnothEnv(campaign="Two_Brothers", difficulty=1, seed=3, debug=True)
 try:

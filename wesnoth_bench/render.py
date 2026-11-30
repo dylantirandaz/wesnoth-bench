@@ -51,9 +51,9 @@ def _unit_line(u: dict, own: bool) -> str:
     atk = "; ".join(f"{a['name']} {a['damage']}-{a['strikes']} {a['range']} {a['type']}"
                     + (f" [{','.join(a['specials'])}]" if a.get("specials") else "") for a in u["attacks"])
     name = strip_markup(str(u.get("name") or ""))
-    label = f"{u['id']}" + (f" \"{name}\"" if name and name != u["id"] else "")
     extra = "".join(f", {v}" for v in (u.get("alignment"),) if v)
-    bits = [f"{label} ({u['type']}, L{u['level']}{extra}{', LEADER' if u.get('leader') else ''})",
+    named = f", named {name}" if name and name != u["id"] else ""
+    bits = [f"{u['id']} ({u['type']}, L{u['level']}{extra}{named}{', LEADER' if u.get('leader') else ''})",
             f"at {u['x']},{u['y']}", f"HP {u['hp']}/{u['max_hp']}", f"XP {u['xp']}/{u['max_xp']}",
             f"defense here {u['terrain_defense']}%"]
     if u.get("local_lawful_bonus") is not None:

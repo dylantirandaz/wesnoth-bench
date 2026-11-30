@@ -7,3 +7,4 @@ cmake.log
 heldout/downloads/
 heldout/addons/
 heldout/campaigns/
+.venv/

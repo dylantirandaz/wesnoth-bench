@@ -1,0 +1,13 @@
+[project]
+name = "wesnoth-bench-env"
+version = "0.1.0"
+description = "Wesnoth Bench as a verifiers taskset: full campaigns, scored by the game engine."
+requires-python = ">=3.11"
+dependencies = ["verifiers>=0.4.1", "wesnoth-bench"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["wesnoth_bench_env"]

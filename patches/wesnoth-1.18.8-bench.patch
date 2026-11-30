@@ -1,9 +1,9 @@
 diff --git a/data/ai/lua/wesnoth_bench_stage.lua b/data/ai/lua/wesnoth_bench_stage.lua
 new file mode 100644
-index 00000000..83c6bb3e
+index 00000000..2410ae6e
 --- /dev/null
 +++ b/data/ai/lua/wesnoth_bench_stage.lua
-@@ -0,0 +1,625 @@
+@@ -0,0 +1,641 @@
 +-- Wesnoth Bench: the agent's turn. Runs as the only AI stage of the agent's side.
 +--
 +-- Loop: send the visible game state to the harness, read one command, carry it out with the
@@ -439,6 +439,13 @@ index 00000000..83c6bb3e
 +		local x, y = tonumber(cmd.x), tonumber(cmd.y)
 +		if not x or not y then return { ok = false, error = "x and y must be numbers" } end
 +		local before = { u.x, u.y }
++		-- The engine reports only ambushes; every other short stop is a plain success. The reason is
++		-- worked out here from what the player could see before and after, as a human would.
++		local in_reach = reach_set(u)[loc_key(x, y)] == true
++		local seen_before = {}
++		for _, e in ipairs(visible_units()) do
++			if is_enemy_of_agent(e.side) then seen_before[e.id] = true end
++		end
 +		local res = ai.move(u, x, y)
 +		local now = { u.x, u.y }
 +		if u.valid ~= "map" then now = before end
@@ -449,7 +456,16 @@ index 00000000..83c6bb3e
 +			return { ok = false, error = "move " .. REFUSED, now_at = now }
 +		end
 +		if now[1] ~= x or now[2] ~= y then
-+			return { ok = true, now_at = now, note = "the move stopped early: an enemy came into view" }
++			for _, e in ipairs(visible_units()) do
++				if is_enemy_of_agent(e.side) and not seen_before[e.id] then
++					return { ok = true, now_at = now, note = "the move stopped early: an enemy came into view" }
++				end
++			end
++			if not in_reach then
++				return { ok = true, now_at = now,
++					note = "the target is beyond this turn's movement; the unit moved as far as it could toward it" }
++			end
++			return { ok = true, now_at = now, note = "the move stopped short of the target" }
 +		end
 +		return { ok = true, now_at = now }
 +	elseif kind == "attack" then
@@ -572,11 +588,11 @@ index 00000000..83c6bb3e
 +			wesnoth.wml_actions.message{ speaker = cmd.speaker or "narrator", message = tostring(cmd.text or "") }
 +			return { ok = true }
 +		elseif kind == "__debug_set_hp" then
-+			local u = wesnoth.units.find_on_map{ id = cmd.id }[1]
++			local u = wesnoth.units.find_on_map{ id = cmd.id }[1] or alias.find(wesnoth.units.find_on_map{}, cmd.id)
 +			if u then u.hitpoints = tonumber(cmd.hp) or u.hitpoints end
 +			return { ok = u ~= nil }
 +		elseif kind == "__debug_place" then
-+			local u = wesnoth.units.find_on_map{ id = cmd.id }[1]
++			local u = wesnoth.units.find_on_map{ id = cmd.id }[1] or alias.find(wesnoth.units.find_on_map{}, cmd.id)
 +			local x, y = tonumber(cmd.x), tonumber(cmd.y)
 +			if not u or not x or not y or wesnoth.units.get(x, y) then return { ok = false } end
 +			u:to_map(x, y)

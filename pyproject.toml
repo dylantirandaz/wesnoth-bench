@@ -1,0 +1,13 @@
+[project]
+name = "wesnoth-bench"
+version = "0.1.0"
+description = "Long-horizon Wesnoth campaigns as an agent benchmark (harness; the patched engine is built by scripts/setup.sh)."
+requires-python = ">=3.11"
+dependencies = ["anthropic", "openai", "httpx"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["wesnoth_bench"]

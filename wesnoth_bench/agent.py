@@ -1,7 +1,8 @@
 """Plays a Wesnoth campaign with a policy and writes a JSONL trace.
 
 Policies
-  * ClaudePolicy   a model on the Messages API with tool use and agent-managed notes
+  * ClaudePolicy        Claude on the Messages API with tool use and agent-managed notes
+  * OpenAICompatPolicy  the same game loop on any OpenAI-compatible endpoint (Prime Inference by default)
   * EndTurnPolicy  does nothing (harness self-test)
 Baselines (the game's own AI) run through run_baseline().
 
@@ -16,6 +17,7 @@ Scoring is computed from engine messages only:
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -75,9 +77,17 @@ CHOICE_TOOL = _tool("choose_option", "Pick one of the options the game is offeri
                     {"option": {"type": "integer", "description": "option number, starting at 1"}}, ["option"])
 
 
+UNIT_FIELDS = {"unit", "target"}
+
+
 def build_command(name: str, tool_input: dict) -> dict:
     allowed = ALLOWED_FIELDS[name]
     cmd = {k: v for k, v in (tool_input or {}).items() if k in allowed and isinstance(v, (str, int, float))}
+    for k in UNIT_FIELDS & cmd.keys():
+        if isinstance(cmd[k], str):
+            # A model may copy a unit as shown with its name ('Dark Adept#4 "Aeraent"'); a human would just
+            # click it. Keep the id part.
+            cmd[k] = re.sub(r'\s*["(].*$', "", cmd[k]).strip()
     cmd["cmd"] = name
     return cmd
 GAME_TOOL_NAMES = {t["name"] for t in GAME_TOOLS}
@@ -400,20 +410,35 @@ class GreedyAttackPolicy:
         return "ok"
 
 
-class ClaudePolicy:
-    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium", max_tokens: int = 16000, client=None,
-                 allow_fallback: bool = False):
+@dataclass
+class Call:
+    id: str
+    name: str
+    input: dict
+    error: str | None = None        # set when the provider returned arguments that are not valid JSON
+
+
+@dataclass
+class Reply:
+    text: str
+    calls: list
+    refused: bool
+    served_by: str | None
+    raw: object                     # the provider's own response, for building the assistant message
+
+
+class AnthropicBackend:
+    """Claude on the Messages API."""
+    kind = "anthropic"
+
+    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium", max_tokens: int = 16000,
+                 client=None, allow_fallback: bool = False):
         import anthropic
         self.anthropic = anthropic
         self.client = client or anthropic.Anthropic()
         self.model, self.effort, self.max_tokens = model, effort, max_tokens
         # Off for benchmark runs: a server-side fallback would let a different model play part of the game.
         self.allow_fallback = allow_fallback
-        self.other_model_replies = 0
-        self.messages: list[dict] = []
-        self.notes = ""
-        self.segment_start = 0
-        self.segment_scenario = None
         self.usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0,
                       "cache_creation_input_tokens": 0, "requests": 0}
 
@@ -426,24 +451,180 @@ class ClaudePolicy:
         return (u["input_tokens"] * p["in"] + u["cache_creation_input_tokens"] * p["in"] * 1.25
                 + u["cache_read_input_tokens"] * p["cache_read"] + u["output_tokens"] * p["out"]) / 1e6
 
+    def call(self, system: str, messages: list, tools: list, max_tokens: int | None = None,
+             retries: int = 4) -> Reply | None:
+        kwargs = dict(model=self.model, max_tokens=max_tokens or self.max_tokens,
+                      system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
+                      tools=tools, messages=messages, output_config={"effort": self.effort},
+                      cache_control={"type": "ephemeral"})
+        resp = None
+        for attempt in range(retries):
+            try:
+                if self.allow_fallback and self.model in ("claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5"):
+                    resp = self.client.beta.messages.create(betas=["server-side-fallback-2026-07-01"],
+                                                            fallbacks="default", **kwargs)
+                else:
+                    resp = self.client.messages.create(**kwargs)
+                break
+            except (self.anthropic.RateLimitError, self.anthropic.InternalServerError):
+                time.sleep(15 * (attempt + 1))
+            except self.anthropic.APIConnectionError:
+                time.sleep(5 * (attempt + 1))
+        if resp is None:
+            return None
+        u = resp.usage
+        self.usage["requests"] += 1
+        for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+            self.usage[k] += getattr(u, k, 0) or 0
+        calls = [Call(b.id, b.name, dict(b.input or {})) for b in resp.content if b.type == "tool_use"]
+        text = " ".join(b.text for b in resp.content if b.type == "text").strip()
+        return Reply(text, calls, resp.stop_reason == "refusal", getattr(resp, "model", self.model), resp)
+
+    def assistant(self, reply: Reply) -> list:
+        return [{"role": "assistant", "content": reply.raw.content}]
+
+    def user(self, text: str) -> list:
+        return [{"role": "user", "content": text}]
+
+    def tool_results(self, results: list, extra_text: str | None = None) -> list:
+        content = [{"type": "tool_result", "tool_use_id": i, "content": out} for i, out in results]
+        if extra_text:
+            content.append({"type": "text", "text": extra_text})
+        return [{"role": "user", "content": content}]
+
+
+def openai_tools(tools: list) -> list:
+    return [{"type": "function", "function": {"name": t["name"], "description": t["description"],
+                                              "parameters": t["input_schema"]}} for t in tools]
+
+
+class OpenAIBackend:
+    """Any OpenAI-compatible chat-completions endpoint with tool calling: Prime Inference
+    (https://api.pinference.ai/api/v1, key from `prime login` or PRIME_API_KEY), OpenRouter, vLLM, ..."""
+    kind = "openai"
+
+    def __init__(self, model: str, base_url: str = "https://api.pinference.ai/api/v1", api_key: str | None = None,
+                 max_tokens: int = 16000, reasoning_effort: str | None = None, price_in: float | None = None,
+                 price_out: float | None = None, price_cached: float | None = None, headers: dict | None = None,
+                 client=None):
+        import openai
+        self.openai = openai
+        self.model, self.max_tokens, self.reasoning_effort = model, max_tokens, reasoning_effort
+        self.base_url = base_url
+        self.prices = (price_in, price_out, price_cached if price_cached is not None else price_in)
+        self.client = client or openai.OpenAI(base_url=base_url, api_key=api_key or "EMPTY",
+                                              default_headers=headers or None)
+        self.usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "requests": 0}
+
+    def describe(self):
+        return {"name": "openai_compatible", "model": self.model, "base_url": self.base_url,
+                "reasoning_effort": self.reasoning_effort}
+
+    def cost_usd(self):
+        p_in, p_out, p_cached = self.prices
+        if p_in is None or p_out is None:
+            return 0.0      # unknown prices: the run is capped by decisions only (recorded in the summary)
+        u = self.usage
+        fresh = u["input_tokens"] - u["cache_read_input_tokens"]
+        return (fresh * p_in + u["cache_read_input_tokens"] * p_cached + u["output_tokens"] * p_out) / 1e6
+
+    def call(self, system: str, messages: list, tools: list, max_tokens: int | None = None,
+             retries: int = 4) -> Reply | None:
+        kwargs = dict(model=self.model, max_tokens=max_tokens or self.max_tokens,
+                      messages=[{"role": "system", "content": system}] + messages, tools=openai_tools(tools))
+        if self.reasoning_effort:
+            kwargs["reasoning_effort"] = self.reasoning_effort
+        resp = None
+        for attempt in range(retries):
+            try:
+                resp = self.client.chat.completions.create(**kwargs)
+                break
+            except (self.openai.RateLimitError, self.openai.InternalServerError):
+                time.sleep(15 * (attempt + 1))
+            except (self.openai.APIConnectionError, self.openai.APITimeoutError):
+                time.sleep(5 * (attempt + 1))
+        if resp is None or not resp.choices:
+            return None
+        u = resp.usage
+        self.usage["requests"] += 1
+        if u is not None:
+            self.usage["input_tokens"] += u.prompt_tokens or 0
+            self.usage["output_tokens"] += u.completion_tokens or 0
+            details = getattr(u, "prompt_tokens_details", None)
+            self.usage["cache_read_input_tokens"] += (getattr(details, "cached_tokens", 0) or 0) if details else 0
+        choice = resp.choices[0]
+        msg = choice.message
+        calls = []
+        for tc in msg.tool_calls or []:
+            try:
+                args = json.loads(tc.function.arguments or "{}")
+                calls.append(Call(tc.id, tc.function.name, args if isinstance(args, dict) else {}))
+            except json.JSONDecodeError:
+                calls.append(Call(tc.id, tc.function.name, {}, error="the tool arguments were not valid JSON"))
+        refused = choice.finish_reason == "content_filter" or bool(getattr(msg, "refusal", None))
+        return Reply((msg.content or "").strip(), calls, refused, getattr(resp, "model", self.model), resp)
+
+    def assistant(self, reply: Reply) -> list:
+        msg = reply.raw.choices[0].message
+        out = {"role": "assistant", "content": msg.content or ""}
+        if msg.tool_calls:
+            out["tool_calls"] = [{"id": tc.id, "type": "function",
+                                  "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"}}
+                                 for tc in msg.tool_calls]
+        return [out]
+
+    def user(self, text: str) -> list:
+        return [{"role": "user", "content": text}]
+
+    def tool_results(self, results: list, extra_text: str | None = None) -> list:
+        out = [{"role": "tool", "tool_call_id": i, "content": text} for i, text in results]
+        if extra_text:
+            out.append({"role": "user", "content": extra_text})
+        return out
+
+
+class ModelPolicy:
+    """The game loop for a model behind any backend. Every rule (memory resets, caps, debrief, choices)
+    lives here, so models on different providers play under identical conditions."""
+
+    def __init__(self, backend):
+        self.backend = backend
+        self.other_model_replies = 0
+        self.messages: list[dict] = []
+        self.notes = ""
+        self.segment_start = 0
+        self.segment_scenario = None
+
+    @property
+    def model(self):
+        return self.backend.model
+
+    @property
+    def usage(self):
+        return self.backend.usage
+
+    def describe(self):
+        return self.backend.describe()
+
+    def cost_usd(self):
+        return self.backend.cost_usd()
+
     def prepare(self, run: Run):
-        self.system = [{"type": "text", "text": SYSTEM_PROMPT.format(segment=run.cfg.segment),
-                        "cache_control": {"type": "ephemeral"}}]
+        self.system = SYSTEM_PROMPT.format(segment=run.cfg.segment)
 
     def begin(self, run: Run):
         if not hasattr(self, "system"):
             self.prepare(run)
         self._new_segment(run, first=True)
 
-    def _count(self, resp):
-        u = resp.usage
-        self.usage["requests"] += 1
-        for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
-            self.usage[k] += getattr(u, k, 0) or 0
-        served_by = getattr(resp, "model", self.model)
-        if served_by and not str(served_by).startswith(self.model):
+    def _call(self, run: Run, messages: list, tools: list, max_tokens: int | None = None) -> Reply | None:
+        reply = self.backend.call(self.system, messages, tools, max_tokens=max_tokens)
+        if reply is None:
+            run.log(type="error", error="API unavailable after retries")
+            return None
+        if reply.served_by and not str(reply.served_by).startswith(self.model):
             self.other_model_replies += 1
-        return served_by
+        return reply
 
     def choose(self, run: Run, choice: dict) -> int:
         """An in-game choice. Asked in a short side conversation: the main one may be mid tool call."""
@@ -457,34 +638,32 @@ class ClaudePolicy:
             text += ["", "CURRENT STATE", self._obs(run, include_map=False, story=None)]
         text += ["", "YOUR NOTES", self.notes or "(none)", "",
                  "Call choose_option with the option number. You may also call update_notes."]
-        messages = [{"role": "user", "content": "\n".join(text)}]
+        messages = self.backend.user("\n".join(text))
         for _ in range(2):
             try:
-                resp = self.client.messages.create(model=self.model, max_tokens=4000, system=self.system,
-                                                   tools=[CHOICE_TOOL] + META_TOOLS, messages=messages,
-                                                   output_config={"effort": self.effort})
+                reply = self._call(run, messages, [CHOICE_TOOL] + META_TOOLS, max_tokens=4000)
             except Exception as e:      # an API failure must not stall the engine
                 run.log(type="error", error=f"choice call failed: {e}")
                 return 1
-            self._count(resp)
+            if reply is None:
+                return 1
             pick = None
-            for b in resp.content:
-                if b.type == "tool_use" and b.name == "update_notes":
-                    self.notes = str(b.input.get("notes", ""))
-                elif b.type == "tool_use" and b.name == "choose_option" and pick is None:
+            for c in reply.calls:
+                if c.name == "update_notes" and not c.error:
+                    self.notes = str(c.input.get("notes", ""))
+                elif c.name == "choose_option" and pick is None:
                     try:
-                        pick = int(b.input.get("option", 1))
+                        pick = int(c.input.get("option", 1))
                     except (TypeError, ValueError):
                         pick = 1
             if pick is not None:
                 return pick if 1 <= pick <= len(opts) else 1
-            messages += [{"role": "assistant", "content": resp.content},
-                         {"role": "user", "content": [
-                             {"type": "tool_result", "tool_use_id": b.id, "content": "notes saved"}
-                             for b in resp.content if b.type == "tool_use"]
-                          + [{"type": "text", "text": "Now call choose_option."}]}]
-            if len(messages[-1]["content"]) == 1:      # no tool calls at all: plain text reply
-                messages[-1]["content"] = "Call choose_option with the option number."
+            messages = messages + self.backend.assistant(reply)
+            if reply.calls:
+                messages += self.backend.tool_results([(c.id, "notes saved") for c in reply.calls],
+                                                      "Now call choose_option.")
+            else:
+                messages += self.backend.user("Call choose_option with the option number.")
         return 1
 
     def _obs(self, run: Run, include_map: bool, story: str | None = "take") -> str:
@@ -507,27 +686,7 @@ class ClaudePolicy:
             parts.append("YOUR NOTES\n" + (self.notes or "(you saved no notes)"))
             run.log(type="memory_reset", notes=self.notes)
         parts.append(self._obs(run, include_map=True))
-        self.messages = [{"role": "user", "content": "\n\n".join(parts)}]
-
-    def _call(self):
-        kwargs = dict(model=self.model, max_tokens=self.max_tokens, system=self.system, tools=TOOLS,
-                      messages=self.messages, output_config={"effort": self.effort},
-                      cache_control={"type": "ephemeral"})
-        if self.allow_fallback and self.model in ("claude-opus-5-5", "claude-fable-5-2", "claude-sonnet-5-5"):
-            return self.client.beta.messages.create(betas=["server-side-fallback-2026-07-01"],
-                                                    fallbacks="default", **kwargs)
-        return self.client.messages.create(**kwargs)
-
-    def _call_with_retries(self, run: Run):
-        for attempt in range(4):
-            try:
-                return self._call()
-            except (self.anthropic.RateLimitError, self.anthropic.InternalServerError):
-                time.sleep(15 * (attempt + 1))
-            except self.anthropic.APIConnectionError:
-                time.sleep(5 * (attempt + 1))
-        run.log(type="error", error="API unavailable after retries")
-        return None
+        self.messages = self.backend.user("\n\n".join(parts))
 
     def _debrief(self, run: Run, results: list):
         """A scenario ended during this reply. Show how it ended and give one chance to save notes
@@ -542,44 +701,43 @@ class ClaudePolicy:
         lines += ["", "YOUR NOTES", self.notes or "(none)", "",
                   "Your memory resets before the next scenario. Only update_notes works now; save anything "
                   "you want to keep, or reply without tools."]
-        content = list(results) + [{"type": "text", "text": "\n".join(lines)}]
-        self.messages.append({"role": "user", "content": content})
-        response = self._call_with_retries(run)
-        if response is None:
+        self.messages += self.backend.tool_results(results, "\n".join(lines))
+        reply = self._call(run, self.messages, TOOLS)
+        if reply is None:
             return
-        served_by = self._count(response)
-        calls = [b for b in response.content if b.type == "tool_use"]
-        for c in calls:
-            if c.name == "update_notes":
+        for c in reply.calls:
+            if c.name == "update_notes" and not c.error:
                 self.notes = str(c.input.get("notes", ""))
-        run.log(type="debrief", text=" ".join(b.text for b in response.content if b.type == "text").strip(),
-                calls=[{"name": c.name, "input": c.input} for c in calls], served_by=served_by)
+        run.log(type="debrief", text=reply.text, calls=[{"name": c.name, "input": c.input} for c in reply.calls],
+                served_by=reply.served_by)
 
     def step(self, run: Run) -> str:
         if (run.decision - self.segment_start >= run.cfg.segment
                 or run.msg.state["scenario"] != self.segment_scenario):
             self._new_segment(run)
         run.ended.clear()       # ends already shown at a reset or before this reply
-        response = self._call_with_retries(run)
-        if response is None:
+        reply = self._call(run, self.messages, TOOLS)
+        if reply is None:
             return "stalled"
-        served_by = self._count(response)
-        if response.stop_reason == "refusal":
-            run.log(type="refusal", details=str(getattr(response, "stop_details", None)))
+        if reply.refused:
+            run.log(type="refusal", details=str(getattr(reply.raw, "stop_details", None)))
             return "refusal"
-        self.messages.append({"role": "assistant", "content": response.content})
-        calls = [b for b in response.content if b.type == "tool_use"]
-        run.log(type="model", text=" ".join(b.text for b in response.content if b.type == "text").strip(),
-                calls=[{"name": c.name, "input": c.input} for c in calls], served_by=served_by)
+        self.messages += self.backend.assistant(reply)
+        calls = reply.calls
+        run.log(type="model", text=reply.text, calls=[{"name": c.name, "input": c.input} for c in calls],
+                served_by=reply.served_by)
         if not calls:
-            self.messages.append({"role": "user", "content": "Use the tools to act, and end_turn when done.\n\n"
-                                  + self._obs(run, include_map=False)})
+            self.messages += self.backend.user("Use the tools to act, and end_turn when done.\n\n"
+                                               + self._obs(run, include_map=False))
             return "ok"
 
         results, actions, queries, failed = [], 0, 0, False
         turn_before, scenario_before = run.msg.state["turn"], run.msg.state["scenario"]
         for c in calls:
-            if c.name == "update_notes":
+            if c.error:
+                out = f"Error: {c.error}."
+                failed = True
+            elif c.name == "update_notes":
                 self.notes = str(c.input.get("notes", ""))
                 out = "notes saved"
             elif run.msg.kind != "decision" or run.msg.state["scenario"] != scenario_before:
@@ -596,7 +754,7 @@ class ClaudePolicy:
                     queries += 1
                     over = queries > MAX_QUERIES_PER_REPLY and "Skipped: too many queries in one reply."
                 if over:
-                    results.append({"type": "tool_result", "tool_use_id": c.id, "content": over})
+                    results.append((c.id, over))
                     continue
                 res = _strip_hidden(send(run, build_command(c.name, c.input)))
                 if run.msg.kind != "decision":
@@ -612,7 +770,7 @@ class ClaudePolicy:
                 run.log(type="action", tool=c.name, input=c.input, result=out[:500])
             else:
                 out = f"Unknown tool {c.name}."
-            results.append({"type": "tool_result", "tool_use_id": c.id, "content": out})
+            results.append((c.id, out))
 
         if run.msg.kind != "decision":
             return "ok"
@@ -621,6 +779,51 @@ class ClaudePolicy:
             return "ok"
         new_turn = run.msg.state["turn"] != turn_before
         obs = self._obs(run, include_map=new_turn)
-        results[-1]["content"] = results[-1]["content"] + "\n\n" + obs
-        self.messages.append({"role": "user", "content": results})
+        last_id, last_out = results[-1]
+        results[-1] = (last_id, last_out + "\n\n" + obs)
+        self.messages += self.backend.tool_results(results)
         return "ok"
+
+
+class ClaudePolicy(ModelPolicy):
+    def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium", max_tokens: int = 16000, client=None,
+                 allow_fallback: bool = False):
+        super().__init__(AnthropicBackend(model, effort, max_tokens, client, allow_fallback))
+
+
+class OpenAICompatPolicy(ModelPolicy):
+    def __init__(self, model: str, **backend_kwargs):
+        super().__init__(OpenAIBackend(model, **backend_kwargs))
+
+
+PRIME_INFERENCE_URL = "https://api.pinference.ai/api/v1"
+
+
+def prime_credentials() -> tuple[str | None, dict]:
+    """API key and headers for Prime Inference: $PRIME_API_KEY, else the `prime login` config."""
+    import os
+    key, team = os.environ.get("PRIME_API_KEY"), os.environ.get("PRIME_TEAM_ID")
+    cfg_path = Path.home() / ".prime" / "config.json"
+    if cfg_path.exists():
+        try:
+            cfg = json.loads(cfg_path.read_text())
+            key = key or cfg.get("api_key")
+            team = team or cfg.get("team_id")
+        except (OSError, json.JSONDecodeError):
+            pass
+    return key, ({"X-Prime-Team-ID": team} if team else {})
+
+
+def endpoint_prices(base_url: str, api_key: str | None, model: str, headers: dict | None = None):
+    """(input, output, cache read) USD per million tokens from the endpoint's /models listing, or Nones."""
+    try:
+        import httpx
+        r = httpx.get(base_url.rstrip("/") + "/models", timeout=30,
+                      headers={"Authorization": f"Bearer {api_key}", **(headers or {})})
+        for m in r.json().get("data", []):
+            if m.get("id") == model:
+                pr = m.get("pricing") or {}
+                return pr.get("input_usd_per_mtok"), pr.get("output_usd_per_mtok"), pr.get("cache_read_usd_per_mtok")
+    except Exception:
+        pass
+    return None, None, None
