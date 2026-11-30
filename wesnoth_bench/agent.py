@@ -287,6 +287,7 @@ def summarize(run: Run, policy, stop: str, t0: float) -> dict:
         "replies_by_other_model": getattr(policy, "other_model_replies", 0),
         "forced_end_turns": sum(1 for t in run.trace if t["type"] == "forced_end_turn"),
         "debug_commands_enabled": run.env.debug,
+        "usage": dict(getattr(policy, "usage", {}) or {}),
         "seed": run.cfg.seed,
         "wall_seconds": round(time.time() - t0, 1),
     }
@@ -425,6 +426,7 @@ class Reply:
     refused: bool
     served_by: str | None
     raw: object                     # the provider's own response, for building the assistant message
+    usage: dict = field(default_factory=dict)   # this call's tokens (and the provider's own cost, if it reports one)
 
 
 class AnthropicBackend:
@@ -478,7 +480,9 @@ class AnthropicBackend:
             self.usage[k] += getattr(u, k, 0) or 0
         calls = [Call(b.id, b.name, dict(b.input or {})) for b in resp.content if b.type == "tool_use"]
         text = " ".join(b.text for b in resp.content if b.type == "text").strip()
-        return Reply(text, calls, resp.stop_reason == "refusal", getattr(resp, "model", self.model), resp)
+        usage = {k: getattr(u, k, 0) or 0 for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
+                                                   "cache_creation_input_tokens")}
+        return Reply(text, calls, resp.stop_reason == "refusal", getattr(resp, "model", self.model), resp, usage)
 
     def assistant(self, reply: Reply) -> list:
         return [{"role": "assistant", "content": reply.raw.content}]
@@ -514,13 +518,18 @@ class OpenAIBackend:
         self.prices = (price_in, price_out, price_cached if price_cached is not None else price_in)
         self.client = client or openai.OpenAI(base_url=base_url, api_key=api_key or "EMPTY",
                                               default_headers=headers or None)
-        self.usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "requests": 0}
+        self.usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 0, "requests": 0,
+                      "reported_cost_usd": 0.0, "requests_with_cost": 0}
 
     def describe(self):
         return {"name": "openai_compatible", "model": self.model, "base_url": self.base_url,
                 "reasoning_effort": self.reasoning_effort}
 
     def cost_usd(self):
+        u = self.usage
+        if u["requests"] and u["requests_with_cost"] == u["requests"]:
+            # The provider's own charge (Prime Inference reports usage.cost): exact, cache discounts included.
+            return u["reported_cost_usd"]
         p_in, p_out, p_cached = self.prices
         if p_in is None or p_out is None:
             return 0.0      # unknown prices: the run is capped by decisions only (recorded in the summary)
@@ -547,11 +556,18 @@ class OpenAIBackend:
             return None
         u = resp.usage
         self.usage["requests"] += 1
+        call_usage = {}
         if u is not None:
-            self.usage["input_tokens"] += u.prompt_tokens or 0
-            self.usage["output_tokens"] += u.completion_tokens or 0
             details = getattr(u, "prompt_tokens_details", None)
-            self.usage["cache_read_input_tokens"] += (getattr(details, "cached_tokens", 0) or 0) if details else 0
+            call_usage = {"input_tokens": u.prompt_tokens or 0, "output_tokens": u.completion_tokens or 0,
+                          "cache_read_input_tokens": (getattr(details, "cached_tokens", 0) or 0) if details else 0}
+            for k, v in call_usage.items():
+                self.usage[k] += v
+            cost = (getattr(u, "model_extra", None) or {}).get("cost")
+            if isinstance(cost, (int, float)):
+                call_usage["cost_usd"] = float(cost)
+                self.usage["reported_cost_usd"] += float(cost)
+                self.usage["requests_with_cost"] += 1
         choice = resp.choices[0]
         msg = choice.message
         calls = []
@@ -562,7 +578,8 @@ class OpenAIBackend:
             except json.JSONDecodeError:
                 calls.append(Call(tc.id, tc.function.name, {}, error="the tool arguments were not valid JSON"))
         refused = choice.finish_reason == "content_filter" or bool(getattr(msg, "refusal", None))
-        return Reply((msg.content or "").strip(), calls, refused, getattr(resp, "model", self.model), resp)
+        return Reply((msg.content or "").strip(), calls, refused, getattr(resp, "model", self.model), resp,
+                     call_usage)
 
     def assistant(self, reply: Reply) -> list:
         msg = reply.raw.choices[0].message
@@ -725,7 +742,7 @@ class ModelPolicy:
         self.messages += self.backend.assistant(reply)
         calls = reply.calls
         run.log(type="model", text=reply.text, calls=[{"name": c.name, "input": c.input} for c in calls],
-                served_by=reply.served_by)
+                served_by=reply.served_by, usage=reply.usage)
         if not calls:
             self.messages += self.backend.user("Use the tools to act, and end_turn when done.\n\n"
                                                + self._obs(run, include_map=False))
