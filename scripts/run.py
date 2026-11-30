@@ -22,13 +22,15 @@ ap.add_argument("--segment", type=int, default=40, help="decisions between memor
 ap.add_argument("--max-decisions", type=int, default=3000)
 ap.add_argument("--max-cost", type=float, default=30.0, help="USD cap for the whole run")
 ap.add_argument("--out", default="runs")
+ap.add_argument("--heldout", action="store_true", help="make the held-out add-on campaigns (heldout/campaigns) available")
 ap.add_argument("--allow-fallback", action="store_true", help="let the API switch models on refusal (off for benchmark runs)")
 a = ap.parse_args()
 
 tag = a.policy if a.policy != "claude" else f"{a.model}-{a.effort}"
 cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenario, seed=a.seed,
                 segment=a.segment, max_decisions=a.max_decisions, max_cost_usd=a.max_cost,
-                trace_path=Path(a.out) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl")
+                trace_path=Path(a.out) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl",
+                addons_dir=str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if a.heldout else None)
 if a.policy == "baseline":
     s = run_baseline(cfg)
 else:

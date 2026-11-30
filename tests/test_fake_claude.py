@@ -59,3 +59,4 @@ assert "_eval" not in json.dumps([m for k in log for m in k["messages"] if m["ro
 print(f"summary: {s}")
 print(f"requests {len(log)}, actions {len(acts)}, resets {len(resets)}, skipped-after-failure {len(skipped)}")
 print("all fake-API checks passed")
+Path("runs/sample_observation.txt").write_text(log[0]["messages"][0]["content"])

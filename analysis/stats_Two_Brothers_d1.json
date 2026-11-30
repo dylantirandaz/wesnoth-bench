@@ -6,38 +6,38 @@
   "recall": 0,
   "enemies_seen": 1,
   "map": "38x30",
-  "obs_chars_full": 6618,
-  "obs_chars_no_map": 2572
+  "obs_chars_full": 10614,
+  "obs_chars_no_map": 6568
  },
  {
   "scenario": "02_The_Chase",
-  "max_turns": 24,
+  "max_turns": 28,
   "units": 2,
   "recall": 0,
-  "enemies_seen": 9,
+  "enemies_seen": 5,
   "map": "19x53",
-  "obs_chars_full": 6130,
-  "obs_chars_no_map": 2425
+  "obs_chars_full": 9219,
+  "obs_chars_no_map": 5514
  },
  {
   "scenario": "03_Guarded_Castle",
-  "max_turns": 24,
+  "max_turns": 30,
   "units": 1,
   "recall": 0,
   "enemies_seen": 0,
   "map": "37x31",
-  "obs_chars_full": 4825,
-  "obs_chars_no_map": 756
+  "obs_chars_full": 7361,
+  "obs_chars_no_map": 3292
  },
  {
   "scenario": "04_Return_to_the_Village",
-  "max_turns": 24,
+  "max_turns": 26,
   "units": 1,
   "recall": 0,
   "enemies_seen": 0,
   "map": "26x31",
-  "obs_chars_full": 3807,
-  "obs_chars_no_map": 794
+  "obs_chars_full": 6228,
+  "obs_chars_no_map": 3215
  },
  {
   "scenario": "05_Epilogue",

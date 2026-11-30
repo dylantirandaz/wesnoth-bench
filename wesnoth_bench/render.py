@@ -50,9 +50,14 @@ def strip_markup(text: str) -> str:
 def _unit_line(u: dict, own: bool) -> str:
     atk = "; ".join(f"{a['name']} {a['damage']}-{a['strikes']} {a['range']} {a['type']}"
                     + (f" [{','.join(a['specials'])}]" if a.get("specials") else "") for a in u["attacks"])
-    bits = [f"{u['id']} ({u['type']}, L{u['level']}{', LEADER' if u.get('leader') else ''})",
+    name = strip_markup(str(u.get("name") or ""))
+    label = f"{u['id']}" + (f" \"{name}\"" if name and name != u["id"] else "")
+    extra = "".join(f", {v}" for v in (u.get("alignment"),) if v)
+    bits = [f"{label} ({u['type']}, L{u['level']}{extra}{', LEADER' if u.get('leader') else ''})",
             f"at {u['x']},{u['y']}", f"HP {u['hp']}/{u['max_hp']}", f"XP {u['xp']}/{u['max_xp']}",
             f"defense here {u['terrain_defense']}%"]
+    if u.get("local_lawful_bonus") is not None:
+        bits.append(f"lawful bonus here {u['local_lawful_bonus']:+d}%")
     if own:
         bits.append(f"moves {u['moves']}/{u['max_moves']}")
         bits.append(f"attacks left {u['attacks_left']}")
@@ -93,11 +98,27 @@ def render_map(state: dict, map_info: dict) -> list[str]:
     return out
 
 
+def _side_row(r: dict) -> str:
+    bits = [f"side {r['side']}" + (f" ({strip_markup(r['team'])})" if r.get("team") else ""),
+            "enemy" if r.get("enemy") else "ally"]
+    for key, label in (("units", "units"), ("villages", "villages"), ("gold", "gold"), ("net_income", "income"),
+                       ("upkeep", "upkeep")):
+        if r.get(key) is not None:
+            bits.append(f"{label} {r[key]}")
+    if len(bits) == 2:
+        bits.append("details hidden by fog")
+    return "  " + ", ".join(bits)
+
+
 def render_observation(state: dict, map_info: dict | None, notes: list[str] | None = None,
-                       include_map: bool = True) -> str:
+                       include_map: bool = True, story: str | None = None) -> str:
+    """story: text shown since the agent last looked (the harness collects it across decisions).
+    If not given, the state's own story field is used."""
     s = state
+    if story is None:
+        story = s.get("story") or ""
     tod, nxt = s["time_of_day"], s.get("next_time_of_day")
-    out = [f"SCENARIO {s['scenario_name']} ({s['scenario']})   TURN {s['turn']}"
+    out = [f"SCENARIO {strip_markup(s['scenario_name'])} ({s['scenario']})   TURN {s['turn']}"
            + (f"/{s['max_turns']}" if s.get("max_turns", -1) and s["max_turns"] > 0 else "")
            + f"   TIME OF DAY {tod['name']} (lawful bonus {tod['lawful_bonus']:+d}%)"
            + (f", next turn {nxt['name']} ({nxt['lawful_bonus']:+d}%)" if nxt else "")]
@@ -105,9 +126,12 @@ def render_observation(state: dict, map_info: dict | None, notes: list[str] | No
     mine = sum(1 for v in villages if v["owner"] == s["side"])
     out.append(f"GOLD {s['gold']}   INCOME {s.get('net_income', '?')} per turn (income {s.get('income', '?')}, "
                f"upkeep {s.get('upkeep', '?')})   VILLAGES yours {mine} of {len(villages)} seen   "
-               f"RECALL COST {s['recall_cost']}")
-    if s.get("story"):
-        out += ["", "WHAT HAPPENED", s["story"].strip()]
+               f"RECALL COST {s['recall_cost']}"
+               + (f"   DIFFICULTY {s['difficulty']}" if s.get("difficulty") else ""))
+    if notes:
+        out += [""] + notes
+    if story:
+        out += ["", "WHAT HAPPENED", strip_markup(story)]
     obj = strip_markup(s.get("objectives", ""))
     if obj:
         out += ["", "OBJECTIVES", obj]
@@ -127,9 +151,16 @@ def render_observation(state: dict, map_info: dict | None, notes: list[str] | No
         unknown = [f"{v['x']},{v['y']}" for v in villages if v["owner"] == -1]
         out += ["", "VILLAGES  unowned: " + (" ".join(free) or "none") + "   enemy/other: " + (" ".join(theirs) or "none")
                 + (f"   owner unknown (fogged): {' '.join(unknown)}" if unknown else "")]
+    if s.get("sides"):
+        out += ["", "SIDES"] + [_side_row(r) for r in s["sides"]]
+    if s.get("labels"):
+        out += ["", "MAP LABELS  " + "   ".join(f"{l['x']},{l['y']}: {strip_markup(l['text'])}" for l in s["labels"])]
+    if s.get("items"):
+        out += ["", "ITEMS ON THE MAP  " + "   ".join(f"{i['x']},{i['y']}: {i['image']}" for i in s["items"])]
+    if s.get("menu_items"):
+        out += ["", "MENU ITEMS (use_menu_item)  " + "   ".join(
+            f"{m['id']}: {strip_markup(m['description'])}" for m in s["menu_items"])]
     if include_map and map_info:
         out += ["", "MAP (x across, y down; @ your unit, E enemy, a ally; lowercase = fogged)", GLYPH_HELP]
         out += render_map(s, map_info)
-    if notes:
-        out += [""] + notes
     return "\n".join(out)

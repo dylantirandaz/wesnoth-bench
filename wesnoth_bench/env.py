@@ -49,7 +49,8 @@ class WesnothEnv:
     def __init__(self, campaign: str | None = None, difficulty: int = 2, scenario: str | None = None,
                  mp_scenario: str | None = None, mp_args: list[str] | None = None,
                  seed: int | None = None, load_save: str | None = None, extra_args: list[str] | None = None,
-                 timeout: float = 120.0, baseline_ai: str | None = None):
+                 timeout: float = 120.0, baseline_ai: str | None = None, addons_dir: str | Path | None = None,
+                 debug: bool = False):
         self.campaign = campaign
         self.difficulty = difficulty
         self.scenario = scenario
@@ -60,9 +61,17 @@ class WesnothEnv:
         self.extra_args = extra_args or []
         self.timeout = timeout
         self.baseline_ai = baseline_ai      # e.g. "ai/ais/ai_default_rca.cfg": the game's own AI plays instead
+        self.debug = debug                  # enables the __debug_* commands; harness self-tests only
         self.tmp = Path(tempfile.mkdtemp(prefix="wesnoth-bench-"))
         self.userdata = self.tmp / "userdata"
         self.userdata.mkdir()
+        if addons_dir:
+            # Make add-on campaigns (the held-out set) available to this run: one symlink per add-on folder.
+            target = self.userdata / "data" / "add-ons"
+            target.mkdir(parents=True)
+            for d in Path(addons_dir).iterdir():
+                if d.is_dir():
+                    (target / d.name).symlink_to(d.resolve())
         self.fifo_out = self.tmp / "agent_out"   # engine writes, we read
         self.fifo_in = self.tmp / "agent_in"     # we write, engine reads
         os.mkfifo(self.fifo_out)
@@ -97,11 +106,17 @@ class WesnothEnv:
         return args + self.extra_args
 
     def start(self) -> Message:
-        env = dict(os.environ)
+        # Bench switches come only from this object, never from the caller's shell environment.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("WESNOTH_BENCH_", "WESNOTH_AGENT_"))}
         env["WESNOTH_AGENT_OUT"] = str(self.fifo_out)
         env["WESNOTH_AGENT_IN"] = str(self.fifo_in)
         if self.baseline_ai:
             env["WESNOTH_BENCH_BASELINE"] = self.baseline_ai
+        if self.debug:
+            env["WESNOTH_BENCH_DEBUG"] = "1"
+        if self.seed is not None:
+            # Seeds the engine's other random sources (unit traits, names) so a seed replays the same game.
+            env["WESNOTH_BENCH_SEED"] = str(self.seed)
         env.setdefault("SDL_VIDEODRIVER", "dummy")
         env.setdefault("SDL_AUDIODRIVER", "dummy")
         self._log = open(self.log_path, "w")

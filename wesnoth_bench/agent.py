@@ -8,8 +8,9 @@ Baselines (the game's own AI) run through run_baseline().
 Scoring is computed from engine messages only:
   * campaign progress: scenarios won, furthest scenario, turns used vs allowed
   * army stewardship: own units lost, veterans (level 2+) carried into each scenario, gold carried
-  * attack quality: for each attack, its value against the best attack the same unit had from the
-    same hex (engine combat simulation; the agent never sees this)
+  * attack quality: for each attack that went ahead, its value against the best attack the same unit had
+    from the same hex (engine combat simulation, sent by the engine just before the attack; the agent
+    never sees this)
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .env import Message, WesnothEnv
-from .render import render_observation
+from .render import render_observation, strip_markup
 
 # ---------------------------------------------------------------- tools
 
@@ -43,6 +44,9 @@ GAME_TOOLS = [
           {"type": {"type": "string"}, **XY}, ["type", "x", "y"]),
     _tool("recall", "Recall a unit from your recall list onto an empty castle hex connected to your leader's keep.",
           {**UNIT, **XY}, ["unit", "x", "y"]),
+    _tool("use_menu_item", "Use one of the scenario's own menu items (listed under MENU ITEMS) on a hex, as a "
+          "human would by right-clicking that hex.",
+          {"id": {"type": "string", "description": "menu item id"}, **XY}, ["id", "x", "y"]),
     _tool("end_turn", "End your turn."),
 ]
 QUERY_TOOLS = [
@@ -86,7 +90,8 @@ Each turn you receive the visible state: your units, enemies in sight, gold, vil
 Read the OBJECTIVES: they say how to win and lose each scenario, and scenarios differ.
 Coordinates are hex columns x and rows y. Hexes in even-numbered columns sit half a hex lower than odd ones, so the six neighbours of (x, y) are (x, y-1), (x, y+1), and, for odd x: (x-1, y-1), (x-1, y), (x+1, y-1), (x+1, y); for even x: (x-1, y), (x-1, y+1), (x+1, y), (x+1, y+1).
 To attack, first move next to the enemy, then attack. Use reach to see where a unit can go, enemy_reach to see where an enemy could go, preview_attack for the game's own attack prediction, and unit_info for full unit details (abilities, resistances, terrain defense).
-Story text and dialogue the game shows appear under WHAT HAPPENED. When the game offers a choice, you will be asked to pick an option.
+Story text and dialogue the game shows appear under WHAT HAPPENED, including lines marked [enemy turn] that summarize the attacks made on other sides' turns. When the game offers a choice, you will be asked to pick an option.
+Map labels, items drawn on the map, and the scenario's own right-click menu items (use them with use_menu_item) are listed when the scenario has them. SIDES is the game's status table.
 Units in a campaign carry over: surviving units, their experience and part of your gold go into the next scenario, and units that gain enough experience level up. Losing veterans now makes later scenarios harder.
 
 YOUR MEMORY
@@ -102,6 +107,9 @@ PRICES = {
 
 # ---------------------------------------------------------------- run
 
+STORY_CAP = 20000
+MAX_QUERIES_PER_REPLY = 25
+
 @dataclass
 class RunConfig:
     campaign: str
@@ -114,6 +122,8 @@ class RunConfig:
     max_replies_per_turn: int = 40      # after this many replies in one turn the harness ends the turn
     max_cost_usd: float = 50.0
     trace_path: Path | None = None
+    addons_dir: str | None = None       # folder of add-on campaigns (the held-out set)
+    debug: bool = False                 # enables engine debug commands; never for scored runs
 
 
 @dataclass
@@ -129,6 +139,17 @@ class Run:
     turn_key: tuple | None = None
     replies_this_turn: int = 0
     policy: object = None
+    pending_eval: list | None = None     # attack scoring data, held until the attack's outcome is known
+    story_buf: list[str] = field(default_factory=list)   # text shown since the agent last looked
+    ended: list[dict] = field(default_factory=list)      # scenarios that ended and have not been debriefed
+    forced_end_turn: bool = False        # the harness ended the agent's last turn for it
+
+    def take_story(self) -> str:
+        text = "\n".join(self.story_buf).strip()
+        self.story_buf.clear()
+        if len(text) > STORY_CAP:
+            text = "(earlier text cut)\n" + text[-STORY_CAP:]
+        return text
 
     def log(self, **record):
         record.setdefault("decision", self.decision)
@@ -167,7 +188,11 @@ def _handle_event(run: Run, m: Message):
         cur = run.current()
         if cur and cur["result"] is None:
             cur["result"], cur["end_turn"] = r["result"], r["turn"]
+        run.ended.append({"scenario": r["scenario"], "result": r["result"], "turn": r["turn"],
+                          "story": r.get("story") or ""})
         run.log(type="scenario_end", scenario=r["scenario"], result=r["result"], turn=r["turn"])
+    elif m.kind == "attack_eval":
+        run.pending_eval = r.get("options") or []
 
 
 def advance_events(run: Run):
@@ -186,6 +211,10 @@ def advance_events(run: Run):
         run.msg = run.env.ack()
     if run.msg.kind == "decision":
         st = run.msg.state
+        if st.get("story"):
+            run.story_buf.append(st["story"])
+            if sum(len(t) for t in run.story_buf) > 4 * STORY_CAP:     # policies that never read it
+                run.story_buf[:] = [run.take_story()]
         if st.get("map"):
             run.map_info = st["map"]
             run.map_info["legend"] = st.get("terrain_legend", {})
@@ -196,16 +225,25 @@ def advance_events(run: Run):
 
 
 def send(run: Run, cmd: dict) -> dict | None:
+    """Send one command, ack any events it caused, and return its result (None if the scenario ended or the
+    game exited before the engine could report one)."""
+    run.pending_eval = None
+    scenario_before = run.msg.state["scenario"] if run.msg is not None and run.msg.kind == "decision" else None
     run.msg = run.env.send(cmd)
-    result = run.msg.last_result if run.msg.kind == "decision" else None
-    if result and result.get("_eval") and cmd.get("cmd") == "attack":
-        opts = result["_eval"]
+    advance_events(run)
+    same = run.msg.kind == "decision" and run.msg.state["scenario"] == scenario_before
+    result = run.msg.last_result if same else None
+    if cmd.get("cmd") == "attack" and run.pending_eval is not None:
+        # The engine sends scoring data just before it attacks. Score the attack if it went ahead: the result
+        # says ok, or there is no result because the attack ended the scenario or the game.
+        went_ahead = result is None or result.get("ok") is not False
+        opts = run.pending_eval
         chosen = [o for o in opts if o.get("chosen")]
         best = max((o["value"] for o in opts), default=None)
-        if chosen and best is not None:
+        if went_ahead and chosen and best is not None:
             run.log(type="attack_eval", chosen=chosen[0], best_value=best,
                     regret=best - chosen[0]["value"], options=len(opts))
-    advance_events(run)
+        run.pending_eval = None
     return result
 
 
@@ -228,6 +266,8 @@ def summarize(run: Run, policy, stop: str, t0: float) -> dict:
         "choices": sum(1 for t in run.trace if t["type"] == "choice"),
         "replies_by_other_model": getattr(policy, "other_model_replies", 0),
         "forced_end_turns": sum(1 for t in run.trace if t["type"] == "forced_end_turn"),
+        "debug_commands_enabled": run.env.debug,
+        "seed": run.cfg.seed,
         "wall_seconds": round(time.time() - t0, 1),
     }
 
@@ -236,16 +276,22 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
     if cfg.trace_path:
         Path(cfg.trace_path).parent.mkdir(parents=True, exist_ok=True)
         Path(cfg.trace_path).write_text("")
-    env = WesnothEnv(campaign=cfg.campaign, difficulty=cfg.difficulty, scenario=cfg.scenario, seed=cfg.seed)
+    env = WesnothEnv(campaign=cfg.campaign, difficulty=cfg.difficulty, scenario=cfg.scenario, seed=cfg.seed,
+                     addons_dir=cfg.addons_dir, debug=cfg.debug)
     run = Run(cfg, env)
     run.policy = policy
     t0 = time.time()
     stop = "exit"
     try:
+        if hasattr(policy, "prepare"):
+            policy.prepare(run)     # a choice can come before the first decision
         run.msg = env.start()
         advance_events(run)
         run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, policy=policy.describe())
-        policy.begin(run)
+        if run.msg.kind != "decision":
+            stop = "exit_before_first_decision"
+        else:
+            policy.begin(run)
         while run.msg.kind == "decision":
             if run.decision >= cfg.max_decisions:
                 stop = "max_decisions"
@@ -258,6 +304,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
                 run.turn_key, run.replies_this_turn = key, 0
             if run.replies_this_turn >= cfg.max_replies_per_turn:
                 run.log(type="forced_end_turn", scenario=key[0], turn=key[1])
+                run.forced_end_turn = True
                 send(run, {"cmd": "end_turn"})
                 continue
             run.replies_this_turn += 1
@@ -279,7 +326,7 @@ def run_baseline(cfg: RunConfig, ai_config: str = "ai/ais/ai_default_rca.cfg") -
         Path(cfg.trace_path).parent.mkdir(parents=True, exist_ok=True)
         Path(cfg.trace_path).write_text("")
     env = WesnothEnv(campaign=cfg.campaign, difficulty=cfg.difficulty, scenario=cfg.scenario, seed=cfg.seed,
-                     baseline_ai=ai_config)
+                     baseline_ai=ai_config, addons_dir=cfg.addons_dir, debug=cfg.debug)
     run = Run(cfg, env)
     t0 = time.time()
 
@@ -365,46 +412,77 @@ class ClaudePolicy:
         return (u["input_tokens"] * p["in"] + u["cache_creation_input_tokens"] * p["in"] * 1.25
                 + u["cache_read_input_tokens"] * p["cache_read"] + u["output_tokens"] * p["out"]) / 1e6
 
-    def begin(self, run: Run):
+    def prepare(self, run: Run):
         self.system = [{"type": "text", "text": SYSTEM_PROMPT.format(segment=run.cfg.segment),
                         "cache_control": {"type": "ephemeral"}}]
+
+    def begin(self, run: Run):
+        if not hasattr(self, "system"):
+            self.prepare(run)
         self._new_segment(run, first=True)
+
+    def _count(self, resp):
+        u = resp.usage
+        self.usage["requests"] += 1
+        for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
+            self.usage[k] += getattr(u, k, 0) or 0
+        served_by = getattr(resp, "model", self.model)
+        if served_by and not str(served_by).startswith(self.model):
+            self.other_model_replies += 1
+        return served_by
 
     def choose(self, run: Run, choice: dict) -> int:
         """An in-game choice. Asked in a short side conversation: the main one may be mid tool call."""
         opts = choice.get("options") or []
         text = ["The game is asking you to choose.", ""]
         if choice.get("recent"):
-            text += ["WHAT HAPPENED", choice["recent"].strip(), ""]
-        text += [f"{choice.get('speaker') or 'Narrator'}: {choice.get('message') or ''}", ""]
-        text += [f"{i}. {o}" for i, o in enumerate(opts, start=1)]
+            text += ["WHAT HAPPENED", strip_markup(choice["recent"]), ""]
+        text += [f"{choice.get('speaker') or 'Narrator'}: {strip_markup(choice.get('message') or '')}", ""]
+        text += [f"{i}. {strip_markup(o)}" for i, o in enumerate(opts, start=1)]
         if run.msg is not None and run.msg.kind == "decision":
-            text += ["", "CURRENT STATE", self._obs(run, include_map=False)]
-        text += ["", "YOUR NOTES", self.notes or "(none)", "", "Call choose_option with the option number."]
+            text += ["", "CURRENT STATE", self._obs(run, include_map=False, story=None)]
+        text += ["", "YOUR NOTES", self.notes or "(none)", "",
+                 "Call choose_option with the option number. You may also call update_notes."]
         messages = [{"role": "user", "content": "\n".join(text)}]
         for _ in range(2):
             try:
                 resp = self.client.messages.create(model=self.model, max_tokens=4000, system=self.system,
-                                                   tools=[CHOICE_TOOL], messages=messages,
+                                                   tools=[CHOICE_TOOL] + META_TOOLS, messages=messages,
                                                    output_config={"effort": self.effort})
             except Exception as e:      # an API failure must not stall the engine
                 run.log(type="error", error=f"choice call failed: {e}")
                 return 1
-            u = resp.usage
-            self.usage["requests"] += 1
-            for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
-                self.usage[k] += getattr(u, k, 0) or 0
+            self._count(resp)
+            pick = None
             for b in resp.content:
-                if b.type == "tool_use" and b.name == "choose_option":
+                if b.type == "tool_use" and b.name == "update_notes":
+                    self.notes = str(b.input.get("notes", ""))
+                elif b.type == "tool_use" and b.name == "choose_option" and pick is None:
                     try:
                         pick = int(b.input.get("option", 1))
                     except (TypeError, ValueError):
                         pick = 1
-                    return pick if 1 <= pick <= len(opts) else 1
+            if pick is not None:
+                return pick if 1 <= pick <= len(opts) else 1
+            messages += [{"role": "assistant", "content": resp.content},
+                         {"role": "user", "content": [
+                             {"type": "tool_result", "tool_use_id": b.id, "content": "notes saved"}
+                             for b in resp.content if b.type == "tool_use"]
+                          + [{"type": "text", "text": "Now call choose_option."}]}]
+            if len(messages[-1]["content"]) == 1:      # no tool calls at all: plain text reply
+                messages[-1]["content"] = "Call choose_option with the option number."
         return 1
 
-    def _obs(self, run: Run, include_map: bool) -> str:
-        return render_observation(run.msg.state, run.map_info, include_map=include_map)
+    def _obs(self, run: Run, include_map: bool, story: str | None = "take") -> str:
+        """The current observation. story="take" moves all text shown since the last look into it."""
+        if story == "take":
+            story = run.take_story()
+        notes = []
+        if run.forced_end_turn and story is not None:
+            notes.append("NOTE: your previous turn was ended by the game because you used too many replies in it.")
+            run.forced_end_turn = False
+        return render_observation(run.msg.state, run.map_info, story=story, include_map=include_map,
+                                  notes=notes)
 
     def _new_segment(self, run: Run, first: bool = False):
         self.segment_start = run.decision
@@ -426,34 +504,57 @@ class ClaudePolicy:
                                                     fallbacks="default", **kwargs)
         return self.client.messages.create(**kwargs)
 
-    def step(self, run: Run) -> str:
-        if (run.decision - self.segment_start >= run.cfg.segment
-                or run.msg.state["scenario"] != self.segment_scenario):
-            self._new_segment(run)
-        response = None
+    def _call_with_retries(self, run: Run):
         for attempt in range(4):
             try:
-                response = self._call()
-                break
+                return self._call()
             except (self.anthropic.RateLimitError, self.anthropic.InternalServerError):
                 time.sleep(15 * (attempt + 1))
             except self.anthropic.APIConnectionError:
                 time.sleep(5 * (attempt + 1))
+        run.log(type="error", error="API unavailable after retries")
+        return None
+
+    def _debrief(self, run: Run, results: list):
+        """A scenario ended during this reply. Show how it ended and give one chance to save notes
+        before the memory reset that comes with the next scenario."""
+        lines = []
+        for e in run.ended:
+            lines += [f"SCENARIO OVER: {e['scenario']} ended in {e['result'].upper()} on turn {e['turn']}."]
+        story = run.ended[-1].get("story") if run.ended else ""
+        if story:
+            lines += ["", "WHAT HAPPENED", strip_markup(story)]
+        run.ended.clear()
+        lines += ["", "YOUR NOTES", self.notes or "(none)", "",
+                  "Your memory resets before the next scenario. Only update_notes works now; save anything "
+                  "you want to keep, or reply without tools."]
+        content = list(results) + [{"type": "text", "text": "\n".join(lines)}]
+        self.messages.append({"role": "user", "content": content})
+        response = self._call_with_retries(run)
         if response is None:
-            run.log(type="error", error="API unavailable after retries")
+            return
+        served_by = self._count(response)
+        calls = [b for b in response.content if b.type == "tool_use"]
+        for c in calls:
+            if c.name == "update_notes":
+                self.notes = str(c.input.get("notes", ""))
+        run.log(type="debrief", text=" ".join(b.text for b in response.content if b.type == "text").strip(),
+                calls=[{"name": c.name, "input": c.input} for c in calls], served_by=served_by)
+
+    def step(self, run: Run) -> str:
+        if (run.decision - self.segment_start >= run.cfg.segment
+                or run.msg.state["scenario"] != self.segment_scenario):
+            self._new_segment(run)
+        run.ended.clear()       # ends already shown at a reset or before this reply
+        response = self._call_with_retries(run)
+        if response is None:
             return "stalled"
-        u = response.usage
-        self.usage["requests"] += 1
-        for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"):
-            self.usage[k] += getattr(u, k, 0) or 0
+        served_by = self._count(response)
         if response.stop_reason == "refusal":
             run.log(type="refusal", details=str(getattr(response, "stop_details", None)))
             return "refusal"
         self.messages.append({"role": "assistant", "content": response.content})
         calls = [b for b in response.content if b.type == "tool_use"]
-        served_by = getattr(response, "model", self.model)
-        if served_by and not str(served_by).startswith(self.model):
-            self.other_model_replies += 1
         run.log(type="model", text=" ".join(b.text for b in response.content if b.type == "text").strip(),
                 calls=[{"name": c.name, "input": c.input} for c in calls], served_by=served_by)
         if not calls:
@@ -461,27 +562,33 @@ class ClaudePolicy:
                                   + self._obs(run, include_map=False)})
             return "ok"
 
-        results, actions, failed, turn_before = [], 0, False, run.msg.state["turn"]
-        scenario_before = run.msg.state["scenario"]
+        results, actions, queries, failed = [], 0, 0, False
+        turn_before, scenario_before = run.msg.state["turn"], run.msg.state["scenario"]
         for c in calls:
             if c.name == "update_notes":
-                self.notes = c.input.get("notes", "")
+                self.notes = str(c.input.get("notes", ""))
                 out = "notes saved"
-            elif failed:
-                out = "Skipped: an earlier action in this reply failed."
             elif run.msg.kind != "decision" or run.msg.state["scenario"] != scenario_before:
                 out = "Skipped: the scenario ended."
+            elif run.msg.state["turn"] != turn_before:
+                out = "Skipped: your turn ended."
+            elif failed:
+                out = "Skipped: an earlier action in this reply failed."
             elif c.name in GAME_TOOL_NAMES or c.name in QUERY_TOOL_NAMES:
                 if c.name in GAME_TOOL_NAMES:
                     actions += 1
-                    if actions > run.cfg.max_actions_per_reply:
-                        out = "Skipped: too many actions in one reply."
-                        results.append({"type": "tool_result", "tool_use_id": c.id, "content": out})
-                        continue
-                cmd = build_command(c.name, c.input)
-                res = _strip_hidden(send(run, cmd))
+                    over = actions > run.cfg.max_actions_per_reply and "Skipped: too many actions in one reply."
+                else:
+                    queries += 1
+                    over = queries > MAX_QUERIES_PER_REPLY and "Skipped: too many queries in one reply."
+                if over:
+                    results.append({"type": "tool_result", "tool_use_id": c.id, "content": over})
+                    continue
+                res = _strip_hidden(send(run, build_command(c.name, c.input)))
                 if run.msg.kind != "decision":
                     out = "The game has ended."
+                elif run.msg.state["scenario"] != scenario_before:
+                    out = "The scenario ended."
                 elif res is None:
                     out = "ok"
                 else:
@@ -495,7 +602,10 @@ class ClaudePolicy:
 
         if run.msg.kind != "decision":
             return "ok"
-        new_turn = run.msg.state["turn"] != turn_before or run.msg.state["scenario"] != scenario_before
+        if run.msg.state["scenario"] != scenario_before:
+            self._debrief(run, results)
+            return "ok"
+        new_turn = run.msg.state["turn"] != turn_before
         obs = self._obs(run, include_map=new_turn)
         results[-1]["content"] = results[-1]["content"] + "\n\n" + obs
         self.messages.append({"role": "user", "content": results})

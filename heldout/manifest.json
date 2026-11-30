@@ -1,0 +1,66 @@
+{
+ "cutoff": "2026-07-01",
+ "engine": "1.18.8",
+ "campaigns": [
+  {
+   "folder": "Father_and_Sons_Afatsum",
+   "campaign_id": "Afatsumun_Yolu",
+   "title": "Father and Sons",
+   "author": "mcanliman",
+   "version": "1.0.8",
+   "updated": "2026-11-17",
+   "url": "https://files.wesnoth.org/addons/1.18/Father_and_Sons_Afatsum.tar.bz2",
+   "sha256": "6aab550342903beb2f6649ab3e8029cac4a1498c0d26cd027905d7e3a00e2bcb",
+   "bytes": 3162216,
+   "status": "selected; not yet run in the engine"
+  },
+  {
+   "folder": "Where_The_Waters_Fell",
+   "campaign_id": "Where_the_Waters_Fell",
+   "title": "Where The Waters Fell",
+   "author": "Densau",
+   "version": "1.1.0",
+   "updated": "2026-10-05",
+   "url": "https://files.wesnoth.org/addons/1.18/Where_The_Waters_Fell.tar.bz2",
+   "sha256": "45934110c385eb821e0663c696117d192274df2413c73b3f4050ad1bd341873e",
+   "bytes": 28265,
+   "status": "selected; not yet run in the engine"
+  },
+  {
+   "folder": "Not_Born_to_Die",
+   "campaign_id": "Not_Born_to_Die",
+   "title": "Not Born to Die",
+   "author": "Zhexuan",
+   "version": "1.2.3",
+   "updated": "2026-10-31",
+   "url": "https://files.wesnoth.org/addons/1.18/Not_Born_to_Die.tar.bz2",
+   "sha256": "af2e755b947839ce0bfeefe777ef00f660d32371103bdfe3bef9bdd6412b5647",
+   "bytes": 239414,
+   "status": "selected; not yet run in the engine"
+  },
+  {
+   "folder": "Blossom_Autumn_Moon",
+   "campaign_id": "Blossom_Autumn_Moon",
+   "title": "Blossing & Autumn Moon",
+   "author": "Zhexuan",
+   "version": "1.0.0",
+   "updated": "2026-11-10",
+   "url": "https://files.wesnoth.org/addons/1.18/Blossom_Autumn_Moon.tar.bz2",
+   "sha256": "dcb43599f08fc8f253c83bc8185afaad1dba43598e7e1b81dd3de700dafa9258",
+   "bytes": 2690082,
+   "status": "selected; not yet run in the engine"
+  },
+  {
+   "folder": "The_Forgotten_Frontier",
+   "campaign_id": "The_Forgotten_Frontier",
+   "title": "Echoes of Parthyn",
+   "author": "Kapsulz",
+   "version": "0.0.2",
+   "updated": "2026-11-13",
+   "url": "https://files.wesnoth.org/addons/1.18/The_Forgotten_Frontier.tar.bz2",
+   "sha256": "1c83faf14145f2c674ba51a9755d99c3c12fe308407409cbf4844f3fa3ba946c",
+   "bytes": 4555274,
+   "status": "selected; not yet run in the engine"
+  }
+ ]
+}

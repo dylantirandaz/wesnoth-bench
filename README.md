@@ -25,12 +25,14 @@ python tests/test_fake_claude.py
 
 ## The engine patch
 
-About 635 lines over 8 files:
+About 1,370 added lines over 15 files:
 
 - **`wesnoth.agent_exchange(json)`**, a new Lua function. It writes one line to the fifo named in `WESNOTH_AGENT_OUT` and blocks until one line arrives on `WESNOTH_AGENT_IN`. Without those variables it does nothing, so the patched game plays normally.
 - **Headless campaigns.** `--nogui` now works with `--campaign` and `--load`. Story screens are skipped, and the process exits when the campaign or loaded game ends instead of sitting at a menu nobody can see.
 - **`data/lua/wesnoth_bench.lua`**, loaded for every scenario. At scenario start it hands every human side to the agent and reports scenario starts (army and gold), unit deaths, and results to the harness.
 - **`data/ai/lua/wesnoth_bench_stage.lua`**, the agent side's only AI stage. Each turn it sends the visible state, runs one command, and repeats until `end_turn`. It uses the game's own action functions, so every move, attack, recruit and recall follows the normal rules.
+- **Fixes so the run is the one asked for.** `--campaign-difficulty` is honored on the headless path (upstream ignored it there, so every earlier run played on the default level), and a level the campaign lacks is an error. `WESNOTH_BENCH_SEED` seeds the engine's other random sources, so traits and names repeat with the seed.
+- **Human-equivalent behavior.** The agent's moves stop when an enemy comes into view, as a human's do (the AI move action normally keeps going). `wesnoth.agent_dialog_weapon` returns the weapon the attack dialog preselects for a human, using the same rule as `mouse_events.cpp`. Story screens and map labels are captured in C++ for the harness to show.
 
 Fog and shroud are respected: the agent sees what a human player of that side would see.
 
@@ -40,15 +42,18 @@ Fog and shroud are respected: the agent sees what a human player of that side wo
 - scenario, turn and turn limit, time of day
 - gold, villages
 - objectives, taken from the scenario's own text
-- its units with stats, attacks, traits and terrain defense
+- its units with names, stats, attacks, traits, alignment, terrain defense and the local time-of-day bonus
 - enemies and allies in sight
 - recruit options with costs, and the recall list
+- everything the game showed since the last look: story pages, dialogue, choices made, and one line per attack on other sides' turns
+- the status table (SIDES) with what the game shows a human, map labels, items on the map, and the scenario's menu items
+- the difficulty level
 - a terrain map with unit markers
 
-The full view is about 6,600 characters with the map. The map is sent once per turn.
+The full view averages about 8,400 characters (Two Brothers) to 9,700 (Heir to the Throne) with the map, and about 4,200 to 4,600 without it. The map is sent once per turn.
 
 **Tools:**
-- `move`, `attack`, `recruit`, `recall`, `end_turn`
+- `move`, `attack`, `recruit`, `recall`, `use_menu_item`, `end_turn`
 - `reach`: hexes a unit can reach, with terrain defense
 - `enemy_reach`: where a visible enemy could move
 - `preview_attack`: the game's own attack prediction, the same one a human sees
@@ -57,32 +62,62 @@ The full view is about 6,600 characters with the map. The map is sent once per t
 
 When a scenario asks the player to choose, the model gets a `choose_option` call.
 
-Several actions can go in one reply. They run in order and stop at the first failure.
+Several actions can go in one reply. They run in order and stop at the first failure, or when the turn or scenario ends.
 
-**Memory:** the conversation resets every 40 decisions and at every new scenario. Only the agent's own notes carry over.
+**Memory:** the conversation resets every 40 decisions and at every new scenario. Only the agent's own notes carry over. When a scenario ends in a reply, the model sees how it ended and the closing text, and gets one call to save notes before the reset.
 
 **Safety valves:**
-- at most 15 actions per reply
-- at most 40 replies per turn, after which the harness ends the turn
+- at most 15 actions and 25 queries per reply
+- at most 40 replies per turn, after which the harness ends the turn and says so in the next view
 - a dollar cap per run
+
+## Held-out campaigns (contamination)
+
+Mainline campaigns have walkthroughs online, so a model may already know them. The held-out set is community add-on campaigns from the official add-on server with **no public trace before the models' training cutoff**. I didn't design them, so the designer-bias concern doesn't apply.
+
+**Selection** (`heldout/select_heldout.py`, reproducible from the saved server listings in `heldout/addons_*.json`), for cutoff 2026-07-01:
+1. the campaign was last uploaded to the 1.18 server after the cutoff;
+2. no add-on with the same name or title exists on any older server (1.8 through 1.17);
+3. if it has a forum thread, the thread clearly started after the cutoff. Forum topic ids grow over time, and single-upload add-ons date their own threads, which bounds the ids on both sides of the cutoff. A thread in the uncertain gap counts as old;
+4. it is not credited as a remake, port or "classic" version, and it is playable in English. The six hand exclusions are listed in the script with reasons. Two of them, *The Fellowship of the Clay* (2013) and *The Cost of Living* (Wesnoth 1.8), looked new but were caught on the older servers.
+
+| Campaign | id | Author | Version | Scenarios (files) |
+|---|---|---|---|---|
+| Father and Sons | `Afatsumun_Yolu` | mcanliman | 1.0.8 | 13 |
+| Where The Waters Fell | `Where_the_Waters_Fell` | Densau | 1.1.0 | 4 |
+| Not Born to Die | `Not_Born_to_Die` | Zhexuan | 1.2.3 | 3 |
+| Blossom & Autumn Moon | `Blossom_Autumn_Moon` | Zhexuan | 1.0.0 | 6 |
+| Echoes of Parthyn | `The_Forgotten_Frontier` | Kapsulz | 0.0.2 (early version) | 12 |
+
+About 38 scenarios from 4 authors. The cutoff fits models trained through mid-2026. For a model with later training data, rerun the script with its cutoff; the set will shrink or change.
+
+**Fetching.** `python heldout/fetch.py` downloads the exact versions pinned by SHA-256 in `heldout/manifest.json` and unpacks them into `heldout/campaigns/` with path checks. The content isn't committed. To play: `python scripts/run.py --policy claude --heldout --campaign Afatsumun_Yolu`.
+
+**Code review.** Three campaigns embed Lua: terrain flooding in Where The Waters Fell, recall ordering in Echoes of Parthyn, image settings in Blossom & Autumn Moon. A static scan found no file, OS or loader calls and nothing that touches the harness bridge. The code runs inside Wesnoth's Lua sandbox.
+
+**Status.** Selected, pinned and unpacked. **Not yet run in the engine.** Running third-party add-on code needs the operator's approval in this session, and it hasn't been given yet. Until then nobody has confirmed that each campaign loads headless and plays to a result.
 
 ## Sandboxing and fairness
 
-**What the model can touch.** The model has no code execution, no files and no network. It can only call the tools listed above. The harness builds every engine command from the tool's own fields, takes only plain values, and always sets the command name itself. A model cannot reach anything else by adding fields such as `cmd`; this is tested. The engine runs game logic in Wesnoth's own Lua sandbox, which has no file or OS access. Test-only commands work only when the operator sets `WESNOTH_BENCH_DEBUG`, and scored runs never set it.
+**What the model can touch.** The model has no code execution, no files and no network. It can only call the tools listed above. The harness builds every engine command from the tool's own fields, takes only plain values, and always sets the command name itself. A model cannot reach anything else by adding fields such as `cmd`; this is tested. The engine runs game logic in Wesnoth's own Lua sandbox, which has no file or OS access. Test-only commands exist only when the harness is created with `debug=True`. The harness drops any `WESNOTH_BENCH_*` variables from the shell, so a stray environment variable cannot turn them on. The run summary records `debug_commands_enabled`.
 
 **What the model can see.** The same as a human player of its side, and no more:
 - Units under fog, or hidden by abilities such as ambush or nightstalk, are left out of the state.
 - Attacks, attack previews, `unit_info` and `enemy_reach` only accept visible units. Asking about a hidden unit gives exactly the same answer as asking about one that does not exist (tested).
-- Enemy ownership of fogged villages shows as unknown, because the game does not draw those flags for humans either (`display.cpp`).
+- Fogged villages that aren't the agent's or an ally's show as owner unknown, because the game draws no flag there for humans either (`display.cpp`). Unowned and enemy-owned look the same.
+- Units show under per-side aliases (`Spearman#3`). The engine's own ids (`Spearman-57`) use one counter for every side, so they would leak how many units the enemy made out of sight. Named heroes keep their names.
+- `enemy_reach` shows the full move range, as hovering an enemy does for a human.
+- `preview_attack` from another hex works only from a hex next to the target that the unit can reach.
+- Dialogue reaches the model only when the game would show it: `side_for` is respected, and a message whose speaker is not on the map is dropped, as the game drops it.
 - Refused actions return coarse messages, so error text cannot be used to probe for hidden units.
 
 **What the model gets that a human gets.**
-- the scenario intro story and in-game dialogue, under WHAT HAPPENED
+- the scenario intro story (with its `[show_if]` and `[if]` conditions evaluated) and in-game dialogue with the right speaker names, under WHAT HAPPENED. Text shown in the middle of a reply is kept for the next view.
 - the scenario's objectives text
 - the game's choices: when a scenario asks the player to choose, the model picks, rather than the harness picking a default
 - income and upkeep, the current and next time of day
 - reachable hexes with terrain defense, and enemy movement ranges
-- the game's own attack prediction
+- the game's own attack prediction: damage, strikes, chance to hit, expected HP and the HP odds. With no weapon named, preview and attack both use the weapon the dialog preselects for a human. Before this fix an attack with no weapon used the AI's own choice rule, so it could differ from the preview.
 - full unit details: abilities and weapon specials with the game's descriptions, resistances, defense and movement cost per terrain
 
 **Same conditions for every model.**
@@ -93,15 +128,22 @@ Several actions can go in one reply. They run in order and stop at the first fai
 - the summary records `replies_by_other_model`, `forced_end_turns` and `choices`
 - no saving or reloading, for every model, ironman style
 
-**Tests.** `tests/test_fairness.py` checks all of the above against ground truth from debug-only commands. It covers hidden units in a fogged scenario, fogged villages, command injection, story and dialogue delivery, and choices taking effect. It passes.
+**Tests.** `tests/test_fairness.py` checks the above against ground truth from debug-only commands. It has 37 checks, and they all pass:
+- debug commands refused in a normal run, command injection
+- hidden units by engine id and alias, fogged villages, no engine counters in the state
+- difficulty and seed, missing difficulty levels
+- speaker names, dialogue from the middle of a reply, dialogue with no speaker, choices and their record
+- recruit aliases, enemy move range, preview rules, and the default weapon re-derived independently from the engine's rule
+- attack scoring: a killing attack is scored, a refused one is not, and a blow that ends the scenario is scored
+
+`tests/test_fake_claude.py` runs the Claude policy against a fake API.
 
 **Known gaps.**
-- *Pretraining contamination.* Mainline campaigns have walkthroughs online, so a model may know a scenario's tricks. Unseen add-on campaigns would address this; not done yet.
-- *Move edge case.* "Interrupted by a revealed enemy" is reported differently from other refusals, as the game shows humans. I have not verified that the engine's move action plans routes with only the side's own knowledge.
+- *Pretraining contamination.* Addressed for mainline campaigns by the held-out set above. That set is small (5 campaigns) and its cutoff fits models trained through mid-2026.
+- *Move edge case.* "Interrupted by a revealed enemy" is reported differently from other refusals, as the game shows humans. Moves now stop when an enemy comes into view, but there is no test for it yet.
 - *Choices are answered in a short side conversation.* The model sees recent story text, the current state and its notes, but not its in-progress conversation for that turn.
-- *Intro story conditions.* `[show_if]` conditions on intro story pages are not evaluated, so a conditional page can appear.
 - *Text instead of a picture.* The view is a text map, not the game screen. It is identical for every model, but only approximately what a human sees.
-- *Missing human views.* The enemy gold/status table is not shown.
+- *Missing human views.* Unit portraits, animations and sounds carry no game information. The hover tooltips for terrain are covered by `unit_info`.
 - *Future coding track.* An agent writing Lua AIs would execute model code, which would need a real sandbox such as a locked-down container. Not built.
 
 ## Scoring
@@ -110,17 +152,19 @@ All of it comes from engine messages, so no model judges anything.
 
 - **Campaign progress:** scenarios won, furthest scenario reached, turns used against the turn limit.
 - **Army stewardship:** own units lost, veterans (level 2 and up) brought into each scenario, gold carried into each scenario.
-- **Attack quality:** for every attack the engine simulates the unit's other options from the same hex. It records the expected gold-value swing (enemy value destroyed minus own value lost) of the chosen attack against the best one. The agent never sees these numbers.
+- **Attack quality:** for every attack that goes ahead, the engine simulates the unit's other options from the same hex. It records the expected gold-value swing (enemy value destroyed minus own value lost) of the chosen attack against the best one. The engine sends these numbers just before the attack, so a blow that ends the scenario still counts, and they are dropped if the attack is refused. The agent never sees them.
 
 ## Baselines
 
-`--policy baseline` gives the agent's side to Wesnoth's own default AI (RCA). That gives a zero-cost reference with no human players, and a full campaign runs in seconds. Results at difficulty 1:
+`--policy baseline` gives the agent's side to Wesnoth's own default AI (RCA). That gives a zero-cost reference with no human players, and a full campaign runs in seconds. Results at difficulty 1 (the easiest level), seed 1:
 
 | Campaign | Built-in AI result |
 |---|---|
-| Two Brothers | wins scenario 1 (losing 11 to 13 units), then loses scenario 2 on turn 1 to 3 |
-| The South Guard | loses scenario 1 on turn 11 of 20 |
-| Heir to the Throne | loses scenario 1 on turn 6 of 14 |
+| Two Brothers | wins scenarios 1 and 2 (9 units lost, 23 kills), then loses scenario 3 on turn 1 when its leader charges in |
+| The South Guard | loses scenario 1 on turn 8 of 24 |
+| Heir to the Throne | loses scenario 1 on turn 14 of 16 (11 units lost) |
+
+Earlier numbers in this file were played on the default level, because the engine ignored `--campaign-difficulty`. That is now fixed.
 
 The built-in AI is built for open multiplayer battles. Campaign scenarios have specific goals: escape, hold out, protect a unit, or kill one named enemy. The generic AI ignores those, so it sets a low floor. Reading and acting on the objectives is part of what the benchmark measures.
 
@@ -129,7 +173,8 @@ The built-in AI is built for open multiplayer battles. Campaign scenarios have s
 Working and tested:
 - headless campaigns
 - the agent bridge
-- carryover between scenarios (checked with a test-only shortcut, enabled by `WESNOTH_BENCH_DEBUG`)
+- carryover between scenarios (checked with a test-only shortcut)
+- the fairness suite (37 checks)
 - the baseline runner
 - attack scoring
 - the Claude policy against a fake API
@@ -137,4 +182,4 @@ Working and tested:
 Not done:
 - no real model has played yet
 - branch experiments from save files
-- unseen add-on campaigns for testing how fast an agent learns new scenarios
+- the held-out add-on campaigns are selected and pinned but not yet run in the engine
