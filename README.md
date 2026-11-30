@@ -50,7 +50,14 @@ python scripts/run.py --policy claude --model claude-opus-5-5 --campaign Two_Bro
 python scripts/run.py --policy openai --model qwen/qwen3.6-35b-a3b --heldout --campaign Not_Born_to_Die
 ```
 
-`--policy openai` works with any OpenAI-compatible endpoint. The default is [Prime Inference](https://docs.primeintellect.ai/), using `prime login` or `$PRIME_API_KEY`, with prices read from the endpoint so the dollar cap works. `environments/wesnoth_bench` packages the same game as a [verifiers](https://github.com/PrimeIntellect-ai/verifiers) environment.
+`--policy openai` works with any OpenAI-compatible endpoint. The default is [Prime Inference](https://docs.primeintellect.ai/), using `prime login` or `$PRIME_API_KEY`, with prices read from the endpoint so the dollar cap works.
+
+`environments/wesnoth_bench_env` packages the same game as a [verifiers](https://github.com/PrimeIntellect-ai/verifiers) taskset. Its harness runs the exact loop above against verifiers' interception endpoint, so the rules match and every model call lands in the trace:
+
+```bash
+pip install -e . -e environments/wesnoth_bench_env
+vf-run wesnoth-bench-env -m qwen/qwen3.6-35b-a3b --env.agent.harness.id wesnoth-bench-env --env.agent.runtime.type subprocess
+```
 
 ## Results so far
 
