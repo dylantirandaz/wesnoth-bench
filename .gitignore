@@ -2,3 +2,5 @@ wesnoth/
 runs/
 __pycache__/
 *.pyc
+build.log
+cmake.log
