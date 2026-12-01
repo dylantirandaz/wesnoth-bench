@@ -1,0 +1,89 @@
+name: Run a campaign
+
+# Plays one campaign with a model on Prime Inference. Progress is saved to the `runs` branch every 10 minutes
+# and the spectator data to the `spectator` branch, so a stopped job loses at most a few minutes. Before the
+# 6-hour job limit the run stops cleanly and the workflow starts the next job, which resumes it exactly.
+# Needs one repository secret: PRIME_API_KEY.
+
+on:
+  workflow_dispatch:
+    inputs:
+      campaign: {description: "Campaign id", default: "Northern_Rebirth"}
+      difficulty: {description: "Difficulty level (1 = easiest)", default: "3"}
+      seed: {description: "Engine seed", default: "1"}
+      model: {description: "Prime Inference model id", default: "anthropic/claude-opus-5.5"}
+      effort: {description: "Reasoning effort", default: "high"}
+      max_cost: {description: "Dollar cap for the whole run, across jobs", default: "250"}
+      heldout: {description: "Held-out add-on campaign", type: boolean, default: false}
+      resume: {description: "Continue the stored run if there is one", type: boolean, default: true}
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: run-${{ inputs.campaign }}-${{ inputs.model }}-${{ inputs.difficulty }}-${{ inputs.seed }}
+
+jobs:
+  play:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore the engine build
+        uses: actions/cache@v4
+        with:
+          path: wesnoth
+          key: wesnoth-1.18.8-${{ hashFiles('patches/wesnoth-1.18.8-bench.patch', 'scripts/setup.sh') }}
+
+      - name: Build the engine
+        run: |
+          if [ -d wesnoth ] && [ ! -f wesnoth/.bench-patch-applied ]; then rm -rf wesnoth; fi
+          bash scripts/setup.sh
+          touch wesnoth/.bench-patch-applied
+
+      - name: Fetch held-out campaigns
+        if: ${{ inputs.heldout }}
+        run: .venv/bin/python heldout/fetch.py
+
+      - name: Check out the runs and spectator branches
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for b in runs spectator; do
+            if git ls-remote --exit-code origin "refs/heads/$b" >/dev/null; then
+              git fetch -q --depth 1 origin "$b:$b" && git worktree add -q "../$b" "$b"
+            else
+              git worktree add -q --orphan -b "$b" "../$b"
+            fi
+          done
+          echo "*.bak" > ../runs/.gitignore
+
+      - name: Play
+        id: play
+        timeout-minutes: 335
+        env:
+          PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
+        run: |
+          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 600 &
+          SYNC=$!
+          .venv/bin/python scripts/ci_play.py --store ../runs --campaign "${{ inputs.campaign }}" \
+            --difficulty "${{ inputs.difficulty }}" --seed "${{ inputs.seed }}" --model "${{ inputs.model }}" \
+            --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --hours 5.2 \
+            ${{ inputs.heldout && '--heldout' || '' }} ${{ !inputs.resume && '--no-resume' || '' }}
+          kill $SYNC || true
+
+      - name: Save the trace and spectator data
+        if: ${{ always() }}
+        run: PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator
+
+      - name: Start the next job
+        if: ${{ steps.play.outputs.continue == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run run-campaign.yml --ref "${{ github.ref_name }}" \
+            -f campaign="${{ inputs.campaign }}" -f difficulty="${{ inputs.difficulty }}" -f seed="${{ inputs.seed }}" \
+            -f model="${{ inputs.model }}" -f effort="${{ inputs.effort }}" -f max_cost="${{ inputs.max_cost }}" \
+            -f heldout="${{ inputs.heldout }}" -f resume=true

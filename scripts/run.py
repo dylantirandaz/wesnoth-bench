@@ -30,14 +30,31 @@ ap.add_argument("--max-decisions", type=int, default=3000)
 ap.add_argument("--max-cost", type=float, default=30.0, help="USD cap for the whole run")
 ap.add_argument("--out", default="runs")
 ap.add_argument("--heldout", action="store_true", help="make the held-out add-on campaigns (heldout/campaigns) available")
+ap.add_argument("--max-hours", type=float, default=None, help="stop cleanly after this long; the run can be resumed")
+ap.add_argument("--resume", help="continue a stopped run from its trace (replayed exactly, then played live); "
+                "the trace file is extended in place, and the campaign settings come from it")
 ap.add_argument("--allow-fallback", action="store_true", help="let the API switch models on refusal (off for benchmark runs)")
 a = ap.parse_args()
 
+resume_rows = None
+if a.resume:
+    import shutil
+    resume_rows = [json.loads(l) for l in open(a.resume)]
+    st = next(r for r in resume_rows if r["type"] == "start")
+    a.campaign, a.difficulty = st["campaign"], st["difficulty"]
+    a.seed = st.get("seed") or a.seed
+    shutil.copyfile(a.resume, a.resume + ".bak")
 tag = a.policy if a.policy not in ("claude", "openai") else f"{a.model.replace('/', '_')}-{a.effort}"
 cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenario, seed=a.seed,
                 segment=a.segment, max_decisions=a.max_decisions, max_cost_usd=a.max_cost,
                 trace_path=Path(a.out) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl",
-                addons_dir=str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if a.heldout else None)
+                addons_dir=str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if a.heldout else None,
+                resume_rows=resume_rows, max_wall_seconds=a.max_hours * 3600 if a.max_hours else None)
+if a.resume:
+    cfg.trace_path = Path(a.resume)
+    st = next(r for r in resume_rows if r["type"] == "start")
+    # the recorded path is from whatever machine started the run; use this checkout's held-out folder
+    cfg.addons_dir = str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if st.get("addons_dir") else None
 if a.policy == "baseline":
     s = run_baseline(cfg)
 else:
@@ -57,5 +74,8 @@ else:
                                   reasoning_effort=a.effort, price_in=p_in, price_out=p_out, price_cached=p_cached)
     policy = {"claude": lambda: ClaudePolicy(a.model, a.effort, allow_fallback=a.allow_fallback),
               "openai": openai_policy, "greedy": GreedyAttackPolicy, "endturn": EndTurnPolicy}[a.policy]()
+    if resume_rows:
+        from wesnoth_bench.replay import ResumePolicy
+        policy = ResumePolicy(resume_rows, policy)
     s = run_campaign(policy, cfg)
 print(json.dumps(s, indent=1))

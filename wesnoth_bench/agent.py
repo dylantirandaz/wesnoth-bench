@@ -136,6 +136,8 @@ class RunConfig:
     debug: bool = False                 # enables engine debug commands; never for scored runs
     spectate_path: Path | None = None   # replays only: write the viewer's full-state stream here
     data_dir: str | None = None         # alternative game data folder (development)
+    resume_rows: list | None = None     # resuming: the recorded run, written back to the trace file first
+    max_wall_seconds: float | None = None   # stop cleanly after this long (stop_reason time_limit, resumable)
 
 
 @dataclass
@@ -157,6 +159,7 @@ class Run:
     forced_end_turn: bool = False        # the harness ended the agent's last turn for it
     capped: bool = False                 # a scenario without a turn limit passed the benchmark's turn cap
     spectate_file: object = None         # replays only: full-state stream for the viewer, never shown to a model
+    replaying: bool = False              # resuming: the recorded part is replayed and already in the trace file
 
     def spectate(self, record: dict):
         if self.spectate_file is not None:
@@ -172,7 +175,7 @@ class Run:
     def log(self, **record):
         record.setdefault("decision", self.decision)
         self.trace.append(record)
-        if self.cfg.trace_path:
+        if self.cfg.trace_path and not self.replaying:
             with open(self.cfg.trace_path, "a") as f:
                 f.write(json.dumps(record) + "\n")
 
@@ -376,12 +379,14 @@ def summarize(run: Run, policy, stop: str, t0: float) -> dict:
 def run_campaign(policy, cfg: RunConfig) -> dict:
     if cfg.trace_path:
         Path(cfg.trace_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(cfg.trace_path).write_text("")
+        Path(cfg.trace_path).write_text("".join(json.dumps(r) + "\n" for r in (cfg.resume_rows or [])
+                                                if r.get("type") != "summary"))
     env = WesnothEnv(campaign=cfg.campaign, difficulty=cfg.difficulty, scenario=cfg.scenario, seed=cfg.seed,
                      addons_dir=cfg.addons_dir, debug=cfg.debug, spectate=cfg.spectate_path is not None,
                      data_dir=cfg.data_dir)
     run = Run(cfg, env)
     run.policy = policy
+    run.replaying = bool(cfg.resume_rows)
     if cfg.spectate_path:
         Path(cfg.spectate_path).parent.mkdir(parents=True, exist_ok=True)
         run.spectate_file = open(cfg.spectate_path, "w")
@@ -404,6 +409,9 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
                 break
             if policy.cost_usd() > cfg.max_cost_usd:
                 stop = "cost_cap"
+                break
+            if cfg.max_wall_seconds and time.time() - t0 > cfg.max_wall_seconds:
+                stop = "time_limit"
                 break
             key = (run.msg.state["scenario"], run.msg.state["turn"])
             if key != run.turn_key:

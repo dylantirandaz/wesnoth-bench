@@ -1,0 +1,56 @@
+"""One CI job's worth of play: start a run, resume a stopped one, or do nothing if it already finished.
+
+  python scripts/ci_play.py --store STORE --campaign C --difficulty D --seed S --model M --effort E
+                            --max-cost USD --hours H [--heldout] [--no-resume]
+
+Writes `continue=true` to $GITHUB_OUTPUT when the run stopped only for the job's time limit and made progress,
+so the workflow can start the next job.
+"""
+import argparse, json, os, subprocess, sys
+from pathlib import Path
+
+ap = argparse.ArgumentParser()
+for k in ("store", "campaign", "difficulty", "seed", "model", "effort", "max-cost", "hours"):
+    ap.add_argument(f"--{k}", required=True)
+ap.add_argument("--heldout", action="store_true")
+ap.add_argument("--no-resume", action="store_true")
+a = ap.parse_args()
+
+tag = f"{a.model.replace('/', '_')}-{a.effort}"
+trace = Path(a.store) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl"
+
+
+def rows(path):
+    return [json.loads(l) for l in open(path)] if path.exists() and path.stat().st_size else []
+
+
+def decisions(rs):
+    return sum(1 for r in rs if r["type"] == "model")
+
+
+before = rows(trace)
+summary = before[-1] if before and before[-1]["type"] == "summary" else None
+if summary and summary.get("stop_reason") not in ("time_limit", "stalled"):
+    print(f"{trace} already finished ({summary.get('stop_reason')}); nothing to do")
+    sys.exit(0)
+
+cmd = [sys.executable, "scripts/run.py", "--policy", "openai", "--model", a.model, "--effort", a.effort,
+       "--max-cost", a.max_cost, "--max-hours", a.hours, "--out", a.store]
+if before and not a.no_resume:
+    cmd += ["--resume", str(trace)]
+    print(f"resuming {trace} at decision {decisions(before)}")
+else:
+    cmd += ["--campaign", a.campaign, "--difficulty", a.difficulty, "--seed", a.seed]
+    if a.heldout:
+        cmd.append("--heldout")
+    print(f"starting {trace}")
+subprocess.run(cmd, check=False)
+
+after = rows(trace)
+s = after[-1] if after and after[-1]["type"] == "summary" else {}
+progressed = decisions(after) > decisions(before)
+again = s.get("stop_reason") == "time_limit" and progressed
+print(f"stopped: {s.get('stop_reason')}; decisions {decisions(before)} -> {decisions(after)}; continue: {again}")
+if os.environ.get("GITHUB_OUTPUT"):
+    with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+        f.write(f"continue={'true' if again else 'false'}\n")

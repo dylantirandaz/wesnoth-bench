@@ -141,6 +141,8 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 <script>
 {
 const $ = id => document.getElementById(id);
+// Where the replay data lives: beside the page by default, or wherever <meta name="wesnoth-data"> points.
+const BASE = (document.querySelector('meta[name="wesnoth-data"]') || {}).content || '';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TEAM = {red:'#e63b3b',blue:'#3f5bd6',green:'#62b664',purple:'#a24ac2',black:'#5a5a5a',brown:'#945027',orange:'#ff7e00',white:'#e1e1e1',teal:'#30cbc0'};
 const ORDER = ['red','blue','green','purple','black','brown','orange','white','teal'];
@@ -157,7 +159,7 @@ const cam = {x: 0, y: 0, z: 1};
 const cv = $('cv'), ctx = cv.getContext('2d'), tl = $('tl'), tctx = tl.getContext('2d');
 
 function img(src){
-  if (!imgs[src]) { const i = new Image(); i.onload = () => { i.ok = true; dirtyTerrain = true; }; i.src = src; imgs[src] = i; }
+  if (!imgs[src]) { const i = new Image(); if (BASE) i.crossOrigin = 'anonymous'; i.onload = () => { i.ok = true; dirtyTerrain = true; }; i.src = BASE + src; imgs[src] = i; }
   return imgs[src];
 }
 function sideColor(side){
@@ -413,7 +415,7 @@ $('feed').addEventListener('click', async ev => {
   $('sawTitle').textContent = `What the model saw before decision ${+b.dataset.d + 1}`;
   $('sawText').textContent = 'Loading';
   $('sawDlg').showModal();
-  try { if (!OBS || OBS.id !== R.meta.id) OBS = {id: R.meta.id, data: await (await fetch(`data/${R.meta.id}.obs.json`)).json()}; $('sawText').textContent = OBS.data[b.dataset.d] || 'Not recorded for this decision.'; }
+  try { if (!OBS || OBS.id !== R.meta.id) OBS = {id: R.meta.id, data: await (await fetch(`${BASE}data/${R.meta.id}.obs.json`)).json()}; $('sawText').textContent = OBS.data[b.dataset.d] || 'Not recorded for this decision.'; }
   catch { $('sawText').textContent = 'Could not load the observations.'; }
 });
 $('sawClose').onclick = () => $('sawDlg').close();
@@ -625,7 +627,7 @@ let poll = null;
 async function refreshLive(){
   if (!R || R.meta.finished) return;
   try {
-    const fresh = await (await fetch(`data/${R.meta.id}.json?t=${Date.now()}`, {cache: 'no-store'})).json();
+    const fresh = await (await fetch(`${BASE}data/${R.meta.id}.json?t=${Date.now()}`, {cache: 'no-store'})).json();
     if (fresh.events.length <= E.length && fresh.meta.finished === R.meta.finished) return;
     const atEnd = cur >= E.length - 1, was = playing, keep = cur;
     R = fresh; E = R.events; OBS = null; index(); buildFeed(); seek(keep);
@@ -637,7 +639,7 @@ async function loadRun(id){
   if (!meta) return;
   $('run').value = meta.id; setPlaying(false);
   $('empty').hidden = false; $('empty').textContent = 'Loading the replay';
-  R = await (await fetch(`data/${meta.id}.json`)).json();
+  R = await (await fetch(`${BASE}data/${meta.id}.json?t=${Date.now()}`)).json();
   E = R.events; index(); buildFeed(); terrainCache = null;
   seek(-1);
   const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first);
@@ -648,7 +650,7 @@ async function loadRun(id){
 (async () => {
   resize(); requestAnimationFrame(frame);
   try {
-    const d = await (await fetch('data/runs.json')).json();
+    const d = await (await fetch(`${BASE}data/runs.json?t=${Date.now()}`)).json();
     runs = d.runs; tiles = d.tiles;
     $('run').innerHTML = runs.map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join('');
     await loadRun(location.hash.slice(1));
