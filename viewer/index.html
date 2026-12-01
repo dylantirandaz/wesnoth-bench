@@ -150,6 +150,10 @@ body.talking .tipbox,body.talking .credit{visibility:hidden}
 .hd{display:flex;justify-content:space-between;gap:10px;color:var(--mute);font-size:13px}
 .hd b{color:var(--gold);font-weight:700}
 .txt{margin:6px 0 4px;white-space:pre-wrap}
+.deciding{color:var(--mute);font-style:italic}
+.deciding::after{content:"";animation:dots 1.6s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media(prefers-reduced-motion:reduce){.deciding::after{animation:none;content:"..."}}
 .act{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:13px;color:var(--mute);margin-top:6px}
 .act .ok{color:var(--good)}.act .no{color:var(--bad)}
 .act .r{overflow-wrap:anywhere}
@@ -505,6 +509,7 @@ function decisionHtml(e){
     + (p.reset_notes !== undefined ? `<div class="notes"><b>Memory reset.</b> Notes it kept:\n${esc(p.reset_notes || '(none)')}</div>` : '')
     + (p.reasoning ? `<div class="think"><i>Thinking</i>${esc(p.reasoning)}</div>` : '')
     + (p.text ? `<div class="txt">${esc(p.text)}</div>` : '')
+    + (!R.panel[String(e.d)] && !R.meta.finished ? `<div class="txt deciding">Weighing its orders</div>` : '')
     + (acts ? `<div class="act">${acts}</div>` : '') + choices
     + (p.debrief ? `<div class="notes"><b>Debrief.</b> ${esc(p.debrief)}</div>` : '')
     + (R.meta.has_obs ? `<button class="saw" data-d="${e.d}">What it saw</button>` : '') + `</div>`;
@@ -587,6 +592,15 @@ function focus(x, y, visible){
   const sx = (cx - cam.x) * cam.z, sy = (cy - cam.y) * cam.z;
   if (Math.abs(sx) > r.width * 0.32 || Math.abs(sy) > r.height * 0.32) { cam.tx = cx; cam.ty = cy; }
 }
+// Keep the view over the map, as the game does: no scrolling off into the void past its edge.
+function clampCam(){
+  if (!S || !S.map) return;
+  const r = cv.getBoundingClientRect(), W = S.map[0].length * HW + 18, H = S.map.length * HH + 36;
+  const hw = r.width / 2 / cam.z, hh = r.height / 2 / cam.z;
+  const cx = x => W > 2 * hw ? Math.min(W - hw, Math.max(hw, x)) : W / 2, cy = y => H > 2 * hh ? Math.min(H - hh, Math.max(hh, y)) : H / 2;
+  cam.x = cx(cam.x); cam.y = cy(cam.y);
+  if (cam.tx !== undefined) { cam.tx = cx(cam.tx); cam.ty = cy(cam.ty); }
+}
 function visibleUnit(u){ return view === 'full' || u.v !== false; }
 function drawUnit(g, u, px, py, alpha){
   const col = sideColor(u.side);
@@ -604,6 +618,7 @@ function drawUnit(g, u, px, py, alpha){
 function draw(){
   if (dirtyTerrain) buildTerrain();
   if (dirtyFog) buildFog();
+  clampCam();
   if (cam.tx !== undefined) { cam.x += (cam.tx - cam.x) * 0.12; cam.y += (cam.ty - cam.y) * 0.12; if (Math.hypot(cam.tx - cam.x, cam.ty - cam.y) < 2) cam.tx = undefined; }
   const g = ctx, dpr = devicePixelRatio;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#07080a'; g.fillRect(0, 0, cv.width, cv.height);
@@ -686,9 +701,14 @@ let last = performance.now();
 function frame(now){
   const dt = Math.min(100, now - last); last = now;
   if (playing && E.length) {
-    clock += dt * (livePacing ? livePace() : speed);
+    if (!(livePacing && now < holdUntil)) clock += dt * (livePacing ? LIVE_SPEED : speed);
     let changed = false;
-    while (cur + 1 < E.length && T[cur + 1] <= clock) { cur++; apply(E[cur], true); changed = true; }
+    while (cur + 1 < E.length && T[cur + 1] <= clock) {
+      if (livePacing && E[cur + 1].ev === 'decision' && heldFor !== cur + 1) {
+        heldFor = cur + 1; holdUntil = now + liveDwell(cur + 1); clock = T[cur + 1] - 1; break;
+      }
+      cur++; apply(E[cur], true); changed = true;
+    }
     if (changed) { renderFeed(); renderSide(); hud(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
     if (cur >= E.length - 1) { if (livePacing) clock = T[cur]; else setPlaying(false); }
   } else clock += 0;
@@ -826,9 +846,26 @@ function setTitleArt(){
 const liveBehind = () => bellOn ? 3 : 8;
 let livePacing = false, DEC = [];
 function ordersAhead(){ let lo = 0, hi = DEC.length; while (lo < hi) { const m = (lo + hi) >> 1; if (DEC[m] <= cur) lo = m + 1; else hi = m; } return DEC.length - lo; }
-function livePace(){
-  const n = ordersAhead(), b = liveBehind();
-  return n > 2 * b ? 2.5 : n > b ? 1.5 : n > b / 3 ? 1 : 0.6;
+// Orders take the model several seconds each but animate in one or two, so live playback animates at a steady
+// speed and waits before each order: about as long as orders take to arrive, less when far behind, more when close.
+const LIVE_SPEED = 1.5;
+let arrivals = [], holdUntil = 0, heldFor = -1;
+function noteArrival(){
+  if (!R || !R.meta.published_at) return;
+  const t = R.meta.published_at * 1000;
+  if (!arrivals.length || t > arrivals[arrivals.length - 1][0]) arrivals.push([t, DEC.length]);
+  while (arrivals.length > 2 && t - arrivals[0][0] > 15 * 60000) arrivals.shift();
+}
+function msPerOrder(){
+  if (arrivals.length < 2) return 10000;
+  const [a, b] = [arrivals[0], arrivals[arrivals.length - 1]];
+  return b[1] > a[1] ? Math.min(60000, Math.max(1500, (b[0] - a[0]) / (b[1] - a[1]))) : 10000;
+}
+function liveDwell(k){
+  const n = ordersAhead(), target = liveBehind();
+  const f = n > 2 * target ? 0.25 : n > target ? 0.6 : n >= target / 2 ? 0.9 : 1.15;
+  const prev = DEC[DEC.indexOf(k) - 1], anim = prev === undefined ? 0 : (T[k] - T[prev]) / LIVE_SPEED;
+  return Math.max(0, Math.min(20000, msPerOrder() * f - anim));
 }
 function liveStart(){
   const k = DEC.length - liveBehind();
@@ -836,7 +873,7 @@ function liveStart(){
 }
 function goLive(){
   if (!R || R.meta.finished) return;
-  livePacing = true; seek(liveStart()); frameArmy(); setPlaying(true); liveUi();
+  livePacing = true; holdUntil = 0; seek(liveStart()); frameArmy(); setPlaying(true); liveUi();
 }
 function liveUi(){
   const live = !!(R && !R.meta.finished);
@@ -854,7 +891,7 @@ async function refreshLive(sha){
     const next = await (await fresh(`${dataBase()}data/${R.meta.id}.json`)).json();
     if (next.events.length <= E.length && next.meta.finished === R.meta.finished) return;
     const atEnd = cur >= E.length - 1, was = playing, keep = cur;
-    R = next; E = R.events; OBS = null; index(); buildFeed(); seek(keep);
+    R = next; E = R.events; OBS = null; index(); noteArrival(); buildFeed(); seek(keep);
     if ((atEnd || livePacing) && was) setPlaying(true);
     liveUi();
   } catch {} finally { refreshing = false; }
@@ -880,9 +917,9 @@ async function loadRun(id){
   $('run').value = meta.id; setPlaying(false);
   $('empty').hidden = false; $('empty').textContent = 'Loading the replay';
   R = await (await fresh(`${dataBase()}data/${meta.id}.json`)).json();
-  E = R.events; index(); buildFeed(); terrainCache = null;
+  E = R.events; index(); arrivals = []; noteArrival(); buildFeed(); terrainCache = null;
   seek(-1);
-  livePacing = !R.meta.finished;
+  livePacing = !R.meta.finished; holdUntil = 0;
   if (livePacing) seek(liveStart());
   else { const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first); }
   frameArmy(); $('empty').hidden = true;
