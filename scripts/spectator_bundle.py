@@ -76,7 +76,8 @@ TOD_IMAGES = ["dawn", "morning", "afternoon", "dusk", "firstwatch", "secondwatch
 
 
 def frame(prefix: str, dst: Path, inner: int = 40):
-    """Stitch a dialog border (corner and edge pieces) into one image with a clear middle, for CSS border-image."""
+    """Stitch a dialog border (corner and edge pieces) into one image with a clear middle, for CSS border-image.
+    Needs Pillow; the results are kept in viewer/ui, so bundling itself does not (run this to rebuild them)."""
     from PIL import Image
     W = REPO / "wesnoth"
     def piece(name):
@@ -113,8 +114,8 @@ def ui_assets(dst: Path):
         f = W / "data/core/images/misc/time-schedules" / f"schedule-{t}.png"
         if f.exists():
             shutil.copyfile(f, dst / f"tod-{t}.png")
-    frame("images/dialogs/opaque", dst / "frame.png")
-    frame("images/dialogs/menu", dst / "frame-thin.png")
+    for name in ("frame.png", "frame-thin.png"):       # stitched once by frame(), kept in the repository
+        shutil.copyfile(REPO / "viewer" / "ui" / name, dst / name)
 
 
 def load(path):
@@ -199,7 +200,9 @@ def main(out, specs):
                          "trade_ratio": m.get("trade_ratio")})
         meta["has_obs"] = bool(obs)
         meta["resumes"] = sum(1 for r in rows if r["type"] == "resume")   # a resume rewinds: the viewer reloads
-        meta["published_at"] = int(time.time())
+        # When the newest data was written (not when this ran), so unchanged data bundles to identical files
+        # and a publisher with nothing new makes no new commit.
+        meta["published_at"] = int(max(Path(spect).stat().st_mtime, Path(trace).stat().st_mtime))
         (out / "data" / f"{rid}.obs.json").write_text(json.dumps(obs, separators=(",", ":")))
         (out / "data" / f"{rid}.json").write_text(json.dumps({"meta": meta, "events": events,
                                                               "panel": panel_from_trace(rows)}, separators=(",", ":")))
@@ -225,7 +228,7 @@ def main(out, specs):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
     ui_assets(out / "images" / "ui")
-    (out / "data" / "runs.json").write_text(json.dumps({"runs": runs, "tiles": tiles}, separators=(",", ":")))
+    (out / "data" / "runs.json").write_text(json.dumps({"runs": runs, "tiles": tiles}, separators=(",", ":")))   # written last: its presence means the bundle is complete
     missing = [c for c, layers in tiles.items() if not layers]
     print(f"{len(runs)} runs, {len(tiles)} terrain codes ({len(missing)} without art: {missing[:8]}), {len(used_units)} unit sprites")
 

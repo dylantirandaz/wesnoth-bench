@@ -33,6 +33,7 @@ publish() {
   "$PY" scripts/list_runs.py "$STORE" > runs/spectate/ci_runs.txt
   [ -s runs/spectate/ci_runs.txt ] || return 0
   PYTHON="$PY" bash scripts/publish_spectator.sh "$SPEC" . runs/spectate/ci_runs.txt >/dev/null || return 0
+  [ -s "$SPEC/data/runs.json" ] || return 0      # never publish a site without its run list
   git -C "$SPEC" add -A
   if ! git -C "$SPEC" diff --cached --quiet; then
     local commit

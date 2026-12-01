@@ -26,8 +26,8 @@ pass() {
     # A run being played on this machine writes its own spectator stream (scripts/ci_play.py puts it here).
     local stream; stream="runs/live/$(basename "$(dirname "$trace")")/$(basename "$trace")"
     local fresh="$spect.live"
-    [ -s "$stream" ] && cp "$stream" "$fresh"     # copy the stream before the trace, so the trace is never behind it
-    cp "$trace" "$snap"
+    [ -s "$stream" ] && cp -p "$stream" "$fresh"  # stream before trace, so the trace is never behind it; -p keeps the time
+    cp -p "$trace" "$snap"
     local running=0
     if ! tail -1 "$snap" | grep -q '"type": "summary"'; then running=1; live=1; fi
     local sum; sum=$(sha1sum "$snap" | cut -d' ' -f1)
@@ -41,7 +41,11 @@ pass() {
     specs+=("$label=$spect:$snap")
   done < "$RUNS"
   rm -rf "$OUT"/*
-  $PY scripts/spectator_bundle.py "$OUT" "${specs[@]}"
+  # `set -e` does not apply inside a function called from `if`, so check: a failed bundle must not replace the site.
+  if ! $PY scripts/spectator_bundle.py "$OUT" "${specs[@]}" || [ ! -s "$OUT/data/runs.json" ]; then
+    echo "spectator bundle failed; the site is left as it was" >&2
+    return 2
+  fi
   mkdir -p "$SITE/$SUB"
   rm -rf "$SITE/$SUB/data" "$SITE/$SUB/images"
   { echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"></head><body>'
@@ -57,7 +61,9 @@ pass() {
   return $live
 }
 while true; do
-  if pass; then exit 0; fi
+  rc=0; pass || rc=$?
+  [ $rc -eq 0 ] && exit 0                       # nothing still playing
+  [ $rc -eq 2 ] && [ "$WATCH" -eq 0 ] && exit 2  # the bundle failed
   [ "$WATCH" -gt 0 ] || exit 0
   sleep "$WATCH"
 done
