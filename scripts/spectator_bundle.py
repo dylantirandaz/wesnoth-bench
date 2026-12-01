@@ -41,6 +41,82 @@ def find_image(rel: str) -> Path | None:
     return None
 
 
+# The viewer's frame, buttons, icons and type, taken from the game so the page looks like it.
+UI_COPY = {
+    "landscape-castle.webp": "data/core/images/story/landscape-castle.webp",
+    "runemaster.webp": "data/core/images/portraits/dwarves/runemaster.webp",
+    "menubar.png": "data/core/images/themes/game/classic/menubar.png",
+    "replaybar.png": "data/core/images/themes/game/classic/replaybar.png",
+    "button.png": "images/buttons/button_normal/button_H22@2x.png",
+    "button-active.png": "images/buttons/button_normal/button_H22-active@2x.png",
+    "button-pressed.png": "images/buttons/button_normal/button_H22-pressed@2x.png",
+    "tab.png": "images/buttons/button_menu/menu_button_copper_H20@2x.png",
+    "tab-active.png": "images/buttons/button_menu/menu_button_copper_H20-active@2x.png",
+    "tab-pressed.png": "images/buttons/button_menu/menu_button_copper_H20-pressed@2x.png",
+    "square.png": "images/buttons/button_square/button_square_60.png",
+    "square-active.png": "images/buttons/button_square/button_square_60-active.png",
+    "square-pressed.png": "images/buttons/button_square/button_square_60-pressed.png",
+    "dropdown.png": "images/buttons/button_dropdown/button_dropdown.png",
+    "play.png": "images/icons/action/play_30.png",
+    "pause.png": "images/icons/action/pause_30.png",
+    "step.png": "images/icons/action/play_move_30.png",
+    "gold.png": "data/core/images/themes/gold.png",
+    "villages.png": "data/core/images/themes/villages.png",
+    "units.png": "data/core/images/themes/units.png",
+    "upkeep.png": "data/core/images/themes/upkeep.png",
+    "income.png": "data/core/images/themes/income.png",
+    "turn.png": "data/core/images/themes/sand-clock.png",
+    "dialog-bg.png": "images/dialogs/opaque-background.png",
+    "check.png": "images/buttons/checkbox@2x.png",
+    "check-on.png": "images/buttons/checkbox-pressed@2x.png",
+    "OldaniaADFStd-Regular.otf": "fonts/OldaniaADFStd-Regular.otf",
+    "OldaniaADFStd-Bold.otf": "fonts/OldaniaADFStd-Bold.otf",
+}
+TOD_IMAGES = ["dawn", "morning", "afternoon", "dusk", "firstwatch", "secondwatch"]
+
+
+def frame(prefix: str, dst: Path, inner: int = 40):
+    """Stitch a dialog border (corner and edge pieces) into one image with a clear middle, for CSS border-image."""
+    from PIL import Image
+    W = REPO / "wesnoth"
+    def piece(name):
+        for n in (name, name.replace("border-bottom", "border_bottom")):
+            f = W / f"{prefix}-{n}.png"
+            if f.exists():
+                return Image.open(f).convert("RGBA")
+        raise FileNotFoundError(f"{prefix}-{name}")
+    tl = piece("border-topleft"); b = tl.width
+    img = Image.new("RGBA", (2 * b + inner, 2 * b + inner), (0, 0, 0, 0))
+    for name, xy, axis in (("border-top", (b, 0), 0), ("border-bottom", (b, b + inner), 0),
+                           ("border-left", (0, b), 1), ("border-right", (b + inner, b), 1)):
+        edge = piece(name)
+        edge = edge.crop((0, 0, inner, edge.height)) if axis == 0 else edge.crop((0, 0, edge.width, inner))
+        img.paste(edge, xy)
+    for name, xy in (("border-topleft", (0, 0)), ("border-topright", (b + inner, 0)),
+                     ("border-botleft", (0, b + inner)), ("border-botright", (b + inner, b + inner))):
+        img.paste(piece(name), xy)
+    img.save(dst)
+    return b
+
+
+def ui_assets(dst: Path):
+    dst.mkdir(parents=True, exist_ok=True)
+    W = REPO / "wesnoth"
+    for name, rel in UI_COPY.items():
+        if (W / rel).exists():
+            shutil.copyfile(W / rel, dst / name)
+    for t in TOD_IMAGES:
+        f = W / "data/core/images/misc/time-schedules/default" / f"schedule-{t}.png"
+        if f.exists():
+            shutil.copyfile(f, dst / f"tod-{t}.png")
+    for t in ("underground", "indoors", "midday", "midnight"):
+        f = W / "data/core/images/misc/time-schedules" / f"schedule-{t}.png"
+        if f.exists():
+            shutil.copyfile(f, dst / f"tod-{t}.png")
+    frame("images/dialogs/opaque", dst / "frame.png")
+    frame("images/dialogs/menu", dst / "frame-thin.png")
+
+
 def load(path):
     rows = []
     for line in open(path):
@@ -147,12 +223,7 @@ def main(out, specs):
             dst = out / "images" / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
-    # Title screen art: a story landscape and the narrator's portrait.
-    for rel in ("story/landscape-castle.webp", "portraits/dwarves/runemaster.webp"):
-        if src := find_image(rel):
-            dst = out / "images" / "ui" / Path(rel).name
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, dst)
+    ui_assets(out / "images" / "ui")
     (out / "data" / "runs.json").write_text(json.dumps({"runs": runs, "tiles": tiles}, separators=(",", ":")))
     missing = [c for c, layers in tiles.items() if not layers]
     print(f"{len(runs)} runs, {len(tiles)} terrain codes ({len(missing)} without art: {missing[:8]}), {len(used_units)} unit sprites")
