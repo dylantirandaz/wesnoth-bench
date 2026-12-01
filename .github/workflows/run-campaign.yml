@@ -3,7 +3,7 @@ name: Run a campaign
 # Plays one campaign with a model on Prime Inference. Progress is saved to the `runs` branch every 2 minutes
 # and the spectator data to the `spectator` branch, so a stopped job loses at most a few minutes. Before the
 # 6-hour job limit the run stops cleanly and the workflow starts the next job, which resumes it exactly.
-# Needs one repository secret: PRIME_API_KEY.
+# Needs one repository secret: PRIME_API_KEY. Optional: PRIME_TEAM_ID, to bill a Prime team's balance.
 
 on:
   workflow_dispatch:
@@ -66,6 +66,7 @@ jobs:
         timeout-minutes: 335
         env:
           PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
+          PRIME_TEAM_ID: ${{ secrets.PRIME_TEAM_ID }}     # optional: bill a Prime team instead of the personal balance
           # doorbell for open viewers: a public MQTT topic that only ever carries the new commit's hash
           WESNOTH_BELL: ${{ vars.WESNOTH_BELL || 'mqtt://broker.hivemq.com:1883/wesnoth-bench/df3f2324d39c2de6' }}
         run: |
