@@ -139,6 +139,7 @@ class RunConfig:
     resume_rows: list | None = None     # resuming: the recorded run, written back to the trace file first
     max_wall_seconds: float | None = None   # stop cleanly after this long (stop_reason time_limit, resumable)
     dice: str = "stream"                 # "keyed" for new benchmark runs (scripts/run.py); replays use the run's own
+    max_scenarios: int | None = None    # stop once this many scenarios have ended (stop_reason scenario_limit)
 
 
 @dataclass
@@ -399,7 +400,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         run.msg = env.start()
         advance_events(run)
         run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, seed=cfg.seed, addons_dir=cfg.addons_dir,
-                policy=policy.describe(), dice=cfg.dice)
+                policy=policy.describe(), dice=cfg.dice, max_scenarios=cfg.max_scenarios)
         if run.msg.kind != "decision":
             stop = "exit_before_first_decision"
         else:
@@ -427,6 +428,10 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
             run.decision += 1
             if status in ("refusal", "stalled"):
                 stop = status
+                break
+            if cfg.max_scenarios and sum(1 for s in run.scenarios if s["result"]) >= cfg.max_scenarios:
+                stop = "scenario_limit"
+                run.scenarios = [s for s in run.scenarios if s["result"]]     # the next one only began
                 break
         collect_open_report(run)
     finally:

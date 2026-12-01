@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Publish the spectator data to the `spectator` branch, and save run traces to the `runs` branch.
 #
-#   scripts/ci_sync.sh STORE_WORKTREE SPECTATOR_WORKTREE [--every SECONDS] [--save-every SECONDS]
+#   scripts/ci_sync.sh STORE_WORKTREE SPECTATOR_WORKTREE [--every SECONDS] [--save-every SECONDS] [--no-publish]
 #
 # With --every it repeats until killed (the workflow runs it beside the game and stops it afterwards):
 # spectator data every SECONDS (default 15), traces every --save-every seconds (default 120).
@@ -10,9 +10,9 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 STORE=$1; SPEC=$2; shift 2
-EVERY=0; SAVE_EVERY=120
+EVERY=0; SAVE_EVERY=120; PUBLISH=1
 while [ $# -gt 0 ]; do
-  case $1 in --every) EVERY=$2; shift;; --save-every) SAVE_EVERY=$2; shift;; esac
+  case $1 in --every) EVERY=$2; shift;; --save-every) SAVE_EVERY=$2; shift;; --no-publish) PUBLISH=0;; esac
   shift
 done
 PY=${PYTHON:-python}
@@ -29,6 +29,7 @@ save() {
 }
 
 publish() {
+  [ "$PUBLISH" -eq 1 ] || return 0
   "$PY" scripts/list_runs.py "$STORE" > runs/spectate/ci_runs.txt
   [ -s runs/spectate/ci_runs.txt ] || return 0
   PYTHON="$PY" bash scripts/publish_spectator.sh "$SPEC" . runs/spectate/ci_runs.txt >/dev/null || return 0

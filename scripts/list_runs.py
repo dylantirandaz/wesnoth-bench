@@ -46,12 +46,18 @@ def main(store):
                 start = next(json.loads(l) for l in fh if '"type": "start"' in l)
         except (StopIteration, json.JSONDecodeError, OSError):
             continue
+        if start.get("max_scenarios"):       # short runs (e.g. first-battle pilots) stay off the viewer
+            continue
         pol = start.get("policy") or {}
         label = f"{pretty_model(pol.get('model'))} on {start['campaign'].replace('_', ' ')}, {difficulty_name(start['campaign'], start['difficulty'])}"
         live = '"type": "summary"' not in f.read_text().rstrip().rsplit("\n", 1)[-1]
-        lines.append((live, f.stat().st_mtime, f"{label}|{f}"))
-    for *_, line in sorted(lines, reverse=True):     # runs in progress first, then most recently updated
-        print(line)
+        lines.append((live, f.stat().st_mtime, label, start.get("seed"), f))
+    # Labels name the viewer's data files, so two runs must not share one: add the seed where they would.
+    counts = {}
+    for _, _, label, _, _ in lines:
+        counts[label] = counts.get(label, 0) + 1
+    for live, mtime, label, seed, f in sorted(lines, key=lambda x: (x[0], x[1]), reverse=True):
+        print(f"{label}{f', seed {seed}' if counts[label] > 1 else ''}|{f}")     # in progress first, then newest
 
 
 if __name__ == "__main__":

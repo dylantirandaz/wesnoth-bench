@@ -16,13 +16,14 @@ on:
       max_cost: {description: "Dollar cap for the whole run, across jobs", default: "250"}
       heldout: {description: "Held-out add-on campaign", type: boolean, default: false}
       resume: {description: "Continue the stored run if there is one", type: boolean, default: true}
+      scenarios: {description: "Stop after this many battles (0 = whole campaign; others stay off the spectator)", default: "0"}
 
 permissions:
   contents: write
   actions: write
 
 concurrency:
-  group: run-${{ inputs.campaign }}-${{ inputs.model }}-${{ inputs.difficulty }}-${{ inputs.seed }}
+  group: run-${{ inputs.campaign }}-${{ inputs.model }}-${{ inputs.difficulty }}-${{ inputs.seed }}-${{ inputs.scenarios }}
 
 jobs:
   play:
@@ -68,17 +69,19 @@ jobs:
           # doorbell for open viewers: a public MQTT topic that only ever carries the new commit's hash
           WESNOTH_BELL: ${{ vars.WESNOTH_BELL || 'mqtt://broker.hivemq.com:1883/wesnoth-bench/df3f2324d39c2de6' }}
         run: |
-          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 5 --save-every 120 &
+          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 5 --save-every 120 \
+            ${{ inputs.scenarios != '0' && '--no-publish' || '' }} &
           SYNC=$!
           .venv/bin/python scripts/ci_play.py --store ../runs --campaign "${{ inputs.campaign }}" \
             --difficulty "${{ inputs.difficulty }}" --seed "${{ inputs.seed }}" --model "${{ inputs.model }}" \
             --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --hours 5.2 \
-            ${{ inputs.heldout && '--heldout' || '' }} ${{ !inputs.resume && '--no-resume' || '' }}
+            ${{ inputs.heldout && '--heldout' || '' }} ${{ !inputs.resume && '--no-resume' || '' }} \
+            --scenarios "${{ inputs.scenarios }}"
           kill $SYNC || true
 
       - name: Save the trace and spectator data
         if: ${{ always() }}
-        run: PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator
+        run: PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator ${{ inputs.scenarios != '0' && '--no-publish' || '' }}
 
       - name: Start the next job
         if: ${{ steps.play.outputs.continue == 'true' }}
@@ -88,4 +91,4 @@ jobs:
           gh workflow run run-campaign.yml --ref "${{ github.ref_name }}" \
             -f campaign="${{ inputs.campaign }}" -f difficulty="${{ inputs.difficulty }}" -f seed="${{ inputs.seed }}" \
             -f model="${{ inputs.model }}" -f effort="${{ inputs.effort }}" -f max_cost="${{ inputs.max_cost }}" \
-            -f heldout="${{ inputs.heldout }}" -f resume=true
+            -f heldout="${{ inputs.heldout }}" -f resume=true -f scenarios="${{ inputs.scenarios }}"

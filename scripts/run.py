@@ -33,6 +33,7 @@ ap.add_argument("--heldout", action="store_true", help="make the held-out add-on
 ap.add_argument("--max-hours", type=float, default=None, help="stop cleanly after this long; the run can be resumed")
 ap.add_argument("--resume", help="continue a stopped run from its trace (replayed exactly, then played live); "
                 "the trace file is extended in place, and the campaign settings come from it")
+ap.add_argument("--max-scenarios", type=int, default=None, help="stop after this many scenarios (e.g. 1: the first battle only)")
 ap.add_argument("--dice", choices=["keyed", "stream"], default="keyed",
                 help="keyed: each hit roll is tied to the attack, so runs that diverge still share dice (default); "
                      "stream: the engine's original order")
@@ -49,6 +50,7 @@ if a.resume:
     a.campaign, a.difficulty = st["campaign"], st["difficulty"]
     a.seed = st.get("seed") or a.seed
     a.dice = st.get("dice", "stream")        # a run keeps the dice it started with; old traces predate keyed dice
+    a.max_scenarios = st.get("max_scenarios")
     shutil.copyfile(a.resume, a.resume + ".bak")
     # The trace is cut back to the last memory reset and replayed from there; the cut rows are kept beside it.
     resume_rows, cut, at, _ = resume_point(recorded)
@@ -57,12 +59,14 @@ if a.resume:
             f.write(json.dumps({"type": "cut", "resumed_from_decision": at, "rows": len(cut)}) + "\n")
             f.writelines(json.dumps(r) + "\n" for r in cut)
 tag = a.policy if a.policy not in ("claude", "openai") else f"{a.model.replace('/', '_')}-{a.effort}"
+if a.max_scenarios:
+    tag += f"-first{a.max_scenarios}"
 cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenario, seed=a.seed,
                 segment=a.segment, max_decisions=a.max_decisions, max_cost_usd=a.max_cost,
                 trace_path=Path(a.out) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl",
                 addons_dir=str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if a.heldout else None,
                 resume_rows=resume_rows, max_wall_seconds=a.max_hours * 3600 if a.max_hours else None,
-                spectate_path=Path(a.spectate) if a.spectate else None, dice=a.dice)
+                spectate_path=Path(a.spectate) if a.spectate else None, dice=a.dice, max_scenarios=a.max_scenarios)
 if a.resume:
     cfg.trace_path = Path(a.resume)
     st = next(r for r in resume_rows if r["type"] == "start")
