@@ -32,9 +32,14 @@ def pretty_model(m: str) -> str:
 
 
 def main(store):
+    # Runs listed in STORE/.spectator-hidden (one path per line, relative to STORE) stay off the viewer.
+    hidden_file = Path(store) / ".spectator-hidden"
+    hidden = {l.strip() for l in hidden_file.read_text().splitlines() if l.strip()} if hidden_file.exists() else set()
     lines = []
     for f in sorted(Path(store).rglob("*.jsonl")):
         if f.name.endswith((".replay.jsonl", ".trace.jsonl")) or f.suffix != ".jsonl":
+            continue
+        if str(f.relative_to(store)) in hidden:
             continue
         try:
             with open(f) as fh:
