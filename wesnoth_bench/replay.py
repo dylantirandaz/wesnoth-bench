@@ -1,10 +1,13 @@
 """Replaying and resuming recorded runs.
 
 Seeded games are deterministic: feeding the engine the same commands and choices in the same order replays
-the same game. ReplayPolicy plays a trace back (for metrics, the spectator viewer, or checks). ResumePolicy
-replays a run that stopped part way and then hands the game to a live model, which continues from exactly
-where the run stopped, with its saved notes. The only difference from an unbroken run is one memory reset at
-the resume point, and the trace records it.
+the same game. ReplayPolicy plays a trace back (for metrics, the spectator viewer, or checks).
+
+ResumePolicy continues a run that stopped part way. It cuts the trace back to the run's last scheduled memory
+reset, replays up to there, and hands the game to a live model at that reset, with the notes and story it had
+then. The model's memory schedule is the one an unbroken run would have had: a job boundary adds no reset of
+its own. The decisions after the cut are played again; the cut rows go to a side file and their cost still
+counts against the run's cap.
 """
 from __future__ import annotations
 
@@ -33,7 +36,20 @@ def last_notes(rows) -> str:
 
 
 def spent(rows) -> float:
-    return sum((r.get("usage") or {}).get("cost_usd", 0.0) for r in rows if r["type"] == "model")
+    return sum((r.get("usage") or {}).get("cost_usd", 0.0) for r in rows if r["type"] in ("model", "debrief"))
+
+
+def resume_point(rows):
+    """Where to resume a stopped run: (prefix rows to replay, rows cut, the reset's decision, its notes or None).
+
+    The cut is at the last memory reset the run had (old traces also mark one at each `resume`), so the live
+    model starts exactly as it did there. With no reset yet, the run restarts from its first decision."""
+    rows = [r for r in rows if r["type"] != "summary"]
+    cut = max((i for i, r in enumerate(rows) if r["type"] == "memory_reset"), default=None)
+    if cut is None:
+        cut = next((i for i, r in enumerate(rows) if r["type"] in ("model", "refusal", "error")), len(rows))
+        return rows[:cut], rows[cut:], 0, None
+    return rows[:cut], rows[cut:], rows[cut]["decision"], rows[cut].get("notes") or ""
 
 
 class ReplayPolicy:
@@ -91,8 +107,8 @@ class ReplayPolicy:
         d = self.decisions[self.i]
         self.i += 1
         run.spectate({"ev": "decision", "d": d, "turn": run.msg.state["turn"], "scenario": run.msg.state["scenario"]})
-        if run.spectate_file is not None:
-            run.spectate({"ev": "obs", "d": d, "text": self.observation(run)})
+        seen = self.observation(run)     # always: it consumes the story and notes exactly as the model's view did
+        run.spectate({"ev": "obs", "d": d, "text": seen})
         for a in self.actions.get(d, []):
             if run.msg.kind != "decision":
                 break
@@ -102,14 +118,18 @@ class ReplayPolicy:
 
 
 class ResumePolicy:
-    """Replays a stopped run to its last decision, checks the replay matches, then lets `live` play on."""
+    """Replays a stopped run to its last memory reset, checks the replay matches, then lets `live` play on.
+
+    Pass the whole recorded trace; `prefix` is what gets replayed (and what the trace file should start with)."""
 
     def __init__(self, rows, live):
-        self.replay = ReplayPolicy(rows)
+        self.prefix, self.cut, self.reset_at, self.reset_notes = resume_point(rows)
+        self.replay = ReplayPolicy(self.prefix)
         self.live = live
-        self.original = events(rows)
-        self.notes = last_notes(rows)
-        self.prior_cost = spent(rows)
+        self.original = events(self.prefix)
+        self.prior_cost = spent(rows)            # money spent on the cut decisions was spent all the same
+        self.cut_cost = spent(self.cut)
+        self.cut_decisions = sum(1 for r in self.cut if r["type"] == "model")
         self.live_started = False
         self.other_model_replies = 0
 
@@ -143,13 +163,13 @@ class ResumePolicy:
                 run.log(type="error", error="resume: the replay did not reproduce the recorded game")
                 return "stalled"
             run.replaying = False
-            run.story_buf.clear()           # already shown to the model before the run stopped
-            run.ended.clear()
-            run.forced_end_turn = False
-            self.live.notes = self.notes
+            # The story, scenario ends and forced-turn note waiting now are what the model saw at this reset.
+            self.live.notes = self.reset_notes or ""
             run.log(type="resume", decision=run.decision, scenario=run.msg.state["scenario"],
-                    turn=run.msg.state["turn"], notes=self.notes, prior_cost_usd=round(self.prior_cost, 4))
-            self.live._new_segment(run, first=False)
+                    turn=run.msg.state["turn"], notes=self.live.notes, prior_cost_usd=round(self.prior_cost, 4),
+                    replayed_from_reset=self.reset_at, decisions_cut=self.cut_decisions,
+                    cut_cost_usd=round(self.cut_cost, 4))
+            self.live._new_segment(run, first=self.reset_notes is None)
             self.live_started = True
         status = self.live.step(run)
         self.other_model_replies = getattr(self.live, "other_model_replies", 0)

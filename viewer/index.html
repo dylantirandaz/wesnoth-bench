@@ -892,9 +892,11 @@ async function refreshLive(sha){
   try {
     if (sha) headSha = sha; else await lookupHead();
     const next = await (await fresh(`${dataBase()}data/${R.meta.id}.json`)).json();
-    if (next.events.length <= E.length && next.meta.finished === R.meta.finished) return;
+    if (next.events.length <= E.length && next.meta.finished === R.meta.finished && next.meta.resumes === R.meta.resumes) return;
     const atEnd = cur >= E.length - 1, was = playing, keep = cur;
-    R = next; E = R.events; OBS = null; index(); noteArrival(); buildFeed(); seek(keep);
+    const rewound = next.meta.resumes !== R.meta.resumes;
+    R = next; E = R.events; OBS = null; index(); noteArrival(); buildFeed();
+    seek(rewound && livePacing ? liveStart() : Math.min(keep, E.length - 1));
     if ((atEnd || livePacing) && was) setPlaying(true);
     liveUi();
   } catch {} finally {

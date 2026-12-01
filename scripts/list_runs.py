@@ -37,7 +37,7 @@ def main(store):
     hidden = {l.strip() for l in hidden_file.read_text().splitlines() if l.strip()} if hidden_file.exists() else set()
     lines = []
     for f in sorted(Path(store).rglob("*.jsonl")):
-        if f.name.endswith((".replay.jsonl", ".trace.jsonl")) or f.suffix != ".jsonl":
+        if f.name.endswith((".replay.jsonl", ".trace.jsonl", ".cut.jsonl")) or f.suffix != ".jsonl":
             continue
         if str(f.relative_to(store)) in hidden:
             continue

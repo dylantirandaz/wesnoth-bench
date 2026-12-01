@@ -198,6 +198,7 @@ def main(out, specs):
                          "campaign_completed": m.get("campaign_completed"), "units_lost": m.get("units_lost"),
                          "trade_ratio": m.get("trade_ratio")})
         meta["has_obs"] = bool(obs)
+        meta["resumes"] = sum(1 for r in rows if r["type"] == "resume")   # a resume rewinds: the viewer reloads
         meta["published_at"] = int(time.time())
         (out / "data" / f"{rid}.obs.json").write_text(json.dumps(obs, separators=(",", ":")))
         (out / "data" / f"{rid}.json").write_text(json.dumps({"meta": meta, "events": events,

@@ -50,7 +50,10 @@ subprocess.run(cmd, check=False)
 
 after = rows(trace)
 s = after[-1] if after and after[-1]["type"] == "summary" else {}
-progressed = decisions(after) > decisions(before)
+# A resume cuts the trace back to its last memory reset, so count from there.
+resumes = [r for r in after if r["type"] == "resume"]
+cut = resumes[-1].get("decisions_cut", 0) if resumes and len(resumes) > sum(1 for r in before if r["type"] == "resume") else 0
+progressed = decisions(after) > decisions(before) - cut
 again = s.get("stop_reason") == "time_limit" and progressed
 print(f"stopped: {s.get('stop_reason')}; decisions {decisions(before)} -> {decisions(after)}; continue: {again}")
 if os.environ.get("GITHUB_OUTPUT"):

@@ -37,14 +37,21 @@ ap.add_argument("--spectate", help="also write the spectator stream here as the 
 ap.add_argument("--allow-fallback", action="store_true", help="let the API switch models on refusal (off for benchmark runs)")
 a = ap.parse_args()
 
-resume_rows = None
+resume_rows = recorded = None
 if a.resume:
     import shutil
-    resume_rows = [json.loads(l) for l in open(a.resume)]
-    st = next(r for r in resume_rows if r["type"] == "start")
+    from wesnoth_bench.replay import resume_point
+    recorded = [json.loads(l) for l in open(a.resume)]
+    st = next(r for r in recorded if r["type"] == "start")
     a.campaign, a.difficulty = st["campaign"], st["difficulty"]
     a.seed = st.get("seed") or a.seed
     shutil.copyfile(a.resume, a.resume + ".bak")
+    # The trace is cut back to the last memory reset and replayed from there; the cut rows are kept beside it.
+    resume_rows, cut, at, _ = resume_point(recorded)
+    if cut:
+        with open(Path(a.resume).with_suffix(".cut.jsonl"), "a") as f:
+            f.write(json.dumps({"type": "cut", "resumed_from_decision": at, "rows": len(cut)}) + "\n")
+            f.writelines(json.dumps(r) + "\n" for r in cut)
 tag = a.policy if a.policy not in ("claude", "openai") else f"{a.model.replace('/', '_')}-{a.effort}"
 cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenario, seed=a.seed,
                 segment=a.segment, max_decisions=a.max_decisions, max_cost_usd=a.max_cost,
@@ -78,6 +85,6 @@ else:
               "openai": openai_policy, "greedy": GreedyAttackPolicy, "endturn": EndTurnPolicy}[a.policy]()
     if resume_rows:
         from wesnoth_bench.replay import ResumePolicy
-        policy = ResumePolicy(resume_rows, policy)
+        policy = ResumePolicy(recorded, policy)
     s = run_campaign(policy, cfg)
 print(json.dumps(s, indent=1))
