@@ -4,25 +4,9 @@ Frontier models can now solve olympiad problems and still lose a war to a script
 
 Wesnoth Bench has models play full campaigns of [The Battle for Wesnoth](https://www.wesnoth.org/), a turn-based fantasy tactics game. A campaign is a chain of 4 to 25 battles. Whatever army survives one battle, with its experience and part of its gold, is the army you start the next one with. So a careless trade on turn 6 of battle 2 shows up as a missing veteran in battle 9. The model also forgets: its conversation is wiped every 40 decisions and at every new battle, and only the notes it writes to itself survive.
 
-## Why I think this measures something
-
 The capabilities I care about here are long-horizon planning, learning a new situation from little data, and updating on evidence. Most game benchmarks grade a single episode with a win flag. A campaign grades a sequence of episodes that share state, and that's closer to the shape of real agentic work.
 
 The built-in game AI makes a useful foil. It fights well and never reads the objectives. In Two Brothers scenario 3 it killed the orc leader and everything nearby by turn 10. Then nothing died for 21 turns, because the win condition was "kill the sorcerer, take his key, walk your leader to the cell", and it never noticed. Reading and acting on stated goals is exactly where language models should beat it. If they don't, that's worth knowing.
-
-## Things that would have silently ruined the results
-
-Building the harness was mostly a hunt for ways a benchmark can lie to you. Each of these got through the obvious tests, and I only found them by playing the game:
-
-- **The difficulty flag did nothing.** Upstream ignores `--campaign-difficulty` on the headless path, so every early run was on the default level.
-- **Wins were scored as losses.** The engine's victory check only counts human sides as the player, and the agent's side is technically AI-controlled. Killing the last enemy leader counted as a defeat. Verified both ways on Dead Water scenario 12.
-- **Seeds weren't seeds.** `--rng-seed` only calls `srand`. The enemy AI draws from a generator seeded by the OS, so the same seed gave a different game every run. Now the same seed replays the same trace.
-- **The model attacked with a different weapon than it previewed.** Previews used one weapon-choice rule, attacks used the AI's aggression rule, and the human attack dialog uses a third.
-- **Level-ups were random.** For AI sides the engine picks advancements by coin flip, so the model never chose its own.
-- **Unit ids leaked enemy production.** The engine names units `Spearman-57` with one counter shared by every side, which tells you how many units the enemy built out of sight. Units now get per-side aliases.
-- **The bridge invented enemies.** When a move fell short of its target, we said "an enemy came into view" even when the target was simply out of range. The first real model took it at its word and spent the game worrying about ambushes that weren't there.
-
-There's a broader lesson in that list. Two of the bugs only showed up when I ran content I hadn't written, and one only when a real model played. Self-tests check the bugs you thought of.
 
 ## How it works
 
@@ -35,8 +19,6 @@ Scoring comes only from engine events: scenarios won, how far it got, turns used
 ## Contamination
 
 Mainline campaigns have walkthroughs online. So the scored set is five community campaigns from the official add-on server whose whole public history starts after mid-2026: no earlier upload, no older forum thread, no remake credits. That's 38 scenarios by 4 authors. `heldout/select_heldout.py` reproduces the selection from saved server listings, and `heldout/fetch.py` downloads the exact versions pinned by checksum. The content itself isn't committed.
-
-One caveat I can't fully close: sending held-out text through any inference API means trusting that provider not to train on it.
 
 ## Running it
 
@@ -73,12 +55,5 @@ The built-in AI on the easiest level, seed 1:
 | Blossom & Autumn Moon (held-out) | wanders an escape maze until the 100-turn cap |
 
 Model pilot: see `runs/pilot/` (results below once the runs finish).
-
-## What I'm unsure about
-
-- **Five held-out campaigns is thin.** The built-in AI clears one of them on the easiest level, which suggests scoring on normal or hard.
-- **Text is not a screen.** Every model gets the same text map, but a human sees a picture, and spatial reasoning over ASCII hexes may be its own skill.
-- **Some mainline campaigns open custom dialogs** (item pickups, special recruits) that the engine answers as it would for an AI. None of the held-out campaigns do.
-- **Choices are answered in a side conversation** that sees recent story, the current state and the model's notes, but not its in-progress turn.
 
 The engine patch is a derivative of Wesnoth and carries its license, GPL-2.0-or-later.
