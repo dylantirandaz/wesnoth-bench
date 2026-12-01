@@ -138,6 +138,7 @@ class RunConfig:
     data_dir: str | None = None         # alternative game data folder (development)
     resume_rows: list | None = None     # resuming: the recorded run, written back to the trace file first
     max_wall_seconds: float | None = None   # stop cleanly after this long (stop_reason time_limit, resumable)
+    dice: str = "stream"                 # "keyed" for new benchmark runs (scripts/run.py); replays use the run's own
 
 
 @dataclass
@@ -383,7 +384,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
                                                 if r.get("type") != "summary"))
     env = WesnothEnv(campaign=cfg.campaign, difficulty=cfg.difficulty, scenario=cfg.scenario, seed=cfg.seed,
                      addons_dir=cfg.addons_dir, debug=cfg.debug, spectate=cfg.spectate_path is not None,
-                     data_dir=cfg.data_dir)
+                     data_dir=cfg.data_dir, dice=cfg.dice)
     run = Run(cfg, env)
     run.policy = policy
     run.replaying = bool(cfg.resume_rows)
@@ -398,7 +399,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         run.msg = env.start()
         advance_events(run)
         run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, seed=cfg.seed, addons_dir=cfg.addons_dir,
-                policy=policy.describe())
+                policy=policy.describe(), dice=cfg.dice)
         if run.msg.kind != "decision":
             stop = "exit_before_first_decision"
         else:

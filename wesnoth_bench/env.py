@@ -50,7 +50,8 @@ class WesnothEnv:
                  mp_scenario: str | None = None, mp_args: list[str] | None = None,
                  seed: int | None = None, load_save: str | None = None, extra_args: list[str] | None = None,
                  timeout: float = 120.0, baseline_ai: str | None = None, addons_dir: str | Path | None = None,
-                 debug: bool = False, spectate: bool = False, data_dir: str | Path | None = None):
+                 debug: bool = False, spectate: bool = False, data_dir: str | Path | None = None,
+                 dice: str = "stream"):
         self.campaign = campaign
         self.difficulty = difficulty
         self.scenario = scenario
@@ -63,6 +64,11 @@ class WesnothEnv:
         self.baseline_ai = baseline_ai      # e.g. "ai/ais/ai_default_rca.cfg": the game's own AI plays instead
         self.debug = debug                  # enables the __debug_* commands; harness self-tests only
         self.spectate = spectate            # streams full game state for the spectator viewer; the model never sees it
+        # "keyed": random draws tied to what they are for (each hit roll a hash of the attack, each scenario's
+        # draws restarting from the seed), so games that diverge still share dice. "stream": the original order.
+        if dice not in ("stream", "keyed"):
+            raise ValueError(f"dice must be 'stream' or 'keyed', not {dice!r}")
+        self.dice = dice
         self.data_dir = Path(data_dir) if data_dir else WESNOTH_SRC
         self.tmp = Path(tempfile.mkdtemp(prefix="wesnoth-bench-"))
         self.userdata = self.tmp / "userdata"
@@ -121,6 +127,8 @@ class WesnothEnv:
         if self.seed is not None:
             # Seeds the engine's other random sources (unit traits, names) so a seed replays the same game.
             env["WESNOTH_BENCH_SEED"] = str(self.seed)
+            if self.dice == "keyed":
+                env["WESNOTH_BENCH_DICE"] = "keyed"
         # Each run gets its own preferences and cache folders. Shared ones let one run's saved
         # preferences or cached game data (built with a different add-on set) leak into another.
         env["XDG_CONFIG_HOME"] = str(self.tmp / "config")

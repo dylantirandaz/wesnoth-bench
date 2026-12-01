@@ -18,7 +18,8 @@ def check(c, label):
 
 rows = [json.loads(l) for l in open(SRC)]
 start = next(r for r in rows if r["type"] == "start")
-base = dict(campaign=start["campaign"], difficulty=start["difficulty"], seed=start.get("seed") or 1)
+base = dict(campaign=start["campaign"], difficulty=start["difficulty"], seed=start.get("seed") or 1,
+            dice=start.get("dice", "stream"))
 
 
 def original_views(upto):

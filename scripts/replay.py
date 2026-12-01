@@ -19,7 +19,7 @@ def main(path, spectate=None, data_dir=None):
     partial = not summary         # a run still in progress: replay what it has done so far
     out = Path(path).with_suffix(".replay.jsonl")
     cfg = RunConfig(campaign=start["campaign"], difficulty=start["difficulty"],
-                    seed=start.get("seed") or summary.get("seed") or 1,
+                    seed=start.get("seed") or summary.get("seed") or 1, dice=start.get("dice", "stream"),
                     max_decisions=sum(1 for r in rows if r["type"] == "model"), trace_path=out,
                     max_cost_usd=float("inf"), spectate_path=spectate, data_dir=data_dir,
                     addons_dir=start.get("addons_dir"))

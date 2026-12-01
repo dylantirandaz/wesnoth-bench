@@ -33,6 +33,9 @@ ap.add_argument("--heldout", action="store_true", help="make the held-out add-on
 ap.add_argument("--max-hours", type=float, default=None, help="stop cleanly after this long; the run can be resumed")
 ap.add_argument("--resume", help="continue a stopped run from its trace (replayed exactly, then played live); "
                 "the trace file is extended in place, and the campaign settings come from it")
+ap.add_argument("--dice", choices=["keyed", "stream"], default="keyed",
+                help="keyed: each hit roll is tied to the attack, so runs that diverge still share dice (default); "
+                     "stream: the engine's original order")
 ap.add_argument("--spectate", help="also write the spectator stream here as the game is played (for the live viewer)")
 ap.add_argument("--allow-fallback", action="store_true", help="let the API switch models on refusal (off for benchmark runs)")
 a = ap.parse_args()
@@ -45,6 +48,7 @@ if a.resume:
     st = next(r for r in recorded if r["type"] == "start")
     a.campaign, a.difficulty = st["campaign"], st["difficulty"]
     a.seed = st.get("seed") or a.seed
+    a.dice = st.get("dice", "stream")        # a run keeps the dice it started with; old traces predate keyed dice
     shutil.copyfile(a.resume, a.resume + ".bak")
     # The trace is cut back to the last memory reset and replayed from there; the cut rows are kept beside it.
     resume_rows, cut, at, _ = resume_point(recorded)
@@ -58,7 +62,7 @@ cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenari
                 trace_path=Path(a.out) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl",
                 addons_dir=str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if a.heldout else None,
                 resume_rows=resume_rows, max_wall_seconds=a.max_hours * 3600 if a.max_hours else None,
-                spectate_path=Path(a.spectate) if a.spectate else None)
+                spectate_path=Path(a.spectate) if a.spectate else None, dice=a.dice)
 if a.resume:
     cfg.trace_path = Path(a.resume)
     st = next(r for r in resume_rows if r["type"] == "start")

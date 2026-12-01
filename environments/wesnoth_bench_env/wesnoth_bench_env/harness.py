@@ -48,7 +48,7 @@ class WesnothHarness(Harness[WesnothHarnessConfig]):
             raise RuntimeError("held-out campaigns are not fetched; run `python heldout/fetch.py`")
         cfg = RunConfig(campaign=d.campaign, difficulty=d.difficulty, seed=d.seed, segment=self.config.segment,
                         max_decisions=self.config.max_decisions, max_cost_usd=float("inf"),
-                        addons_dir=str(heldout) if d.heldout else None)
+                        addons_dir=str(heldout) if d.heldout else None, dice="keyed")
         policy = OpenAICompatPolicy(ctx.model, base_url=endpoint, api_key=secret, max_tokens=self.config.max_tokens,
                                     reasoning_effort=self.config.reasoning_effort)
         summary = await asyncio.to_thread(run_campaign, policy, cfg)

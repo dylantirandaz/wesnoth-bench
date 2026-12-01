@@ -1543,6 +1543,65 @@ index 00000000..8f81a5e0
 +end
 +
 +return json
+diff --git a/src/actions/attack.cpp b/src/actions/attack.cpp
+index c08cfd03..bbdeb3a0 100644
+--- a/src/actions/attack.cpp
++++ b/src/actions/attack.cpp
+@@ -36,6 +36,8 @@
+ #include "random.hpp"
+ #include "replay.hpp"
+ #include "resources.hpp"
++#include "seed_rng.hpp"
++#include "game_data.hpp"
+ #include "statistics.hpp"
+ #include "synced_checkup.hpp"
+ #include "team.hpp"
+@@ -49,7 +51,9 @@
+ #include "whiteboard/manager.hpp"
+ #include "wml_exception.hpp"
+ 
++#include <map>
+ #include <optional>
++#include <sstream>
+ 
+ static lg::log_domain log_engine("engine");
+ #define DBG_NG LOG_STREAM(debug, log_engine)
+@@ -748,6 +752,7 @@ private:
+ 	const battle_context_unit_stats* d_stats_;
+ 
+ 	int abs_n_attack_, abs_n_defend_;
++	uint64_t bench_fight_ = 0;      // Wesnoth Bench keyed dice: this fight's key
+ 	// update_att_fog_ is not used, other than making some code simpler.
+ 	bool update_att_fog_, update_def_fog_, update_minimap_;
+ 
+@@ -994,6 +999,9 @@ bool attack::perform_hit(bool attacker_turn, statistics_attack_context& stats)
+ 		bool does_hit = prng_seq.back();
+ 		prng_seq.pop_back();
+ 		ran_num = does_hit ? 0 : 99;
++	} else if(seed_rng::bench_keyed()) {
++		// Wesnoth Bench keyed dice: each strike's roll is a hash of the fight, whose strike, and its number.
++		ran_num = static_cast<int>(seed_rng::bench_mix(seed_rng::bench_mix(bench_fight_, attacker_turn ? 1 : 2), abs_n) % 100);
+ 	} else {
+ 		ran_num = randomness::generator->get_random_int(0, 99);
+ 	}
+@@ -1331,6 +1339,17 @@ void attack::perform()
+ 		return;
+ 	}
+ 
++	// Wesnoth Bench keyed dice: the fight's key is the scenario, turn, the two hexes and how many fights
++	// those hexes already had this turn (so a second fight there does not repeat the first one's rolls).
++	if(seed_rng::bench_keyed()) {
++		static std::map<std::string, int> fights;
++		std::ostringstream k;
++		k << resources::gamedata->get_id() << '|' << resources::tod_manager->turn() << '|'
++		  << a_.loc_.wml_x() << ',' << a_.loc_.wml_y() << '|' << d_.loc_.wml_x() << ',' << d_.loc_.wml_y();
++		const int n = ++fights[k.str()];
++		bench_fight_ = seed_rng::bench_mix(seed_rng::bench_mix_str(seed_rng::bench_base() ^ 0xD1CEull, k.str()), n);
++	}
++
+ 	// no attack weapon => stop here and don't attack
+ 	if(a_.weapon_ < 0) {
+ 		a_.get_unit().set_attacks(a_.get_unit().attacks_left() - 1);
 diff --git a/src/ai/actions.cpp b/src/ai/actions.cpp
 index a5f478e2..ea93c37d 100644
 --- a/src/ai/actions.cpp
@@ -1651,6 +1710,35 @@ index b17affd8..bf2a4cb2 100644
  		} else {
  			jump_to_campaign_.jump = false;
  			return false;
+diff --git a/src/game_state.cpp b/src/game_state.cpp
+index 35a9a681..77291a6c 100644
+--- a/src/game_state.cpp
++++ b/src/game_state.cpp
+@@ -14,6 +14,8 @@
+ */
+ 
+ #include "game_state.hpp"
++#include "seed_rng.hpp"
++#include <sstream>
+ 
+ #include "actions/undo.hpp"
+ #include "game_board.hpp"
+@@ -145,6 +147,15 @@ void game_state::place_sides_in_preferred_locations(const config& level)
+ 
+ void game_state::init(const config& level, play_controller & pc)
+ {
++	// Wesnoth Bench keyed randomness: this scenario's random draws (starting traits, a random start
++	// time, the seeds of later actions) start from (seed, scenario), not from what the last one used.
++	if(seed_rng::bench_keyed()) {
++		const std::string key = "scenario:" + level["id"].str();
++		seed_rng::bench_rekey(key);
++		std::ostringstream hex;
++		hex << std::hex << static_cast<uint32_t>(seed_rng::bench_mix_str(seed_rng::bench_base() ^ 0xA5A5ull, key));
++		gamedata_.rng().seed_random(hex.str(), 0);
++	}
+ 	events_manager_->read_scenario(level, *lua_kernel_);
+ 	gui2::dialogs::loading_screen::progress(loading_stage::init_teams);
+ 	if (level["modify_placing"].to_bool()) {
 diff --git a/src/playsingle_controller.cpp b/src/playsingle_controller.cpp
 index b41f7802..531f19e7 100644
 --- a/src/playsingle_controller.cpp
@@ -1947,10 +2035,10 @@ index 477fdd4e..db740da8 100644
  	};
  
 diff --git a/src/seed_rng.cpp b/src/seed_rng.cpp
-index 76fbe4e5..e2e3f993 100644
+index 76fbe4e5..42bc20ba 100644
 --- a/src/seed_rng.cpp
 +++ b/src/seed_rng.cpp
-@@ -24,12 +24,21 @@
+@@ -24,16 +24,64 @@
  
  #include <boost/nondet_random.hpp>
  
@@ -1959,19 +2047,82 @@ index 76fbe4e5..e2e3f993 100644
  #include <sstream>
  #include <iomanip>
  
++namespace {
++	const char* bench_seed() {
++		static const char* fixed = std::getenv("WESNOTH_BENCH_SEED");
++		return fixed && *fixed ? fixed : nullptr;
++	}
++	std::mt19937& bench_det() {
++		static std::mt19937 det(static_cast<uint32_t>(std::strtoul(bench_seed(), nullptr, 10)));
++		return det;
++	}
++}
++
  namespace seed_rng {
  
  	uint32_t next_seed() {
 +		// Wesnoth Bench: with WESNOTH_BENCH_SEED set, every seed the game draws (traits, combat,
 +		// random events) comes from one seeded generator, so the same actions give the same game.
-+		static const char* fixed = std::getenv("WESNOTH_BENCH_SEED");
-+		if(fixed && *fixed) {
-+			static std::mt19937 det(static_cast<uint32_t>(std::strtoul(fixed, nullptr, 10)));
-+			return det();
++		if(bench_seed()) {
++			return bench_det()();
 +		}
  		static boost::random_device rnd_;
  		return rnd_();
  	}
+ 
++	bool bench_keyed() {
++		static const bool keyed = bench_seed() && std::getenv("WESNOTH_BENCH_DICE")
++			&& std::string(std::getenv("WESNOTH_BENCH_DICE")) == "keyed";
++		return keyed;
++	}
++
++	uint64_t bench_mix(uint64_t h, uint64_t v) {
++		uint64_t z = h ^ (v + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2));
++		z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
++		z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
++		return z ^ (z >> 31);
++	}
++
++	uint64_t bench_mix_str(uint64_t h, const std::string& s) {
++		for(unsigned char c : s) {
++			h = bench_mix(h, c);
++		}
++		return bench_mix(h, s.size());
++	}
++
++	uint64_t bench_base() {
++		return bench_seed() ? bench_mix(0x5EEDull, std::strtoull(bench_seed(), nullptr, 10)) : 0;
++	}
++
++	void bench_rekey(const std::string& key) {
++		if(bench_keyed()) {
++			bench_det().seed(static_cast<uint32_t>(bench_mix_str(bench_base(), key)));
++		}
++	}
++
+ 	std::string next_seed_str() {
+ 		uint32_t random_seed_ = next_seed();
+ 		std::stringstream stream;
+diff --git a/src/seed_rng.hpp b/src/seed_rng.hpp
+index 60f9ca63..976e8d81 100644
+--- a/src/seed_rng.hpp
++++ b/src/seed_rng.hpp
+@@ -33,4 +33,15 @@ namespace seed_rng {
+ uint32_t next_seed();
+ std::string next_seed_str();
+ 
++// Wesnoth Bench keyed randomness, on when WESNOTH_BENCH_SEED is set and WESNOTH_BENCH_DICE=keyed.
++// Random draws are tied to what they are for instead of to how many draws came before, so two games
++// that take different paths still roll the same dice for the same attack in the same situation:
++// each scenario's draws restart from (seed, scenario), and each hit roll is a hash of the attack.
++bool bench_keyed();
++uint64_t bench_base();
++uint64_t bench_mix(uint64_t h, uint64_t v);
++uint64_t bench_mix_str(uint64_t h, const std::string& s);
++/** Restart the stream of per-action seeds from (seed, key). No effect unless keyed. */
++void bench_rekey(const std::string& key);
++
+ } // ends seed_rng namespace
 diff --git a/src/wesnoth.cpp b/src/wesnoth.cpp
 index 5e610c2a..0bc00be6 100644
 --- a/src/wesnoth.cpp
