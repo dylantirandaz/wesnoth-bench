@@ -909,13 +909,49 @@ function livePoll(){
   if (!R || R.meta.finished) return;
   if (Date.now() - Math.max(lastLookup, lastRing) >= (bellLive() ? 300000 : apiBlocked || !GH ? 60000 : 62000)) refreshLive();
 }
-if (BELL && window.EventSource) {
-  const es = new EventSource(BELL);
-  es.onmessage = e => {
-    let sha = e.data; try { const j = JSON.parse(e.data); if (j.event && j.event !== 'message') return; sha = j.message ?? sha; } catch {}
-    sha = String(sha).trim();
-    if (/^[0-9a-f]{40}$/.test(sha)) { lastRing = Date.now(); refreshLive(sha); }   // any commit of this repo; older data is ignored
+function ring(msg){
+  const sha = String(msg).trim();
+  if (/^[0-9a-f]{40}$/.test(sha)) { lastRing = Date.now(); refreshLive(sha); }   // any commit of this repo; older data is ignored
+}
+// The doorbell over MQTT on WebSockets ("wss://broker/path#topic"), by hand: connect, subscribe to one topic, read
+// its messages, ping to stay connected. Any other URL is taken as server-sent events.
+function mqttBell(url, topic, onMsg){
+  const utf8 = new TextEncoder(), text = new TextDecoder();
+  const str = s => { const b = utf8.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const packet = (kind, body) => { const size = []; let n = body.length; do { const d = n % 128; n = Math.floor(n / 128); size.push(n ? d | 128 : d); } while (n); return new Uint8Array([kind, ...size, ...body]); };
+  let buf = new Uint8Array(0), wait = 2000, ping = null;
+  const open = () => {
+    const ws = new WebSocket(url, 'mqtt'); ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      wait = 2000;
+      ws.send(packet(0x10, [...str('MQTT'), 4, 0x02, 0, 60, ...str('wb-' + Math.random().toString(36).slice(2, 12))]));
+      ws.send(packet(0x82, [0, 1, ...str(topic), 0]));
+      ping = setInterval(() => { if (ws.readyState === 1) ws.send(new Uint8Array([0xC0, 0])); }, 45000);
+    };
+    ws.onmessage = e => {
+      const more = new Uint8Array(e.data), all = new Uint8Array(buf.length + more.length); all.set(buf); all.set(more, buf.length); buf = all;
+      for (;;) {
+        let len = 0, mul = 1, i = 1;
+        for (; i < buf.length && i < 5; i++) { len += (buf[i] & 127) * mul; mul *= 128; if (!(buf[i] & 128)) break; }
+        if (i >= buf.length || buf.length < i + 1 + len) return;          // wait for the rest of the packet
+        const kind = buf[0], body = buf.subarray(i + 1, i + 1 + len);
+        if ((kind & 0xF0) === 0x30) {                                      // PUBLISH: topic, packet id if QoS > 0, payload
+          const at = 2 + (body[0] << 8 | body[1]) + (kind & 0x06 ? 2 : 0);
+          onMsg(text.decode(body.subarray(at)));
+        }
+        buf = buf.slice(i + 1 + len);
+      }
+    };
+    ws.onclose = () => { clearInterval(ping); buf = new Uint8Array(0); setTimeout(open, wait); wait = Math.min(wait * 2, 60000); };
   };
+  open();
+}
+if (BELL.startsWith('wss://') || BELL.startsWith('ws://')) {
+  const [url, topic] = BELL.split('#');
+  if (topic) mqttBell(url, decodeURIComponent(topic), ring);
+} else if (BELL && window.EventSource) {
+  const es = new EventSource(BELL);
+  es.onmessage = e => { let m = e.data; try { const j = JSON.parse(e.data); if (j.event && j.event !== 'message') return; m = j.message ?? m; } catch {} ring(m); };
 }
 async function loadRun(id){
   const meta = runs.find(r => r.id === id) || runs[0];

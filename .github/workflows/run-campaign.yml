@@ -65,7 +65,8 @@ jobs:
         timeout-minutes: 335
         env:
           PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
-          WESNOTH_BELL: ${{ vars.WESNOTH_BELL }}
+          # doorbell for open viewers: a public MQTT topic that only ever carries the new commit's hash
+          WESNOTH_BELL: ${{ vars.WESNOTH_BELL || 'mqtt://broker.emqx.io:1883/wesnoth-bench/df3f2324d39c2de6' }}
         run: |
           PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 5 --save-every 120 &
           SYNC=$!

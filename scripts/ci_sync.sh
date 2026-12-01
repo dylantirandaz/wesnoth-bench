@@ -41,7 +41,7 @@ publish() {
     done
     git -C "$SPEC" reset -q --soft "$commit"
     if [ -n "${WESNOTH_BELL:-}" ]; then      # optional doorbell: tell open viewers new data is up
-      curl -s -m 5 -o /dev/null -d "$commit" "$WESNOTH_BELL" || true
+      "$PY" scripts/ring.py "$WESNOTH_BELL" "$commit" >/dev/null 2>&1 || true
     fi
   fi
 }
