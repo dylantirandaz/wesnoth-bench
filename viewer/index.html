@@ -260,7 +260,9 @@ const todArt = id => { const k = String(id || '').replace(/^deep_/, '').replace(
 // server-sent-events URL (e.g. an ntfy.sh topic) that announces each new commit as it is published.
 const GH = BASE.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/$/);
 const BELL = (document.querySelector('meta[name="wesnoth-bell"]') || {}).content || '';
-let headSha = null, lastLookup = 0, apiBlocked = false, bellOn = false;
+let headSha = null, lastLookup = 0, apiBlocked = false, lastRing = 0;
+// The doorbell counts only once it has rung lately: a job started before it existed never rings it.
+const bellLive = () => Date.now() - lastRing < 120000;
 const dataBase = () => GH && headSha ? `https://raw.githubusercontent.com/${GH[1]}/${GH[2]}/${headSha}/` : BASE;
 async function lookupHead(){
   if (!GH || apiBlocked) return headSha;
@@ -843,7 +845,7 @@ function setTitleArt(){
 // ---- live: a broadcast delay. A live run opens a few minutes behind the newest data and plays forward,
 // a little faster when far behind and slower near the edge, waiting at the edge instead of stopping.
 // Orders between the playhead and the newest data when a live run opens: enough to cover the gap between updates.
-const liveBehind = () => bellOn ? 3 : 8;
+const liveBehind = () => bellLive() ? 3 : 8;
 let livePacing = false, DEC = [];
 function ordersAhead(){ let lo = 0, hi = DEC.length; while (lo < hi) { const m = (lo + hi) >> 1; if (DEC[m] <= cur) lo = m + 1; else hi = m; } return DEC.length - lo; }
 // Orders take the model several seconds each but animate in one or two, so live playback animates at a steady
@@ -882,9 +884,10 @@ function liveUi(){
 }
 $('goLive').onclick = goLive;
 
-let poll = null, refreshing = false;
+let poll = null, refreshing = false, queued = null;
 async function refreshLive(sha){
-  if (!R || R.meta.finished || refreshing) return;
+  if (!R || R.meta.finished) return;
+  if (refreshing) { queued = sha || queued || true; return; }     // a ring during a fetch is kept, not dropped
   refreshing = true;
   try {
     if (sha) headSha = sha; else await lookupHead();
@@ -894,21 +897,22 @@ async function refreshLive(sha){
     R = next; E = R.events; OBS = null; index(); noteArrival(); buildFeed(); seek(keep);
     if ((atEnd || livePacing) && was) setPlaying(true);
     liveUi();
-  } catch {} finally { refreshing = false; }
+  } catch {} finally {
+    refreshing = false;
+    if (queued) { const q = queued; queued = null; refreshLive(q === true ? undefined : q); }
+  }
 }
 // Without a doorbell, look for new data once a minute (the API's free allowance); with one, only as a backstop.
 function livePoll(){
   if (!R || R.meta.finished) return;
-  if (Date.now() - lastLookup >= (bellOn ? 300000 : apiBlocked || !GH ? 60000 : 62000)) refreshLive();
+  if (Date.now() - Math.max(lastLookup, lastRing) >= (bellLive() ? 300000 : apiBlocked || !GH ? 60000 : 62000)) refreshLive();
 }
 if (BELL && window.EventSource) {
   const es = new EventSource(BELL);
-  es.onopen = () => { bellOn = true; };
-  es.onerror = () => { bellOn = false; };
   es.onmessage = e => {
     let sha = e.data; try { const j = JSON.parse(e.data); if (j.event && j.event !== 'message') return; sha = j.message ?? sha; } catch {}
     sha = String(sha).trim();
-    if (/^[0-9a-f]{40}$/.test(sha)) refreshLive(sha);     // any commit of this repository; older data is ignored
+    if (/^[0-9a-f]{40}$/.test(sha)) { lastRing = Date.now(); refreshLive(sha); }   // any commit of this repo; older data is ignored
   };
 }
 async function loadRun(id){

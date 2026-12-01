@@ -67,7 +67,7 @@ jobs:
           PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
           WESNOTH_BELL: ${{ vars.WESNOTH_BELL }}
         run: |
-          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 15 --save-every 120 &
+          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 5 --save-every 120 &
           SYNC=$!
           .venv/bin/python scripts/ci_play.py --store ../runs --campaign "${{ inputs.campaign }}" \
             --difficulty "${{ inputs.difficulty }}" --seed "${{ inputs.seed }}" --model "${{ inputs.model }}" \
