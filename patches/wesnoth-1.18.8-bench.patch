@@ -1,9 +1,9 @@
 diff --git a/data/ai/lua/wesnoth_bench_stage.lua b/data/ai/lua/wesnoth_bench_stage.lua
 new file mode 100644
-index 00000000..2410ae6e
+index 00000000..73efc763
 --- /dev/null
 +++ b/data/ai/lua/wesnoth_bench_stage.lua
-@@ -0,0 +1,641 @@
+@@ -0,0 +1,644 @@
 +-- Wesnoth Bench: the agent's turn. Runs as the only AI stage of the agent's side.
 +--
 +-- Loop: send the visible game state to the harness, read one command, carry it out with the
@@ -562,6 +562,9 @@ index 00000000..2410ae6e
 +		return { ok = true, info = describe(u) }
 +	elseif kind == "end_turn" then
 +		return { ok = true, end_turn = true }
++	elseif kind == "__bench_report" then
++		-- Harness only (no tool maps to it): metrics for a scenario the run stopped in the middle of.
++		return { ok = true, report = wesnoth_bench_report and wesnoth_bench_report() or json.null }
 +	elseif wesnoth.agent_debug and wesnoth.agent_debug() then
 +		if kind == "__debug_all_units" then
 +			-- Harness self-test only: ground truth for the fog tests.
@@ -676,10 +679,10 @@ index b5bfd270..32752506 100644
  
 diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
 new file mode 100644
-index 00000000..6638bc7b
+index 00000000..fe98abc6
 --- /dev/null
 +++ b/data/lua/wesnoth_bench.lua
-@@ -0,0 +1,415 @@
+@@ -0,0 +1,489 @@
 +-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
 +-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
 +--
@@ -966,6 +969,74 @@ index 00000000..6638bc7b
 +	return r
 +end
 +
++-- Benchmark metrics for the current scenario: what Wesnoth players judge a run by beyond the result.
++-- Sent with scenario_end, together with the engine's own statistics (the in-game Statistics screen).
++local metrics
++local function reset_metrics()
++	metrics = { agent_attacks = 0, attack_tod_sum = 0, attacks_bad_tod = 0, attack_defense_sum = 0,
++		attacked = 0, defend_defense_sum = 0, village_turns = 0, village_share_sum = 0 }
++end
++reset_metrics()
++
++local function has_trait(u, id)
++	local mods = wml.get_child(u.__cfg, "modifications")
++	if not mods then return false end
++	for t in wml.child_range(mods, "trait") do
++		if t.id == id then return true end
++	end
++	return false
++end
++
++-- The attacker's time-of-day damage modifier in percent, as combat applies it (generic_combat_modifier).
++local function tod_modifier(u)
++	local ok, tod = pcall(wesnoth.schedule.get_illumination, { u.x, u.y }, wesnoth.current.turn)
++	if not ok or not tod then tod = wesnoth.schedule.get_time_of_day({ u.x, u.y }, wesnoth.current.turn) end
++	local b = tod.lawful_bonus or 0
++	local m = 0
++	if u.alignment == "lawful" then m = b
++	elseif u.alignment == "chaotic" then m = -b
++	elseif u.alignment == "liminal" then m = 25 - math.abs(b) end
++	if m < 0 and has_trait(u, "fearless") then m = 0 end
++	return m
++end
++
++wesnoth.game_events.add{ name = "attack", first_time_only = false, action = function()
++	local ctx = wesnoth.current.event_context
++	local att, def = wesnoth.units.get(ctx.x1, ctx.y1), wesnoth.units.get(ctx.x2, ctx.y2)
++	if not att or not def then return end
++	local map = wesnoth.current.map
++	if is_agent_side(att.side) then
++		local m = tod_modifier(att)
++		metrics.agent_attacks = metrics.agent_attacks + 1
++		metrics.attack_tod_sum = metrics.attack_tod_sum + m
++		if m < 0 then metrics.attacks_bad_tod = metrics.attacks_bad_tod + 1 end
++		metrics.attack_defense_sum = metrics.attack_defense_sum + wesnoth.units.defense_on(att, map[{ att.x, att.y }])
++	elseif is_agent_side(def.side) then
++		metrics.attacked = metrics.attacked + 1
++		metrics.defend_defense_sum = metrics.defend_defense_sum + wesnoth.units.defense_on(def, map[{ def.x, def.y }])
++	end
++end }
++
++wesnoth.game_events.add{ name = "side turn", first_time_only = false, action = function()
++	local side = wesnoth.current.side
++	if not is_agent_side(side) then return end
++	local villages = wesnoth.map.find{ gives_income = true }
++	if #villages == 0 then return end
++	local owned = 0
++	for _, loc in ipairs(villages) do
++		if wesnoth.map.get_owner(loc) == side then owned = owned + 1 end
++	end
++	metrics.village_turns = metrics.village_turns + 1
++	metrics.village_share_sum = metrics.village_share_sum + owned / #villages
++end }
++
++local function bench_report()
++	local sides = agent_sides()
++	local stats = (#sides > 0 and wesnoth.agent_side_stats) and wesnoth.agent_side_stats(sides[1]) or json.null
++	return { stats = stats, metrics = metrics }
++end
++wesnoth_bench_report = bench_report     -- global: the agent stage answers the harness's end-of-run query with it
++
 +-- What happened to the player's units on other sides' turns (a human watches these attacks).
 +local pending_attack
 +wesnoth.game_events.add{ name = "attack", first_time_only = false, action = function()
@@ -995,6 +1066,7 @@ index 00000000..6638bc7b
 +wesnoth.game_events.add{ name = "prestart", priority = 1000, first_time_only = false,
 +	action = function()
 +		take_over_sides()
++		reset_metrics()
 +		local carried = wml.variables.wesnoth_bench_msgs
 +		wml.variables.wesnoth_bench_msgs = nil
 +		if carried and carried ~= "" and not baseline() then
@@ -1027,8 +1099,11 @@ index 00000000..6638bc7b
 +		if not dead then return end
 +		local killer = (ctx.x2 and ctx.y2) and wesnoth.units.get(ctx.x2, ctx.y2) or nil
 +		if is_agent_side(dead.side) or (killer and is_agent_side(killer.side)) then
++			local ut = wesnoth.unit_types[dead.type]
 +			notify("unit_died", { unit = dead.id, unit_type = dead.type, unit_side = dead.side, level = dead.level,
-+				own = is_agent_side(dead.side), killer_side = killer and killer.side or json.null })
++				own = is_agent_side(dead.side), killer_side = killer and killer.side or json.null,
++				cost = ut and ut.cost or json.null, xp = dead.experience, loyal = has_trait(dead, "loyal"),
++				named = alias.peek(dead) == dead.id, leader = dead.canrecruit })
 +		end
 +	end }
 +-- Level-up choices. A human picks what a unit advances into; for an AI side the engine picks at random
@@ -1084,13 +1159,15 @@ index 00000000..6638bc7b
 +
 +-- Results fire last (low priority) so the scenario's own victory dialogue is queued first.
 +wesnoth.game_events.add{ name = "victory", priority = -1000, first_time_only = false,
-+	action = function() notify("scenario_end", { result = "victory", story = wml.variables.wesnoth_bench_msgs or "" }) end }
++	action = function() notify("scenario_end", { result = "victory", story = wml.variables.wesnoth_bench_msgs or "",
++		report = bench_report() }) end }
 +wesnoth.game_events.add{ name = "defeat", priority = -1000, first_time_only = false,
-+	action = function() notify("scenario_end", { result = "defeat", story = wml.variables.wesnoth_bench_msgs or "" }) end }
++	action = function() notify("scenario_end", { result = "defeat", story = wml.variables.wesnoth_bench_msgs or "",
++		report = bench_report() }) end }
 +wesnoth.game_events.add{ name = "new turn", first_time_only = false,
 +	action = function()
 +		if (wesnoth.scenario.turns or -1) < 0 and wesnoth.current.turn > TURN_CAP and #agent_sides() > 0 then
-+			notify("turn_cap", { cap = TURN_CAP })
++			notify("turn_cap", { cap = TURN_CAP, report = bench_report() })
 +		end
 +	end }
 +wesnoth.game_events.add{ name = "time over", first_time_only = false,
@@ -1476,13 +1553,51 @@ index 204dd67f..2adbe69c 100644
  			gen_.seed(entropy_source());
  		}
 diff --git a/src/scripting/game_lua_kernel.cpp b/src/scripting/game_lua_kernel.cpp
-index a8f27489..03b3eb04 100644
+index a8f27489..c267000c 100644
 --- a/src/scripting/game_lua_kernel.cpp
 +++ b/src/scripting/game_lua_kernel.cpp
-@@ -3056,6 +3056,38 @@ int game_lua_kernel::intf_simulate_combat(lua_State *L)
+@@ -25,6 +25,7 @@
+  */
+ 
+ #include "scripting/game_lua_kernel.hpp"
++#include "statistics.hpp"
+ 
+ #include "actions/attack.hpp"           // for battle_context_unit_stats, etc
+ #include "actions/advancement.hpp"           // for advance_unit_at, etc
+@@ -3056,6 +3057,68 @@ int game_lua_kernel::intf_simulate_combat(lua_State *L)
  	return 4;
  }
  
++/**
++ * Wesnoth Bench: a side's statistics for the current scenario, the numbers the in-game Statistics
++ * screen shows (statistics_record.hpp). Expected damage is unshifted to hit points.
++ * - Arg 1: side number.
++ */
++int game_lua_kernel::intf_agent_side_stats(lua_State *L)
++{
++	const int side = luaL_checkinteger(L, 1);
++	if(side < 1 || side > static_cast<int>(board().teams().size())) {
++		return luaL_argerror(L, 1, "no such side");
++	}
++	const auto& st = play_controller_.statistics().get_stats(board().get_team(side).save_id_or_number());
++	const double shift = statistics_t::stats::decimal_shift;
++	lua_createtable(L, 0, 12);
++	auto put_int = [L](const char* key, long long v) { lua_pushinteger(L, v); lua_setfield(L, -2, key); };
++	auto put_num = [L](const char* key, double v) { lua_pushnumber(L, v); lua_setfield(L, -2, key); };
++	put_int("recruits", statistics_t::sum_str_int_map(st.recruits));
++	put_int("recalls", statistics_t::sum_str_int_map(st.recalls));
++	put_int("advances", statistics_t::sum_str_int_map(st.advanced_to));
++	put_int("deaths", statistics_t::sum_str_int_map(st.deaths));
++	put_int("kills", statistics_t::sum_str_int_map(st.killed));
++	put_int("recruit_cost", st.recruit_cost);
++	put_int("recall_cost", st.recall_cost);
++	put_int("damage_inflicted", st.damage_inflicted);
++	put_int("damage_taken", st.damage_taken);
++	put_num("expected_damage_inflicted", st.expected_damage_inflicted / shift);
++	put_num("expected_damage_taken", st.expected_damage_taken / shift);
++	return 1;
++}
++
 +/**
 + * Wesnoth Bench: the weapon the attack dialog preselects for a human player (mouse_events.cpp,
 + * fill_weapon_choices): weapons with attack_weight 0 or an active "disable" special are skipped, and the
@@ -1518,23 +1633,25 @@ index a8f27489..03b3eb04 100644
  /**
   * Plays a sound, possibly repeated.
   * - Arg 1: string.
-@@ -4977,6 +5009,7 @@ game_lua_kernel::game_lua_kernel(game_state & gs, play_controller & pc, reports
+@@ -4977,6 +5040,8 @@ game_lua_kernel::game_lua_kernel(game_state & gs, play_controller & pc, reports
  		{ "log",                       &dispatch<&game_lua_kernel::intf_log                        >        },
  		{ "redraw",                    &dispatch<&game_lua_kernel::intf_redraw                     >        },
  		{ "simulate_combat",           &dispatch<&game_lua_kernel::intf_simulate_combat            >        },
 +		{ "agent_dialog_weapon",       &dispatch<&game_lua_kernel::intf_agent_dialog_weapon        >        },
++		{ "agent_side_stats",          &dispatch<&game_lua_kernel::intf_agent_side_stats           >        },
  		{ nullptr, nullptr }
  	};lua_getglobal(L, "wesnoth");
  	if (!lua_istable(L,-1)) {
 diff --git a/src/scripting/game_lua_kernel.hpp b/src/scripting/game_lua_kernel.hpp
-index 7848964e..1ddaf04d 100644
+index 7848964e..9bb34096 100644
 --- a/src/scripting/game_lua_kernel.hpp
 +++ b/src/scripting/game_lua_kernel.hpp
-@@ -141,6 +141,7 @@ class game_lua_kernel : public lua_kernel_base
+@@ -141,6 +141,8 @@ class game_lua_kernel : public lua_kernel_base
  	int intf_toggle_shroud(lua_State *L, bool place_shroud);
  	int intf_override_shroud(lua_State *L);
  	int intf_simulate_combat(lua_State *L);
 +	int intf_agent_dialog_weapon(lua_State *L);
++	int intf_agent_side_stats(lua_State *L);
  	int intf_scroll_to_tile(lua_State *L);
  	int intf_select_unit(lua_State *L);
  	int intf_deselect_hex(lua_State *L);

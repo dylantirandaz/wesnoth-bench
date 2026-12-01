@@ -186,7 +186,9 @@ def _handle_event(run: Run, m: Message):
         army = r["armies"][0] if r.get("armies") else {"gold": None, "units": []}
         rec = {"scenario": r["scenario"], "max_turns": r.get("max_turns"), "start_gold": army["gold"],
                "army_size": len(army["units"]), "veterans": sum(1 for u in army["units"] if u["level"] >= 2),
-               "own_deaths": 0, "kills": 0, "result": None, "end_turn": None}
+               "army_levels": sum(u["level"] for u in army["units"]),
+               "army_xp": sum(u.get("xp") or 0 for u in army["units"]),
+               "own_deaths": 0, "kills": 0, "result": None, "end_turn": None, "report": None}
         run.scenarios.append(rec)
         run.map_info = None
         run.log(type="scenario_start", **rec)
@@ -194,22 +196,25 @@ def _handle_event(run: Run, m: Message):
         cur = run.current()
         if cur:
             cur["own_deaths" if r.get("own") else "kills"] += 1
-        run.log(type="unit_died", **{k: r.get(k) for k in ("unit", "unit_type", "level", "own", "turn")})
+        run.log(type="unit_died", **{k: r.get(k) for k in ("unit", "unit_type", "level", "own", "turn", "cost", "xp",
+                                                           "loyal", "named", "leader")})
     elif m.kind == "scenario_end":
         cur = run.current()
         if cur and cur["result"] is None:
             cur["result"], cur["end_turn"] = r["result"], r["turn"]
+            cur["report"] = r.get("report")
         run.ended.append({"scenario": r["scenario"], "result": r["result"], "turn": r["turn"],
                           "story": r.get("story") or ""})
-        run.log(type="scenario_end", scenario=r["scenario"], result=r["result"], turn=r["turn"])
+        run.log(type="scenario_end", scenario=r["scenario"], result=r["result"], turn=r["turn"], report=r.get("report"))
     elif m.kind == "attack_eval":
         run.pending_eval = r.get("options") or []
     elif m.kind == "turn_cap":
         cur = run.current()
         if cur and cur["result"] is None:
             cur["result"], cur["end_turn"] = "turn_cap", r["turn"]
+            cur["report"] = r.get("report")
         run.capped = True
-        run.log(type="turn_cap", scenario=r["scenario"], turn=r["turn"], cap=r.get("cap"))
+        run.log(type="turn_cap", scenario=r["scenario"], turn=r["turn"], cap=r.get("cap"), report=r.get("report"))
 
 
 def advance_events(run: Run):
@@ -267,6 +272,71 @@ def send(run: Run, cmd: dict) -> dict | None:
     return result
 
 
+def collect_open_report(run: Run):
+    """A run that stops mid-scenario (decision or cost cap) still gets that scenario's metrics."""
+    cur = run.current()
+    if cur and cur["result"] is None and run.msg is not None and run.msg.kind == "decision":
+        try:
+            res = run.env.send({"cmd": "__bench_report"})
+            if res.kind == "decision" and res.last_result:
+                cur["report"] = res.last_result.get("report")
+                cur["end_turn"] = res.state["turn"]
+            run.msg = res
+        except Exception as e:      # metrics must never break a run's summary
+            run.log(type="error", error=f"report query failed: {e}")
+
+
+def player_metrics(run: Run) -> dict:
+    """What Wesnoth players judge a run by, from engine events only."""
+    sc, trace = run.scenarios, run.trace
+    deaths = [t for t in trace if t["type"] == "unit_died"]
+    own = [d for d in deaths if d.get("own")]
+    theirs = [d for d in deaths if not d.get("own")]
+    def gold(ds):
+        return sum(d.get("cost") or 0 for d in ds)
+    reports = [s.get("report") or {} for s in sc]
+    stats = [r.get("stats") for r in reports if r.get("stats")]
+    mets = [r.get("metrics") for r in reports if r.get("metrics")]
+    def total(rows, key):
+        return sum(r.get(key) or 0 for r in rows)
+    def luck(actual, expected):
+        return round(actual / expected - 1, 3) if expected else None
+    attacks, attacked, vturns = total(mets, "agent_attacks"), total(mets, "attacked"), total(mets, "village_turns")
+    last = sc[-1] if sc else None
+    return {
+        "campaign_completed": bool(last and last["result"] == "victory" and run.msg is not None
+                                   and run.msg.kind == "exit" and run.env.exit_code == 0),
+        "difficulty": run.cfg.difficulty,
+        "furthest_scenario_index": len(sc),
+        "units_lost": len(own),
+        "levels_lost": sum(d.get("level") or 0 for d in own),
+        "veterans_lost": sum(1 for d in own if (d.get("level") or 0) >= 2),
+        "named_or_loyal_lost": sum(1 for d in own if d.get("named") or d.get("loyal")),
+        "xp_lost": sum(d.get("xp") or 0 for d in own),
+        "gold_value_lost": gold(own),
+        "gold_value_killed": gold(theirs),
+        "trade_ratio": round(gold(theirs) / gold(own), 2) if gold(own) else None,
+        "turns_used": [s["end_turn"] for s in sc],
+        "turn_limits": [s["max_turns"] for s in sc],
+        "gold_carried": [s["start_gold"] for s in sc],
+        "army_levels_carried": [s.get("army_levels") for s in sc],
+        "army_xp_carried": [s.get("army_xp") for s in sc],
+        "luck_damage_dealt": luck(total(stats, "damage_inflicted"), total(stats, "expected_damage_inflicted")),
+        "luck_damage_taken": luck(total(stats, "damage_taken"), total(stats, "expected_damage_taken")),
+        "damage_dealt": total(stats, "damage_inflicted"),
+        "damage_taken": total(stats, "damage_taken"),
+        "recruits": total(stats, "recruits"),
+        "recalls": total(stats, "recalls"),
+        "level_ups": total(stats, "advances"),
+        "gold_spent_recruiting": total(stats, "recruit_cost") + total(stats, "recall_cost"),
+        "attack_tod_bonus_mean": round(total(mets, "attack_tod_sum") / attacks, 1) if attacks else None,
+        "attacks_at_bad_tod_share": round(total(mets, "attacks_bad_tod") / attacks, 3) if attacks else None,
+        "defense_when_attacking_mean": round(total(mets, "attack_defense_sum") / attacks, 1) if attacks else None,
+        "defense_when_attacked_mean": round(total(mets, "defend_defense_sum") / attacked, 1) if attacked else None,
+        "village_share_mean": round(total(mets, "village_share_sum") / vturns, 3) if vturns else None,
+    }
+
+
 def summarize(run: Run, policy, stop: str, t0: float) -> dict:
     sc = run.scenarios
     won = [s for s in sc if s["result"] == "victory"]
@@ -286,6 +356,7 @@ def summarize(run: Run, policy, stop: str, t0: float) -> dict:
         "choices": sum(1 for t in run.trace if t["type"] == "choice"),
         "replies_by_other_model": getattr(policy, "other_model_replies", 0),
         "forced_end_turns": sum(1 for t in run.trace if t["type"] == "forced_end_turn"),
+        "metrics": player_metrics(run),
         "debug_commands_enabled": run.env.debug,
         "usage": dict(getattr(policy, "usage", {}) or {}),
         "seed": run.cfg.seed,
@@ -334,6 +405,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
             if status in ("refusal", "stalled"):
                 stop = status
                 break
+        collect_open_report(run)
     finally:
         env.close()
     if run.capped:

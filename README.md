@@ -14,7 +14,7 @@ A small patch to Wesnoth 1.18.8 (`patches/`) adds a Lua function that talks to P
 
 Each turn the model gets a text view: units, visible enemies, gold, villages, objectives, the story so far and a terrain map. It acts with tools (`move`, `attack`, `recruit`, `recall`, `end_turn`, plus queries for movement range, attack previews and unit details). Story choices and level-ups are put to the model as choices.
 
-Scoring comes only from engine events: scenarios won, how far it got, turns used against the limit, units lost, veterans carried forward, and attack quality. That last one is the expected value of each attack the model made against the best attack the same unit had from the same hex, which the model never sees.
+Scoring comes only from engine events, and it tracks what Wesnoth players judge a run by: whether the campaign was finished and at what difficulty, how far it got, turns used against the limit, losses weighted by level (veterans and named or loyal units counted separately), gold and unit levels carried into each battle, the gold value killed against the gold value lost, and villages held. Luck is reported next to all of it, as damage dealt and taken against what the hit chances predicted, read from the engine's own Statistics screen numbers. Two diagnostics explain wins and losses: how often the model attacked at a bad time of day, and the terrain defense its units had when attacking and when attacked. Attack quality is the expected value of each attack against the best attack the same unit had from the same hex, which the model never sees. `scripts/replay.py` replays a recorded run through the engine and recomputes all of this, checking that every death and result matches.
 
 ## Contamination
 

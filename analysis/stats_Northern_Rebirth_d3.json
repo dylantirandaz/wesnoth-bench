@@ -1,0 +1,156 @@
+[
+ {
+  "scenario": "01_Breaking_the_Chains",
+  "max_turns": 26,
+  "units": 2,
+  "recall": 0,
+  "enemies_seen": 2,
+  "map": "35x35",
+  "obs_chars_full": 12770,
+  "obs_chars_no_map": 8453
+ },
+ {
+  "scenario": "02_01_Infested_Caves",
+  "max_turns": 45,
+  "units": 2,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "40x30",
+  "obs_chars_full": 8886,
+  "obs_chars_no_map": 4654
+ },
+ {
+  "scenario": "02_02_Meeting_With_Dwarves",
+  "max_turns": 24,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "20x25",
+  "obs_chars_full": 9149,
+  "obs_chars_no_map": 7102
+ },
+ {
+  "scenario": "03_To_the_Mines",
+  "max_turns": 24,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 1,
+  "map": "20x25",
+  "obs_chars_full": 4316,
+  "obs_chars_no_map": 2269
+ },
+ {
+  "scenario": "04_Clearing_the_Mines",
+  "max_turns": 45,
+  "units": 7,
+  "recall": 0,
+  "enemies_seen": 41,
+  "map": "40x40",
+  "obs_chars_full": 18571,
+  "obs_chars_no_map": 13089
+ },
+ {
+  "scenario": "05a_01_The_Pursuit",
+  "max_turns": -1,
+  "units": 4,
+  "recall": 0,
+  "enemies_seen": 2,
+  "map": "40x40",
+  "obs_chars_full": 8053,
+  "obs_chars_no_map": 2571
+ },
+ {
+  "scenario": "05a_02_Dealings",
+  "max_turns": 18,
+  "units": 7,
+  "recall": 0,
+  "enemies_seen": 8,
+  "map": "27x27",
+  "obs_chars_full": 12695,
+  "obs_chars_no_map": 9930
+ },
+ {
+  "scenario": "06a_Old_Friend",
+  "max_turns": 18,
+  "units": 7,
+  "recall": 0,
+  "enemies_seen": 8,
+  "map": "27x27",
+  "obs_chars_full": 8985,
+  "obs_chars_no_map": 6220
+ },
+ {
+  "scenario": "07a_Settling_Disputes",
+  "max_turns": 15,
+  "units": 6,
+  "recall": 0,
+  "enemies_seen": 5,
+  "map": "30x38",
+  "obs_chars_full": 15695,
+  "obs_chars_no_map": 11633
+ },
+ {
+  "scenario": "08a_Elvish_Princess",
+  "max_turns": 15,
+  "units": 9,
+  "recall": 0,
+  "enemies_seen": 35,
+  "map": "28x22",
+  "obs_chars_full": 19537,
+  "obs_chars_no_map": 17133
+ },
+ {
+  "scenario": "09a_Introductions",
+  "max_turns": 15,
+  "units": 3,
+  "recall": 0,
+  "enemies_seen": 0,
+  "map": "20x20",
+  "obs_chars_full": 5057,
+  "obs_chars_no_map": 3335
+ },
+ {
+  "scenario": "10a_Stolen_Gold",
+  "max_turns": 36,
+  "units": 8,
+  "recall": 0,
+  "enemies_seen": 4,
+  "map": "30x30",
+  "obs_chars_full": 11241,
+  "obs_chars_no_map": 7939
+ },
+ {
+  "scenario": "11a_The_Eastern_Flank",
+  "max_turns": 47,
+  "units": 8,
+  "recall": 0,
+  "enemies_seen": 5,
+  "map": "40x30",
+  "obs_chars_full": 9945,
+  "obs_chars_no_map": 5713
+ },
+ {
+  "scenario": "12a_Get_the_Gold",
+  "max_turns": 25,
+  "units": 6,
+  "recall": 0,
+  "enemies_seen": 38,
+  "map": "25x25",
+  "obs_chars_full": 20634,
+  "obs_chars_no_map": 18197
+ },
+ {
+  "scenario": "13a_Showdown",
+  "max_turns": -1,
+  "units": 7,
+  "recall": 0,
+  "enemies_seen": 61,
+  "map": "60x60",
+  "obs_chars_full": 32248,
+  "obs_chars_no_map": 20606
+ },
+ {
+  "scenario": "14a_Epilogue",
+  "note": "no decision (exit)"
+ }
+]
