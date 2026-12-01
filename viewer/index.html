@@ -66,6 +66,7 @@ button,select{font:inherit;color:inherit}
 .score b{font-weight:700}
 .score img{width:22px;height:22px;image-rendering:pixelated;display:block;margin:0 auto}
 .live{color:#ff8a7a;font-weight:700}
+.stalled{color:#e0b060;font-weight:700}
 /* the sidebar: umber with a stone edge, a dark inset panel like the unit report */
 .side{display:grid;grid-template-rows:auto minmax(0,1fr);border-left:3px solid var(--edge);background:var(--umber);min-height:0;padding:6px 6px 0}
 .tabs{display:flex;gap:4px;padding-bottom:6px}
@@ -688,8 +689,9 @@ function hud(){
   sc.hidden = !S.sides.length;
   sc.innerHTML = `<span></span><span title="Army value"><img src="${UI}units.png" alt="Army value"></span><span title="Villages"><img src="${UI}villages.png" alt="Villages"></span><span title="Gold"><img src="${UI}gold.png" alt="Gold"></span><b>${esc(modelName(R.meta.model))}</b><b>${tl2.model.army}</b><b>${tl2.model.villages}</b><b>${tl2.model.gold}</b><span>Others</span><span>${tl2.other.army}</span><span>${tl2.other.villages}</span><span>${tl2.other.gold}</span>`;
   const m = R.meta;
-  $('result').innerHTML = m.finished ? '' : '<span class="live">Live</span> ';
   const ago = m.published_at ? Math.max(0, Math.round((Date.now() / 1000 - m.published_at) / 60)) : null;
+  const stalled = !m.finished && ago !== null && ago > 20;      // a live job publishes every few seconds
+  $('result').innerHTML = m.finished ? '' : stalled ? '<span class="stalled">Stalled</span> ' : '<span class="live">Live</span> ';
   $('result').append( m.finished ? `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}`
     : `newest data ${ago === null ? 'a few minutes old' : ago < 1 ? 'under a minute old' : `${ago} min old`}`);
   if (livePacing) {

@@ -31,7 +31,8 @@ def decisions(rs):
 
 before = rows(trace)
 summary = before[-1] if before and before[-1]["type"] == "summary" else None
-if summary and summary.get("stop_reason") not in ("time_limit", "stalled"):
+RESUMABLE = ("time_limit", "stalled", "crashed")       # stopped by the job clock or by API trouble, not by the game
+if summary and summary.get("stop_reason") not in RESUMABLE:
     print(f"{trace} already finished ({summary.get('stop_reason')}); nothing to do")
     sys.exit(0)
 
@@ -57,7 +58,9 @@ s = after[-1] if after and after[-1]["type"] == "summary" else {}
 resumes = [r for r in after if r["type"] == "resume"]
 cut = resumes[-1].get("decisions_cut", 0) if resumes and len(resumes) > sum(1 for r in before if r["type"] == "resume") else 0
 progressed = decisions(after) > decisions(before) - cut
-again = s.get("stop_reason") == "time_limit" and progressed
+# Chain the next job after the clock or API trouble stopped the run, as long as this job moved it forward.
+# A run that died without any summary (the process itself crashed) is resumed too.
+again = (s.get("stop_reason") in RESUMABLE or not s) and progressed
 print(f"stopped: {s.get('stop_reason')}; decisions {decisions(before)} -> {decisions(after)}; continue: {again}")
 if os.environ.get("GITHUB_OUTPUT"):
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:

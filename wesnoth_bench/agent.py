@@ -424,7 +424,14 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
                 send(run, {"cmd": "end_turn"})
                 continue
             run.replies_this_turn += 1
-            status = policy.step(run)
+            try:
+                status = policy.step(run)
+            except Exception as e:      # an API or harness failure: stop with a summary, so the run can be resumed
+                import traceback
+                run.log(type="error", error=f"{type(e).__name__}: {e}"[:500],
+                        where=traceback.format_exc(limit=4)[-1500:])
+                stop = "crashed"
+                break
             run.decision += 1
             if status in ("refusal", "stalled"):
                 stop = status
@@ -513,6 +520,22 @@ class GreedyAttackPolicy:
         return "ok"
 
 
+# API errors worth waiting out: rate limits, server and gateway errors, timeouts, and the odd 404 a gateway
+# returns for a model it served a minute earlier. Each is retried with growing waits, about six minutes in all.
+API_RETRIES = 7
+
+
+def transient(e) -> bool:
+    status = getattr(e, "status_code", None)
+    if status is not None:
+        return status in (404, 408, 409, 425, 429) or status >= 500
+    return type(e).__name__ in ("APIConnectionError", "APITimeoutError")
+
+
+def wait_before_retry(attempt: int):
+    time.sleep(min(90, 10 * (attempt + 1)))
+
+
 @dataclass
 class Call:
     id: str
@@ -557,7 +580,7 @@ class AnthropicBackend:
                 + u["cache_read_input_tokens"] * p["cache_read"] + u["output_tokens"] * p["out"]) / 1e6
 
     def call(self, system: str, messages: list, tools: list, max_tokens: int | None = None,
-             retries: int = 4) -> Reply | None:
+             retries: int = API_RETRIES) -> Reply | None:
         kwargs = dict(model=self.model, max_tokens=max_tokens or self.max_tokens,
                       system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                       tools=tools, messages=messages, output_config={"effort": self.effort},
@@ -571,10 +594,10 @@ class AnthropicBackend:
                 else:
                     resp = self.client.messages.create(**kwargs)
                 break
-            except (self.anthropic.RateLimitError, self.anthropic.InternalServerError):
-                time.sleep(15 * (attempt + 1))
-            except self.anthropic.APIConnectionError:
-                time.sleep(5 * (attempt + 1))
+            except self.anthropic.APIError as e:
+                if not transient(e) or attempt == retries - 1:
+                    raise
+                wait_before_retry(attempt)
         if resp is None:
             return None
         u = resp.usage
@@ -642,7 +665,7 @@ class OpenAIBackend:
         return (fresh * p_in + u["cache_read_input_tokens"] * p_cached + u["output_tokens"] * p_out) / 1e6
 
     def call(self, system: str, messages: list, tools: list, max_tokens: int | None = None,
-             retries: int = 4) -> Reply | None:
+             retries: int = API_RETRIES) -> Reply | None:
         kwargs = dict(model=self.model, max_tokens=max_tokens or self.max_tokens,
                       messages=[{"role": "system", "content": system}] + messages, tools=openai_tools(tools))
         if self.reasoning_effort:
@@ -652,10 +675,10 @@ class OpenAIBackend:
             try:
                 resp = self.client.chat.completions.create(**kwargs)
                 break
-            except (self.openai.RateLimitError, self.openai.InternalServerError):
-                time.sleep(15 * (attempt + 1))
-            except (self.openai.APIConnectionError, self.openai.APITimeoutError):
-                time.sleep(5 * (attempt + 1))
+            except self.openai.APIError as e:
+                if not transient(e) or attempt == retries - 1:
+                    raise
+                wait_before_retry(attempt)
         if resp is None or not resp.choices:
             return None
         u = resp.usage
