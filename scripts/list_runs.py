@@ -43,8 +43,9 @@ def main(store):
             continue
         pol = start.get("policy") or {}
         label = f"{pretty_model(pol.get('model'))} on {start['campaign'].replace('_', ' ')}, {difficulty_name(start['campaign'], start['difficulty'])}"
-        lines.append((f.stat().st_mtime, f"{label}|{f}"))
-    for _, line in sorted(lines, reverse=True):     # most recently updated first
+        live = '"type": "summary"' not in f.read_text().rstrip().rsplit("\n", 1)[-1]
+        lines.append((live, f.stat().st_mtime, f"{label}|{f}"))
+    for *_, line in sorted(lines, reverse=True):     # runs in progress first, then most recently updated
         print(line)
 
 
