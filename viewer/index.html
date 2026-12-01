@@ -1,7 +1,7 @@
-<title>Wesnoth Bench Spectator</title>
+<title>The Bench for Wesnoth</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion, quiet: a broadcast of a match, the game art is the show
    IDEA a spectator client: the battlefield fills the screen, a caster's feed of the model's thinking beside it
@@ -68,6 +68,40 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 .score span{color:var(--mute)}
 .score b{font-weight:700}
 .live{color:#ff8a7a;font-weight:700}
+/* Title screen, in the manner of the game's own main menu */
+.title{position:fixed;inset:0;z-index:50;background:#0b0a08 center/cover no-repeat;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:20px;padding:max(4vh,24px) max(4vw,16px) max(3vh,16px);color:#ece4d2}
+.title::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,7,5,.86) 0%,rgba(8,7,5,.55) 38%,rgba(8,7,5,.1) 70%),linear-gradient(0deg,rgba(8,7,5,.75) 0%,rgba(8,7,5,0) 35%);pointer-events:none}
+.title>*{position:relative}
+.title h1{grid-column:1/-1;margin:0;font:700 clamp(34px,5vw,64px)/1.02 Cinzel,Georgia,serif;letter-spacing:.01em;color:#f3ead6;text-shadow:0 2px 18px rgba(0,0,0,.8)}
+.title h1 small{display:block;font:400 clamp(14px,1.3vw,17px)/1.5 Lato,sans-serif;letter-spacing:0;color:#d8cfbc;margin-top:10px;max-width:34em}
+.menu{display:flex;flex-direction:column;gap:10px;align-self:start}
+.menu button,.menu a{display:block;text-align:left;background:linear-gradient(180deg,rgba(43,35,22,.92),rgba(24,19,12,.92));border:1px solid #8a6d3b;box-shadow:inset 0 0 0 1px rgba(255,220,150,.08);border-radius:3px;padding:11px 16px;color:#f0e6cf;font:700 15px Lato,sans-serif;text-decoration:none;cursor:pointer}
+.menu button:hover,.menu a:hover{border-color:#d4ac5e;color:#fff6dd}
+.menu .first{border-color:#c9a45c;font-size:16px}
+.menu .runs{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px}
+.menu .runs button{font-weight:400;font-size:14px;padding:9px 14px}
+.menu .runs b{display:block;font-weight:700}
+.menu .runs span{color:#bfb39b;font-size:13px}
+.tipbox{grid-column:2;grid-row:3;justify-self:end;align-self:end;max-width:400px;background:rgba(20,16,10,.88);border:1px solid #8a6d3b;border-radius:3px;padding:12px 14px;font-size:14px}
+.tipbox b{color:#e3c57f;display:block;margin-bottom:4px;font-weight:700}
+.tipbox nav{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}
+.tipbox nav button{background:none;border:1px solid #6b5530;color:#d8cfbc;border-radius:3px;padding:3px 10px;cursor:pointer;font-size:13px}
+.credit{grid-column:1;grid-row:3;align-self:end;color:#a89c84;font-size:12px;max-width:30em}
+.credit a{color:#c9b98f}
+.talk{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:clamp(150px,22vw,260px) minmax(0,1fr);align-items:end;padding:0 max(4vw,16px) max(env(safe-area-inset-bottom,0px),14px);pointer-events:none}
+.talk img{width:100%;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.7));pointer-events:none}
+.talk .box{pointer-events:auto;background:linear-gradient(180deg,rgba(30,24,15,.97),rgba(16,13,8,.97));border:1px solid #8a6d3b;border-top:2px solid #c9a45c;border-radius:4px;padding:16px 20px 12px;margin-bottom:6px;min-height:150px;display:flex;flex-direction:column}
+.talk .who{color:#e3c57f;font:700 17px Cinzel,Georgia,serif}
+.talk .who span{color:#a89c84;font:400 13px Lato,sans-serif;margin-left:8px}
+.talk p{margin:8px 0 10px;font-size:16px;line-height:1.55;color:#efe7d5;flex:1}
+.talk nav{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.talk nav span{color:#a89c84;font-size:13px;margin-right:auto}
+.talk nav button{background:rgba(43,35,22,.95);border:1px solid #8a6d3b;color:#f0e6cf;border-radius:3px;padding:6px 14px;cursor:pointer;font:700 14px Lato,sans-serif}
+.talk nav button:hover{border-color:#d4ac5e}
+body.talking .tipbox,body.talking .credit{visibility:hidden}
+.talk nav span{white-space:nowrap}
+.home{background:none;border:1px solid var(--line);border-radius:6px;padding:5px 10px;color:var(--mute);cursor:pointer;font-size:13px}
+@media(max-width:760px){.talk .who span{display:block;margin:2px 0 0}.talk img{width:90px}.title{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto}.tipbox{grid-column:1;grid-row:3;justify-self:stretch;max-width:none}.credit{grid-row:4}.talk{grid-template-columns:110px minmax(0,1fr);padding-inline:10px}.talk p{font-size:15px}.talk .box{min-height:170px}}
 .item{padding:10px 0;border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
 .hd{display:flex;justify-content:space-between;gap:10px;color:var(--mute);font-size:13px}
@@ -95,8 +129,29 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 @media(max-width:900px){.bar{gap:8px 12px;padding-block:8px}.brand{display:none}.bar .sel{flex-basis:100%;max-width:none}.where{order:1;flex-basis:100%;gap:4px 12px}.seg,.chk{order:2}.where b{font-size:16px}.seg button{padding:5px 10px}body{overflow:auto;display:block}.stage{grid-template-columns:1fr}.map{height:62svh}.side{border-left:0;border-top:1px solid var(--line)}.feed,.pane{max-height:none;overflow:visible}.foot{position:sticky;bottom:0;flex-wrap:wrap}.clock{min-width:0;text-align:left}.track{flex-basis:100%;order:5}}
 </style>
 
+<section class="title" id="title" aria-label="Title screen">
+  <h1>The Bench for Wesnoth<small>Model-played campaigns of The Battle for Wesnoth, replayed move by move from the engine's own record.</small></h1>
+  <div class="menu" id="menu">
+    <button class="first" id="mWatch">Watch the battle</button>
+    <button id="mPick">Choose a replay</button>
+    <div class="runs" id="mRuns" hidden></div>
+    <button id="mHow">How to watch</button>
+    <a href="https://github.com/dylantirandaz/wesnoth-bench">The Bench's source</a>
+  </div>
+  <div class="tipbox"><b>Tip of the day</b><span id="tipText"></span><nav><button id="tipPrev">Previous</button><button id="tipNext">Next</button></nav></div>
+  <p class="credit">Game art from <a href="https://www.wesnoth.org/">The Battle for Wesnoth</a>, GPL-2.0 or later. The Bench is not affiliated with the Wesnoth project.</p>
+</section>
+<div class="talk" id="talk" hidden>
+  <img id="talkImg" alt="">
+  <div class="box" role="dialog" aria-label="Grimdal Emberhand">
+    <div class="who">Grimdal Emberhand<span>Keeper of the Bench</span></div>
+    <p id="talkText"></p>
+    <nav><span id="talkPage"></span><button id="talkBack">Back</button><button id="talkNext">Next</button><button id="talkSkip">Skip</button></nav>
+  </div>
+</div>
+
 <header class="bar">
-  <span class="brand">Wesnoth Bench</span>
+  <button class="home" id="home" title="Back to the title screen">Title</button>
   <select class="sel" id="run" aria-label="Run"></select>
   <div class="where"><b id="scn">Loading</b><span id="turn"></span><span id="tod"></span><span id="result"></span></div>
   <div class="seg" role="group" aria-label="View">
@@ -143,6 +198,8 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 const $ = id => document.getElementById(id);
 // Where the replay data lives: beside the page by default, or wherever <meta name="wesnoth-data"> points.
 const BASE = (document.querySelector('meta[name="wesnoth-data"]') || {}).content || '';
+// Title-screen art: beside the page when <meta name="wesnoth-ui"> says so, else with the replay images.
+const UI = (document.querySelector('meta[name="wesnoth-ui"]') || {}).content || `${BASE}images/ui/`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TEAM = {red:'#e63b3b',blue:'#3f5bd6',green:'#62b664',purple:'#a24ac2',black:'#5a5a5a',brown:'#945027',orange:'#ff7e00',white:'#e1e1e1',teal:'#30cbc0'};
 const ORDER = ['red','blue','green','purple','black','brown','orange','white','teal'];
@@ -615,6 +672,7 @@ function setView(v){ view = v; $('vModel').setAttribute('aria-pressed', v === 'm
 $('vModel').onclick = () => setView('model'); $('vFull').onclick = () => setView('full');
 addEventListener('keydown', e => {
   if (e.target.tagName === 'SELECT') return;
+  if (titleOpen) { if (e.key === 'Escape' && !$('talk').hidden) endTalk(); return; }
   if (e.key === ' ') { e.preventDefault(); $('play').click(); }
   else if (e.key === 'ArrowRight') stepDecision(1); else if (e.key === 'ArrowLeft') stepDecision(-1);
   else if (e.key === 'v') setView(view === 'model' ? 'full' : 'model');
@@ -622,6 +680,66 @@ addEventListener('keydown', e => {
 addEventListener('resize', () => { resize(); });
 $('run').onchange = e => { location.hash = e.target.value; };
 addEventListener('hashchange', () => loadRun(location.hash.slice(1)));
+
+// ---- title screen and Grimdal
+const LINES = [
+  "Well met, traveller. Grimdal Emberhand, keeper of this hall. Mind the soot on the benches. I've been at the ledgers since before dawn.",
+  "Every record on these shelves tells of a campaign fought by a strange sort of commander. Not man, nor elf, nor dwarf, but a reckoning-engine from beyond the Great Ocean, handed a real army of Wesnoth and told to win.",
+  "They see what any captain in the field would see, and no more. Fog hides the foe, ambushers lie quiet in the woods, and every order goes out by word alone: move, strike, recruit, recall.",
+  "And here's the cruel part. Every forty orders, and at the start of each new battle, their memory goes out like a forge left untended. All they keep is what they scratched into their own notes.",
+  "Now, to the watching. The battlefield fills the hall. Drag it to look about, and turn the wheel to draw near or stand back. The play button below sets the armies marching, and the arrows step from one order to the next.",
+  "Up top there are two ways of seeing. Model's view shows the field as the commander saw it, fog and all. Full view lifts the fog entirely, so you can spot the trap before they walk into it.",
+  "On the right hand, the Feed tells each order and what came of it, with the commander's own thinking set beside it. The Journal holds the notes they kept for themselves, and Stats tallies armies, villages and gold as the tide turns.",
+  "Marks along the timeline flag the moments worth seeing twice: a veteran fallen, a leader in peril, an enemy warlord brought low. Beneath any order, 'What it saw' shows the very report the commander read before giving it.",
+  "A battle marked Live is being fought even now, and these records catch up every few minutes. Go on, then. The armies won't wait for the likes of us."
+];
+const TIPS = [
+  "Press the space bar to pause the battle or set it going again.",
+  "Press V to switch between the commander's view and the full field.",
+  "Rest the pointer on any unit to see its hitpoints, experience and level.",
+  "The left and right arrow keys step through the commander's orders one at a time.",
+  "Lawful troops fight best by day and chaotic ones by night. Watch whether the commander remembers it.",
+  "Double-click the battlefield to see the whole map at once.",
+  "A commander's notes are the only memory it keeps. The Journal tab shows how they changed."
+];
+let titleOpen = true, talkAt = 0, tipAt = Math.floor(Math.random() * TIPS.length);
+function showTip(){ $('tipText').textContent = TIPS[(tipAt + TIPS.length) % TIPS.length]; }
+$('tipPrev').onclick = () => { tipAt--; showTip(); }; $('tipNext').onclick = () => { tipAt++; showTip(); };
+function talk(i){
+  talkAt = Math.max(0, Math.min(LINES.length - 1, i));
+  $('talk').hidden = false; document.body.classList.add('talking');
+  $('talkText').textContent = LINES[talkAt];
+  $('talkPage').textContent = `${talkAt + 1} of ${LINES.length}`;
+  $('talkBack').disabled = talkAt === 0;
+  $('talkNext').textContent = talkAt === LINES.length - 1 ? 'To the field' : 'Next';
+}
+function endTalk(){ $('talk').hidden = true; document.body.classList.remove('talking'); try { localStorage.setItem('bench-intro-seen', '1'); } catch {} }
+$('talkBack').onclick = () => talk(talkAt - 1);
+$('talkNext').onclick = () => { if (talkAt === LINES.length - 1) { endTalk(); closeTitle(); } else talk(talkAt + 1); };
+$('talkSkip').onclick = endTalk;
+$('mHow').onclick = () => talk(0);
+function closeTitle(){ titleOpen = false; $('title').hidden = true; $('talk').hidden = true; document.body.classList.remove('talking'); resize(); fit(); frameArmy(); setPlaying(true); }
+function openTitle(){ titleOpen = true; setPlaying(false); $('title').hidden = false; $('mRuns').hidden = true; }
+$('home').onclick = openTitle;
+$('mWatch').onclick = closeTitle;
+$('mPick').onclick = () => {
+  const box = $('mRuns');
+  box.hidden = !box.hidden;
+  box.innerHTML = runs.map(r => `<button data-id="${esc(r.id)}"><b>${esc(r.label)}</b><span>${esc(runStatus(r))}</span></button>`).join('');
+};
+$('mRuns').addEventListener('click', async e => { const b = e.target.closest('button[data-id]'); if (!b) return; location.hash = b.dataset.id; await loadRun(b.dataset.id); closeTitle(); });
+function runStatus(r){
+  if (!r.finished) return 'Live: being fought now';
+  const won = r.campaign_completed ? 'Campaign won' : `${r.scenarios_won} of ${r.scenarios_played} battles won`;
+  return `${won}${r.cost_usd ? `, $${r.cost_usd.toFixed(2)}` : ''}`;
+}
+function setTitleArt(){
+  $('title').style.backgroundImage = `url("${UI}landscape-castle.webp")`;
+  $('talkImg').src = `${UI}runemaster.webp`;
+  const live = runs.find(r => !r.finished);
+  $('mWatch').textContent = live ? 'Watch the live battle' : 'Watch a replay';
+  showTip();
+}
 
 let poll = null;
 async function refreshLive(){
@@ -644,7 +762,7 @@ async function loadRun(id){
   seek(-1);
   const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first);
   frameArmy(); $('empty').hidden = true;
-  setPlaying(true);
+  setPlaying(!titleOpen);
   clearInterval(poll); if (!R.meta.finished) poll = setInterval(refreshLive, 90000);
 }
 (async () => {
@@ -653,6 +771,9 @@ async function loadRun(id){
     const d = await (await fetch(`${BASE}data/runs.json?t=${Date.now()}`)).json();
     runs = d.runs; tiles = d.tiles;
     $('run').innerHTML = runs.map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join('');
+    setTitleArt();
+    if (location.hash.length > 1) closeTitle();
+    else { let seen = false; try { seen = !!localStorage.getItem('bench-intro-seen'); } catch {} if (!seen) talk(0); }
     await loadRun(location.hash.slice(1));
   } catch (err) { $('empty').textContent = 'Could not load the replay data.'; }
 })();

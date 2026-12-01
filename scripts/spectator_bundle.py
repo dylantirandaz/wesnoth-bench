@@ -140,6 +140,12 @@ def main(out, specs):
             dst = out / "images" / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dst)
+    # Title screen art: a story landscape and the narrator's portrait.
+    for rel in ("story/landscape-castle.webp", "portraits/dwarves/runemaster.webp"):
+        if src := find_image(rel):
+            dst = out / "images" / "ui" / Path(rel).name
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
     (out / "data" / "runs.json").write_text(json.dumps({"runs": runs, "tiles": tiles}, separators=(",", ":")))
     missing = [c for c, layers in tiles.items() if not layers]
     print(f"{len(runs)} runs, {len(tiles)} terrain codes ({len(missing)} without art: {missing[:8]}), {len(used_units)} unit sprites")
