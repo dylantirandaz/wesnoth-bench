@@ -1,7 +1,5 @@
 # Wesnoth Bench
 
-*Epistemic status: the harness works and is heavily tested. Real-model results are a pilot of one campaign on one seed, so treat them as anecdotes until there are more seeds.*
-
 Frontier models can now solve olympiad problems and still lose a war to a scripted AI that has never read a word of English. I wanted a benchmark that lives in that gap. It should be long, partially observed and graded by a game engine, with no model judging anything. A single decision should not be able to rescue a run.
 
 Wesnoth Bench has models play full campaigns of [The Battle for Wesnoth](https://www.wesnoth.org/), a turn-based fantasy tactics game. A campaign is a chain of 4 to 25 battles. Whatever army survives one battle, with its experience and part of its gold, is the army you start the next one with. So a careless trade on turn 6 of battle 2 shows up as a missing veteran in battle 9. The model also forgets: its conversation is wiped every 40 decisions and at every new battle, and only the notes it writes to itself survive.
