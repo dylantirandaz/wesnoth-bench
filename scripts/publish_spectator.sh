@@ -25,8 +25,10 @@ pass() {
     cp "$trace" "$snap"
     local running=0
     if ! tail -1 "$snap" | grep -q '"type": "summary"'; then running=1; live=1; fi
-    if [ ! -s "$spect" ] || [ $running -eq 1 ]; then
-      $PY scripts/replay.py "$snap" --spectate "$spect" >/dev/null
+    # Re-record whenever the trace changed since the last recording (a finished run's last moves included).
+    local sum; sum=$(sha1sum "$snap" | cut -d' ' -f1)
+    if [ ! -s "$spect" ] || [ "$(cat "$spect.src" 2>/dev/null)" != "$sum" ]; then
+      $PY scripts/replay.py "$snap" --spectate "$spect" >/dev/null && echo "$sum" > "$spect.src"
     fi
     specs+=("$label=$spect:$snap")
   done < "$RUNS"
