@@ -1,6 +1,6 @@
 """Ring the spectators' doorbell: publish the spectator branch's newest commit to an MQTT topic.
 
-  python scripts/ring.py mqtt://broker.emqx.io:1883/wesnoth-bench/TOPIC COMMIT_SHA
+  python scripts/ring.py mqtt://broker.hivemq.com:1883/wesnoth-bench/TOPIC COMMIT_SHA
 
 The message is retained, so a viewer that opens later gets the newest commit as soon as it subscribes.
 MQTT 3.1.1 by hand (connect, publish, disconnect) so CI needs nothing installed. The topic is public:

@@ -1,6 +1,6 @@
 """Check the spectators' doorbell end to end against a real broker, the way the viewer uses it.
 
-  python scripts/bell_check.py wss://broker.emqx.io:8084/mqtt mqtt://broker.emqx.io:1883 TOPIC
+  python scripts/bell_check.py wss://broker.hivemq.com:8884/mqtt mqtt://broker.hivemq.com:1883 TOPIC
 
 Subscribes over secure WebSockets (as browsers do), rings over plain MQTT (as CI does), and checks the ring
 arrives, and that a viewer arriving later gets the retained commit at once. Needs `pip install websockets`.
