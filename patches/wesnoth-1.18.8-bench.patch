@@ -679,10 +679,10 @@ index b5bfd270..32752506 100644
  
 diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
 new file mode 100644
-index 00000000..fe98abc6
+index 00000000..e388c94b
 --- /dev/null
 +++ b/data/lua/wesnoth_bench.lua
-@@ -0,0 +1,489 @@
+@@ -0,0 +1,646 @@
 +-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
 +-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
 +--
@@ -746,8 +746,11 @@ index 00000000..fe98abc6
 +	return (tostring(text or ""):gsub("<[^>]+>", ""):gsub("%s+", " "))
 +end
 +
++local spectate_say     -- set below; streams dialogue to the spectator file in replays
++
 +local function queue_text(line)
 +	if baseline() then return end
++	if spectate_say then spectate_say(line) end
 +	local q = (wml.variables.wesnoth_bench_msgs or "") .. line .. "\n"
 +	if #q > MAX_QUEUE_CHARS then q = "...\n" .. q:sub(-MAX_QUEUE_CHARS) end
 +	wml.variables.wesnoth_bench_msgs = q
@@ -1172,6 +1175,160 @@ index 00000000..fe98abc6
 +	end }
 +wesnoth.game_events.add{ name = "time over", first_time_only = false,
 +	action = function() notify("time_over") end }
++
++
++-- Spectator stream (replays only, WESNOTH_BENCH_SPECTATE). Full game state for the viewer: written to a
++-- file by the harness and never shown to a model. Everything below is inert in live runs.
++if wesnoth.agent_spectate and wesnoth.agent_spectate() and not baseline() then
++	local images = {}
++	local function unit_image(u)
++		local key = u.id .. "|" .. u.type
++		if not images[key] then
++			local img = tostring(u.__cfg.image or "")
++			images[key] = (img:gsub("~.*$", ""))
++		end
++		return images[key]
++	end
++	local function visible_set()
++		local sides = agent_sides()
++		local set = {}
++		if #sides == 0 then return set end
++		for _, u in ipairs(wesnoth.units.find_on_map{ { "filter_vision", { side = sides[1], visible = true } } }) do
++			set[u.id] = true
++		end
++		return set
++	end
++	local function record(u, vis)
++		return { id = u.id, a = alias.peek(u) or json.null, type = u.type, name = tostring(u.name or ""),
++			side = u.side, x = u.x, y = u.y, hp = u.hitpoints, mhp = u.max_hitpoints, xp = u.experience,
++			mxp = u.max_experience, lvl = u.level, leader = u.canrecruit, img = unit_image(u),
++			v = vis and (vis[u.id] or is_agent_side(u.side)) or json.null }
++	end
++	local function emit(ev, data)
++		data = data or {}
++		data.ev = ev
++		notify("spectate", data)
++	end
++	local function visible_to_agent(u)
++		local sides = agent_sides()
++		if #sides == 0 or is_agent_side(u.side) then return true end
++		return #wesnoth.units.find_on_map{ id = u.id, { "filter_vision", { side = sides[1], visible = true } } } > 0
++	end
++	local last_map
++	local function map_rows()
++		local m = wesnoth.current.map
++		local rows = {}
++		for y = 1, m.playable_height do
++			local row = {}
++			for x = 1, m.playable_width do row[#row + 1] = m[{ x, y }] end
++			rows[#rows + 1] = table.concat(row, " ")
++		end
++		return rows
++	end
++	local function fog_rows(side)
++		local m = wesnoth.current.map
++		local rows = {}
++		for y = 1, m.playable_height do
++			local row = {}
++			for x = 1, m.playable_width do
++				local c = "0"
++				if wesnoth.sides.is_shrouded(side, { x, y }) then c = "2"
++				elseif wesnoth.sides.is_fogged(side, { x, y }) then c = "1" end
++				row[#row + 1] = c
++			end
++			rows[#rows + 1] = table.concat(row)
++		end
++		return rows
++	end
++	local function snapshot(full)
++		local vis = visible_set()
++		local units = {}
++		for _, u in ipairs(wesnoth.units.find_on_map{}) do units[#units + 1] = record(u, vis) end
++		local tod = wesnoth.schedule.get_time_of_day(nil, wesnoth.current.turn)
++		local data = { turn = wesnoth.current.turn, side = wesnoth.current.side, units = units,
++			tod = { id = tod.id, name = tostring(tod.name or ""), lb = tod.lawful_bonus } }
++		local villages = {}
++		for _, loc in ipairs(wesnoth.map.find{ gives_income = true }) do
++			villages[#villages + 1] = { loc[1], loc[2], wesnoth.map.get_owner(loc) or 0 }
++		end
++		data.villages = villages
++		local sides = agent_sides()
++		if full and #sides > 0 then data.fog = fog_rows(sides[1]) end
++		local rows = map_rows()
++		local joined = table.concat(rows, "\n")
++		if joined ~= last_map then
++			data.map = rows
++			last_map = joined
++		end
++		return data
++	end
++
++	spectate_say = function(line) emit("say", { text = line }) end
++
++	wesnoth.game_events.add{ name = "start", priority = -1000, first_time_only = false, action = function()
++		local sides = {}
++		for _, t in ipairs(wesnoth.sides) do
++			sides[#sides + 1] = { side = t.side, team = tostring(t.user_team_name or t.team_name or ""),
++				color = tostring(t.color or ""), agent = is_agent_side(t.side), hidden = t.hidden }
++		end
++		local m = wesnoth.current.map
++		last_map = nil
++		local snap = snapshot(true)
++		emit("scenario", { id = wesnoth.scenario.id, name = tostring(wesnoth.scenario.name or ""),
++			w = m.playable_width, h = m.playable_height, sides = sides, max_turns = wesnoth.scenario.turns,
++			difficulty = tostring(wesnoth.scenario.difficulty or "") })
++		emit("turn", snap)
++	end }
++	wesnoth.game_events.add{ name = "side turn", priority = -1000, first_time_only = false, action = function()
++		emit("turn", snapshot(is_agent_side(wesnoth.current.side)))
++	end }
++	wesnoth.game_events.add{ name = "moveto", first_time_only = false, action = function()
++		local ctx = wesnoth.current.event_context
++		local u = wesnoth.units.get(ctx.x1, ctx.y1)
++		if u then emit("move", { id = u.id, x = u.x, y = u.y, v = visible_to_agent(u) }) end
++	end }
++	local pending
++	wesnoth.game_events.add{ name = "attack", first_time_only = false, action = function()
++		local ctx = wesnoth.current.event_context
++		local a, d = wesnoth.units.get(ctx.x1, ctx.y1), wesnoth.units.get(ctx.x2, ctx.y2)
++		if a and d then
++			local w1 = ctx.weapon and tostring(ctx.weapon.description or ctx.weapon.name or "") or ""
++			local w2 = ctx.second_weapon and tostring(ctx.second_weapon.description or ctx.second_weapon.name or "") or ""
++			pending = { a = a.id, d = d.id, a_hp0 = a.hitpoints, d_hp0 = d.hitpoints, aw = w1, dw = w2,
++				v = visible_to_agent(a) and visible_to_agent(d) }
++		end
++	end }
++	wesnoth.game_events.add{ name = "attack end", first_time_only = false, action = function()
++		if not pending then return end
++		local p = pending
++		pending = nil
++		local a = wesnoth.units.find_on_map{ id = p.a }[1]
++		local d = wesnoth.units.find_on_map{ id = p.d }[1]
++		p.a_hp = a and a.hitpoints or 0
++		p.d_hp = d and d.hitpoints or 0
++		emit("attack", p)
++	end }
++	wesnoth.game_events.add{ name = "die", priority = -1000, first_time_only = false, action = function()
++		local ctx = wesnoth.current.event_context
++		local u = wesnoth.units.get(ctx.x1, ctx.y1)
++		if u then emit("die", { id = u.id }) end
++	end }
++	for _, name in ipairs({ "victory", "defeat" }) do
++		wesnoth.game_events.add{ name = name, priority = -999, first_time_only = false, action = function()
++			emit("end", { result = name, turn = wesnoth.current.turn })
++		end }
++	end
++	for _, name in ipairs({ "recruit", "recall", "unit placed", "post advance" }) do
++		wesnoth.game_events.add{ name = name, priority = -1000, first_time_only = false, action = function()
++			local ctx = wesnoth.current.event_context
++			local u = wesnoth.units.get(ctx.x1, ctx.y1)
++			if u then
++				images[u.id .. "|" .. u.type] = nil
++				emit("unit", { kind = name, unit = record(u, { [u.id] = visible_to_agent(u) }) })
++			end
++		end }
++	end
++end
 diff --git a/data/lua/wesnoth_bench_alias.lua b/data/lua/wesnoth_bench_alias.lua
 new file mode 100644
 index 00000000..586622f2
@@ -1656,7 +1813,7 @@ index 7848964e..9bb34096 100644
  	int intf_select_unit(lua_State *L);
  	int intf_deselect_hex(lua_State *L);
 diff --git a/src/scripting/lua_kernel_base.cpp b/src/scripting/lua_kernel_base.cpp
-index 477fdd4e..9c078318 100644
+index 477fdd4e..db740da8 100644
 --- a/src/scripting/lua_kernel_base.cpp
 +++ b/src/scripting/lua_kernel_base.cpp
 @@ -15,6 +15,9 @@
@@ -1669,7 +1826,7 @@ index 477fdd4e..9c078318 100644
  #include "game_config.hpp"
  #include "game_errors.hpp"
  #include "gui/core/gui_definition.hpp" // for remove_single_widget_definition
-@@ -521,6 +524,93 @@ static int intf_ms_since_init(lua_State *L) {
+@@ -521,6 +524,101 @@ static int intf_ms_since_init(lua_State *L) {
  	return 1;
  }
  
@@ -1748,6 +1905,14 @@ index 477fdd4e..9c078318 100644
 +	return 1;
 +}
 +
++static int intf_agent_spectate(lua_State* L)
++{
++	// Replays for the spectator viewer only: the hook streams full game state to the harness, which writes
++	// it to a file and never shows it to a model. Never set for live runs.
++	lua_pushboolean(L, std::getenv("WESNOTH_BENCH_SPECTATE") != nullptr);
++	return 1;
++}
++
 +static int intf_agent_baseline(lua_State* L)
 +{
 +	// Name of a built-in AI config to run instead of the external agent (e.g. "ai/ais/ai_default_rca.cfg"), or nil.
@@ -1763,7 +1928,7 @@ index 477fdd4e..9c078318 100644
  static int intf_get_language(lua_State* L)
  {
  	lua_push(L, get_language().localename);
-@@ -815,6 +905,12 @@ lua_kernel_base::lua_kernel_base()
+@@ -815,6 +913,13 @@ lua_kernel_base::lua_kernel_base()
  		{ "version",                  &intf_make_version       },
  		{ "current_version",          &intf_current_version    },
  		{ "print_attributes",         &intf_object_dir         },
@@ -1771,6 +1936,7 @@ index 477fdd4e..9c078318 100644
 +		{ "agent_enabled",            &intf_agent_enabled      },
 +		{ "agent_debug",              &intf_agent_debug        },
 +		{ "agent_baseline",           &intf_agent_baseline     },
++		{ "agent_spectate",           &intf_agent_spectate     },
 +		{ "agent_take_story",         &intf_agent_take_story   },
 +		{ "agent_take_labels",        &intf_agent_take_labels  },
  		{ nullptr, nullptr }

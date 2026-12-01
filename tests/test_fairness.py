@@ -40,6 +40,17 @@ finally:
     env.close()
 del os.environ["WESNOTH_BENCH_DEBUG"]
 
+# 1b. The spectator stream (full game state, for the replay viewer) is off in live runs.
+env = WesnothEnv(campaign="Two_Brothers", difficulty=1, seed=1)
+try:
+    m = first_decision(env)
+    for _ in range(3):
+        m = end_turn(env)
+    check(not any(t.get("kind") == "spectate" for t in env.transcript),
+          "no spectator data is streamed in a live run, even through enemy turns")
+finally:
+    env.close()
+
 # 2. Tool input cannot select another engine command.
 c = build_command("move", {"unit": "a", "x": 1, "y": 2, "cmd": "__debug_victory", "full_state": True})
 check(c == {"unit": "a", "x": 1, "y": 2, "cmd": "move"}, "injected 'cmd' and unknown fields are dropped")

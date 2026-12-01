@@ -1,0 +1,515 @@
+<title>Wesnoth Bench Spectator</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, quiet: a broadcast of a match, the game art is the show
+   IDEA a spectator client: the battlefield fills the screen, a caster's feed of the model's thinking beside it
+   PICTURE the live Wesnoth map with real tiles and team-coloured sprites, animated move by move
+   COLOUR near-black slate ground, bone ink, team colours as the working colours, one cool steel for UI state
+   TYPE Lato (Wesnoth's own UI face) throughout, weights doing the hierarchy
+   LAYOUT laptop: header strip, map left, feed right 360px, transport at the foot; phone: map, transport, feed */
+:root{color-scheme:dark;--bg:#0e0f11;--panel:#16181b;--panel2:#1c1f23;--line:#2a2e33;--ink:#ebe8e2;--mute:#9a9ea5;--steel:#8fb4dc;--good:#7bc47f;--bad:#e2686a}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Lato,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,select{font:inherit;color:inherit}
+.bar{display:flex;align-items:center;gap:18px;padding:10px max(2vw,16px,env(safe-area-inset-left,0px));padding-top:calc(10px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.brand{font-weight:900;letter-spacing:-.01em;white-space:nowrap}
+.sel{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 10px;max-width:280px}
+.where{display:flex;gap:14px;align-items:baseline;flex:1;flex-wrap:wrap}
+.where b{font-size:17px;font-weight:700}
+.where span{color:var(--mute);white-space:nowrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{background:none;border:0;padding:6px 12px;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--panel2);color:var(--ink);box-shadow:inset 0 -2px 0 var(--steel)}
+.chk{display:flex;gap:6px;align-items:center;color:var(--mute);cursor:pointer;white-space:nowrap}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+.map{position:relative;overflow:hidden;background:#07080a;touch-action:none;cursor:grab}
+.map canvas{position:absolute;inset:0;width:100%;height:100%}
+.banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
+.banner.on{opacity:1}
+.banner b{display:block;font-size:clamp(28px,4vw,48px);font-weight:900;letter-spacing:-.02em;text-shadow:0 2px 12px #000}
+.banner span{color:#d9d6cf;text-shadow:0 1px 8px #000}
+.tip{position:absolute;pointer-events:none;background:rgba(18,20,23,.96);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:56px 1fr;gap:4px 12px;font-size:13px;min-width:210px}
+.tip canvas{position:static;width:56px;height:56px;grid-row:span 4;image-rendering:pixelated}
+.tip b{font-size:15px}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;flex-wrap:wrap;background:rgba(14,15,17,.82);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.feed{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:12px 14px 40px}
+.item{padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.hd{display:flex;justify-content:space-between;gap:10px;color:var(--mute);font-size:13px}
+.hd b{color:var(--ink);font-weight:700}
+.txt{margin:6px 0 4px;white-space:pre-wrap}
+.act{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:13px;color:var(--mute);margin-top:6px}
+.act .ok{color:var(--good)}.act .no{color:var(--bad)}
+.act .r{overflow-wrap:anywhere}
+.say{color:#cfcabf;font-size:14px;padding:6px 0;border-bottom:0}
+.say b{color:var(--ink)}
+.chapter{padding:16px 0 8px}
+.chapter b{font-size:18px;display:block}
+.chapter span{color:var(--mute);font-size:13px}
+.notes{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:13px;white-space:pre-wrap;margin-top:8px;color:#d4d1ca}
+.end b{font-size:16px}.end.victory b{color:var(--good)}.end.defeat b{color:var(--bad)}
+.now{box-shadow:inset 3px 0 0 var(--steel);padding-left:10px;margin-left:-14px;padding-right:0}
+.foot{display:flex;align-items:center;gap:12px;padding:10px max(2vw,16px,env(safe-area-inset-left,0px));padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--panel)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;width:40px;height:36px;display:grid;place-items:center;cursor:pointer}
+.btn:hover{border-color:#3d434a}
+.btn svg{width:16px;height:16px;fill:var(--ink)}
+.track{position:relative;flex:1;height:36px;cursor:pointer}
+.track canvas{position:absolute;inset:0;width:100%;height:100%}
+.clock{color:var(--mute);font-size:13px;white-space:nowrap;min-width:150px;text-align:right}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+@media(max-width:900px){.bar{gap:8px 12px;padding-block:8px}.brand{display:none}.bar .sel{flex-basis:100%;max-width:none}.where{order:1;flex-basis:100%;gap:4px 12px}.seg,.chk{order:2}.where b{font-size:16px}.seg button{padding:5px 10px}body{overflow:auto;display:block}.stage{grid-template-columns:1fr}.map{height:62svh}.feed{border-left:0;border-top:1px solid var(--line);max-height:none;overflow:visible}.foot{position:sticky;bottom:0;flex-wrap:wrap}.clock{min-width:0;text-align:left}.track{flex-basis:100%;order:5}}
+</style>
+
+<header class="bar">
+  <span class="brand">Wesnoth Bench</span>
+  <select class="sel" id="run" aria-label="Run"></select>
+  <div class="where"><b id="scn">Loading</b><span id="turn"></span><span id="tod"></span><span id="result"></span></div>
+  <div class="seg" role="group" aria-label="View">
+    <button id="vModel" aria-pressed="true">Model's view</button>
+    <button id="vFull" aria-pressed="false">Full view</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="follow" checked> Follow action</label>
+</header>
+
+<main class="stage">
+  <div class="map" id="map">
+    <canvas id="cv"></canvas>
+    <div class="banner" id="banner"><b id="bTitle"></b><span id="bSub"></span></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="legend" id="legend"></div>
+    <div class="empty" id="empty">Loading the replay</div>
+  </div>
+  <aside class="feed" id="feed" aria-label="Model and story"></aside>
+</main>
+
+<footer class="foot">
+  <button class="btn" id="prev" title="Previous decision (left arrow)"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+  <button class="btn" id="play" title="Play or pause (space)"><svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2l10 6-10 6z"/></svg></button>
+  <button class="btn" id="next" title="Next decision (right arrow)"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+  <select class="sel" id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option><option value="20">20×</option></select>
+  <div class="track" id="track"><canvas id="tl"></canvas></div>
+  <span class="clock" id="clock"></span>
+</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TEAM = {red:'#e63b3b',blue:'#3f5bd6',green:'#62b664',purple:'#a24ac2',black:'#5a5a5a',brown:'#945027',orange:'#ff7e00',white:'#e1e1e1',teal:'#30cbc0'};
+const ORDER = ['red','blue','green','purple','black','brown','orange','white','teal'];
+const DUR = {move:260, attack:720, die:380, turn:220, scenario:1600, end:1800, decision:90, say:0, unit:0};
+const HW = 54, HH = 72;
+
+let runs = [], tiles = {}, R = null, E = [], T = [], snaps = [], total = 0;
+let clock = 0, cur = -1, playing = false, speed = 2, view = 'model', follow = true;
+let S = null;                      // reconstructed game state
+let anims = [];                    // active animations
+const imgs = {}, tinted = {};
+let terrainCache = null, fogCache = null, scale = 1;
+const cam = {x: 0, y: 0, z: 1};
+const cv = $('cv'), ctx = cv.getContext('2d'), tl = $('tl'), tctx = tl.getContext('2d');
+
+function img(src){
+  if (!imgs[src]) { const i = new Image(); i.onload = () => { i.ok = true; dirtyTerrain = true; }; i.src = src; imgs[src] = i; }
+  return imgs[src];
+}
+function sideColor(side){
+  const s = S && S.sides && S.sides.find(t => t.side === side);
+  const c = s && s.color;
+  if (c && TEAM[c]) return TEAM[c];
+  if (c && /^\d+$/.test(c)) return TEAM[ORDER[(+c - 1) % 9]];
+  return TEAM[ORDER[(side - 1) % 9]];
+}
+// Wesnoth sprites mark team colour with a magenta palette; recolour it the way the game does, by brightness.
+function tint(src, color){
+  const key = src + color;
+  if (tinted[key]) return tinted[key];
+  const im = img('images/' + src);
+  if (!im.ok) return null;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  const tr = parseInt(color.slice(1,3),16), tg = parseInt(color.slice(3,5),16), tb = parseInt(color.slice(5,7),16);
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i], gg = p[i+1], b = p[i+2];
+    if (!p[i+3] || r - gg < 40 || b - gg < 8 || b > r + 20) continue;
+    const L = (0.3*r + 0.59*gg + 0.11*b) / 255, m = 0.31;
+    const k = L <= m ? L / m : (L - m) / (1 - m);
+    if (L <= m) { p[i] = tr*k; p[i+1] = tg*k; p[i+2] = tb*k; }
+    else { p[i] = tr + (255-tr)*k; p[i+1] = tg + (255-tg)*k; p[i+2] = tb + (255-tb)*k; }
+  }
+  g.putImageData(d, 0, 0);
+  return tinted[key] = c;
+}
+
+const hexXY = (x, y) => [(x - 1) * HW, (y - 1) * HH + (x % 2 === 0 ? HH / 2 : 0)];
+const center = (x, y) => { const [a, b] = hexXY(x, y); return [a + 36, b + 36]; };
+
+let dirtyTerrain = true, dirtyFog = true, pendingFrame = false;
+function buildTerrain(){
+  dirtyTerrain = false;
+  if (!S || !S.map) return;
+  const w = S.map[0].length, h = S.map.length;
+  const W = w * HW + 18, H = h * HH + 36;
+  scale = W > 2600 || H > 2600 ? 0.5 : 1;
+  const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+  const g = c.getContext('2d'); g.scale(scale, scale);
+  for (let y = 1; y <= h; y++) for (const par of [1, 0]) for (let x = 1; x <= w; x++) {
+    if (x % 2 !== par) continue;
+    const [px, py] = hexXY(x, y);
+    for (const src of (tiles[S.map[y-1][x-1]] || [])) { const im = img(src); if (im.ok) g.drawImage(im, px, py); }
+  }
+  terrainCache = c; dirtyFog = true;
+}
+function buildFog(){
+  dirtyFog = false;
+  if (!terrainCache || !S.fog) { fogCache = null; return; }
+  const c = document.createElement('canvas'); c.width = terrainCache.width; c.height = terrainCache.height;
+  const g = c.getContext('2d'); g.scale(scale, scale);
+  S.fog.forEach((row, y) => { for (let x = 0; x < row.length; x++) {
+    if (row[x] === '0') continue;
+    const [px, py] = hexXY(x + 1, y + 1);
+    g.fillStyle = row[x] === '2' ? 'rgba(4,4,6,.97)' : 'rgba(6,7,10,.52)';
+    g.beginPath(); g.moveTo(px + 18, py); g.lineTo(px + 54, py); g.lineTo(px + 72, py + 36); g.lineTo(px + 54, py + 72); g.lineTo(px + 18, py + 72); g.lineTo(px, py + 36); g.closePath(); g.fill();
+  }});
+  fogCache = c;
+}
+
+// ---- events -> state
+function blank(){ return {units: new Map(), villages: [], tod: null, turn: 0, side: 0, map: null, fog: null, sides: [], scn: null, maxTurns: null, index: 0, result: null}; }
+function apply(e, animate){
+  switch (e.ev) {
+    case 'scenario':
+      S.scn = e.name || e.id; S.sides = e.sides; S.maxTurns = e.max_turns; S.index = (S.index || 0) + 1; S.result = null;
+      S.units = new Map(); S.fog = null;
+      if (animate) { banner(e.name || e.id, `Battle ${S.index}`); pendingFrame = true; }
+      break;
+    case 'turn':
+      S.units = new Map(e.units.map(u => [u.id, u])); S.villages = e.villages; S.tod = e.tod; S.turn = e.turn; S.side = e.side;
+      if (e.map) { S.map = e.map.map(r => r.split(' ')); dirtyTerrain = true; }
+      if (e.fog) { S.fog = e.fog; dirtyFog = true; }
+      break;
+    case 'move': {
+      const u = S.units.get(e.id); if (!u) break;
+      if (animate && (u.x !== e.x || u.y !== e.y)) { anims.push({kind:'move', id:e.id, from:[u.x,u.y], to:[e.x,e.y], t0:clock, d:DUR.move}); focus(e.x, e.y, e.v); }
+      u.x = e.x; u.y = e.y; u.v = e.v; break; }
+    case 'attack': {
+      const a = S.units.get(e.a), d = S.units.get(e.d);
+      if (animate && a && d) { anims.push({kind:'attack', a:[a.x,a.y], d:[d.x,d.y], da:e.a_hp0 - e.a_hp, dd:e.d_hp0 - e.d_hp, t0:clock, d0:DUR.attack, v:e.v, aw:e.aw}); focus(d.x, d.y, e.v); }
+      if (a) a.hp = e.a_hp; if (d) d.hp = e.d_hp; break; }
+    case 'die': {
+      const u = S.units.get(e.id);
+      if (u && animate) anims.push({kind:'die', u:{...u}, t0:clock, d:DUR.die});
+      S.units.delete(e.id); break; }
+    case 'unit': S.units.set(e.unit.id, e.unit); break;
+    case 'end': S.result = e.result; if (animate) banner(e.result === 'victory' ? 'Victory' : 'Defeat', `${S.scn}, turn ${e.turn}`); break;
+  }
+}
+function banner(title, sub){
+  $('bTitle').textContent = title; $('bSub').textContent = sub;
+  const b = $('banner'); b.classList.add('on'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('on'), 1700 / Math.max(1, speed / 2));
+}
+function seek(i){
+  i = Math.max(-1, Math.min(E.length - 1, i));
+  let s = -1;
+  for (const k of snaps) { if (k <= i) s = k; else break; }
+  S = blank();
+  if (s >= 0) { Object.assign(S, structuredCloneLite(snapState[s])); }
+  for (let k = (s >= 0 ? s + 1 : 0); k <= i; k++) apply(E[k], false);
+  cur = i; clock = i >= 0 ? T[i] : 0; anims = [];
+  dirtyTerrain = true; renderFeed(true); hud();
+}
+const structuredCloneLite = st => ({...st, units: new Map([...st.units].map(([k, u]) => [k, {...u}])), villages: st.villages.map(v => v.slice())});
+let snapState = {};
+function index(){
+  T = []; snaps = []; snapState = {}; let t = 0;
+  S = blank();
+  E.forEach((e, i) => {
+    t += (DUR[e.ev] ?? 0); T.push(t);
+    apply(e, false);
+    if (e.ev === 'turn') { snaps.push(i); snapState[i] = structuredCloneLite(S); }
+  });
+  total = t;
+}
+
+// ---- feed
+// The feed is built once per run: story lines, battle titles, ends and decisions, in timeline order.
+let FEED = [], feedCount = [];
+function buildFeed(){
+  FEED = []; feedCount = [];
+  let battle = 0, storyStart = 0;
+  E.forEach((e, k) => {
+    if (e.ev === 'scenario') {
+      battle++;
+      FEED.splice(storyStart, 0, {k, html:`<div class="item chapter"><b>${esc(e.name || e.id)}</b><span>Battle ${battle}${e.max_turns > 0 ? `, ${e.max_turns} turns` : ', no turn limit'}${e.difficulty ? `, ${esc(e.difficulty.toLowerCase())}` : ''}</span></div>`});
+      for (let j = storyStart + 1; j < FEED.length; j++) FEED[j].k = k;
+    }
+    else if (e.ev === 'say') { const m = /^([^:\[]{1,40}):\s(.*)$/s.exec(e.text); FEED.push({k, html: m ? `<div class="item say"><b>${esc(m[1])}:</b> ${esc(m[2])}</div>` : `<div class="item say">${esc(e.text.replace(/^\[story\]\s*/, '').replace(/^\[from the end of the previous scenario\]\s*/, ''))}</div>`}); }
+    else if (e.ev === 'end') { FEED.push({k, html:`<div class="item end ${e.result}"><b>${e.result === 'victory' ? 'Victory' : 'Defeat'}</b> <span class="hd">on turn ${e.turn}</span></div>`}); storyStart = FEED.length; }
+    else if (e.ev === 'decision') { FEED.push({k, d: e.d, html: decisionHtml(e)}); storyStart = FEED.length; }
+  });
+  let n = 0;
+  for (let i = 0; i < E.length; i++) { while (n < FEED.length && FEED[n].k <= i) n++; feedCount.push(n); }
+}
+function decisionHtml(e){
+  const p = R.panel[String(e.d)] || {actions: []};
+  const acts = p.actions.map(a => {
+    let ok = true, res = '';
+    try { const j = JSON.parse(a.result); ok = j.ok !== false; res = j.error || shortNote(j.note) || gist(a.tool, j); }
+    catch { res = /^(ok|The game has ended\.|The scenario ended\.)$/.test(a.result) ? a.result.replace(/^ok$/, '') : (a.result.length > 90 ? '' : a.result); }
+    return `<span class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'}</span><span class="r">${esc(describe(a))}${res ? ` <span>(${esc(res)})</span>` : ''}</span>`;
+  }).join('');
+  const choices = (p.choices || []).map(c => `<div class="notes">${esc(c.speaker || 'Choice')}: ${esc(c.message || '')}\n→ ${esc((c.options || [])[c.picked - 1] || '')}</div>`).join('');
+  return `<div class="item" data-d="${e.d}"><div class="hd"><b>Decision ${e.d + 1}</b><span>Turn ${e.turn}${p.cost ? `, $${p.cost.toFixed(3)}` : ''}</span></div>`
+    + (p.reset_notes !== undefined ? `<div class="notes"><b>Memory reset.</b> Notes it kept:\n${esc(p.reset_notes || '(none)')}</div>` : '')
+    + (p.text ? `<div class="txt">${esc(p.text)}</div>` : '')
+    + (acts ? `<div class="act">${acts}</div>` : '') + choices
+    + (p.debrief ? `<div class="notes"><b>Debrief.</b> ${esc(p.debrief)}</div>` : '') + `</div>`;
+}
+const NOTES = [[/beyond this turn's movement/, 'moved partway'], [/enemy came into view/, 'stopped, enemy sighted'], [/stopped short/, 'stopped short']];
+const shortNote = n => { if (!n) return ''; for (const [re, s] of NOTES) if (re.test(n)) return s; return n; };
+// One short phrase for a query's answer; the raw numbers are in the trace.
+function gist(tool, j){
+  if (j.ok === false) return '';
+  if (tool === 'reach' || tool === 'enemy_reach') return Array.isArray(j.reach) ? `${j.reach.length} hexes` : '';
+  if (tool === 'preview_attack' && j.preview) { const t = j.preview.target || {}, y = j.preview.you || {};
+    return `kill ${Math.round((t.chance_to_die || 0) * 100)}%, die ${Math.round((y.chance_to_die || 0) * 100)}%`; }
+  return '';
+}
+function describe(a){
+  const i = a.input || {};
+  switch (a.tool) {
+    case 'move': return `move ${i.unit} to ${i.x},${i.y}`;
+    case 'attack': return `attack ${i.target} with ${i.unit}${i.weapon ? ` (weapon ${i.weapon})` : ''}`;
+    case 'recruit': return `recruit ${i.type} at ${i.x},${i.y}`;
+    case 'recall': return `recall ${i.unit} at ${i.x},${i.y}`;
+    case 'end_turn': return 'end turn';
+    case 'reach': return `check where ${i.unit} can move`;
+    case 'enemy_reach': return `check where ${i.target} can move`;
+    case 'preview_attack': return `preview ${i.unit} attacking ${i.target}`;
+    case 'unit_info': return `look up ${i.unit || i.type}`;
+    default: return a.tool;
+  }
+}
+let lastFeed = -2, userScrolled = false, autoScrolling = false;
+$('feed').addEventListener('scroll', () => { if (autoScrolling) return; const f = $('feed'); userScrolled = f.scrollTop + f.clientHeight < f.scrollHeight - 80; });
+function renderFeed(force){
+  const n = cur >= 0 ? feedCount[cur] : 0;
+  if (!force && n === lastFeed) return;
+  const shown = FEED.slice(Math.max(0, n - 60), n);
+  let lastD = -1; for (let j = shown.length - 1; j >= 0; j--) if (shown[j].d !== undefined) { lastD = j; break; }
+  $('feed').innerHTML = shown.map((it, j) => j === lastD ? it.html.replace('class="item"', 'class="item now"') : it.html).join('')
+    || '<div class="item say">The replay starts with the first battle.</div>';
+  if (!userScrolled || force) { const f = $('feed'); autoScrolling = true; f.scrollTop = f.scrollHeight; requestAnimationFrame(() => autoScrolling = false); userScrolled = false; }
+  lastFeed = n;
+}
+
+// ---- drawing
+function resize(){
+  for (const c of [cv, tl]) { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; }
+}
+function fit(){
+  if (!S || !S.map) return;
+  const r = cv.getBoundingClientRect(), W = S.map[0].length * HW + 18, H = S.map.length * HH + 36;
+  cam.z = Math.min(r.width / W, r.height / H) * 0.98; cam.x = W / 2; cam.y = H / 2; cam.tx = undefined;
+}
+// Open close in on the model's army, the way a broadcast camera would.
+function frameArmy(){
+  if (!S || !S.map) return;
+  const mine = [...S.units.values()].filter(u => (S.sides.find(t => t.side === u.side) || {}).agent);
+  fit();
+  if (!mine.length) return;
+  const r = cv.getBoundingClientRect();
+  const cs = mine.map(u => center(u.x, u.y)), xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
+  const w = Math.max(...xs) - Math.min(...xs) + 600, h = Math.max(...ys) - Math.min(...ys) + 500;
+  cam.z = Math.max(cam.z, Math.min(1, r.width / w, r.height / h));
+  cam.x = (Math.max(...xs) + Math.min(...xs)) / 2; cam.y = (Math.max(...ys) + Math.min(...ys)) / 2;
+}
+const modelName = m => { const s = String(m || 'Model').split('/').pop().replace(/-/g, ' '); return s.replace(/\b([a-z])/g, c => c.toUpperCase()); };
+function focus(x, y, visible){
+  if (!follow || (view === 'model' && visible === false)) return;
+  const [cx, cy] = center(x, y), r = cv.getBoundingClientRect();
+  const sx = (cx - cam.x) * cam.z, sy = (cy - cam.y) * cam.z;
+  if (Math.abs(sx) > r.width * 0.32 || Math.abs(sy) > r.height * 0.32) { cam.tx = cx; cam.ty = cy; }
+}
+function visibleUnit(u){ return view === 'full' || u.v !== false; }
+function drawUnit(g, u, px, py, alpha){
+  const col = sideColor(u.side);
+  g.globalAlpha = alpha;
+  g.strokeStyle = col; g.lineWidth = 2.5;
+  g.beginPath(); g.ellipse(px + 36, py + 56, 22, 8, 0, 0, Math.PI * 2); g.stroke();
+  const sp = tint(u.img, col); if (sp) g.drawImage(sp, px + 36 - sp.width / 2, py + 72 - sp.height - 4);
+  const f = Math.max(0, Math.min(1, u.hp / u.mhp));
+  g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(px + 8, py + 18, 6, 34);
+  g.fillStyle = f > .66 ? '#3fbf4a' : f > .33 ? '#e3c13b' : '#e04c3d'; g.fillRect(px + 9, py + 19 + 32 * (1 - f), 4, 32 * f);
+  if (u.mxp > 0) { const xf = Math.min(1, u.xp / u.mxp); g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(px + 15, py + 18, 4, 34); g.fillStyle = '#d0d4ff'; g.fillRect(px + 16, py + 19 + 32 * (1 - xf), 2, 32 * xf); }
+  if (u.leader) { g.fillStyle = '#f0d36a'; g.beginPath(); g.moveTo(px + 26, py + 12); g.lineTo(px + 29, py + 4); g.lineTo(px + 33, py + 9); g.lineTo(px + 36, py + 2); g.lineTo(px + 39, py + 9); g.lineTo(px + 43, py + 4); g.lineTo(px + 46, py + 12); g.closePath(); g.fill(); }
+  g.globalAlpha = 1;
+}
+function draw(){
+  if (dirtyTerrain) buildTerrain();
+  if (dirtyFog) buildFog();
+  if (cam.tx !== undefined) { cam.x += (cam.tx - cam.x) * 0.12; cam.y += (cam.ty - cam.y) * 0.12; if (Math.hypot(cam.tx - cam.x, cam.ty - cam.y) < 2) cam.tx = undefined; }
+  const g = ctx, dpr = devicePixelRatio;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#07080a'; g.fillRect(0, 0, cv.width, cv.height);
+  if (!S || !terrainCache) return;
+  g.setTransform(cam.z * dpr, 0, 0, cam.z * dpr, cv.width / 2 - cam.x * cam.z * dpr, cv.height / 2 - cam.y * cam.z * dpr);
+  g.imageSmoothingEnabled = cam.z < 1;
+  g.drawImage(terrainCache, 0, 0, terrainCache.width / scale, terrainCache.height / scale);
+  for (const [x, y, owner] of S.villages) {
+    if (!owner) continue;
+    if (view === 'model' && S.fog && S.fog[y-1] && S.fog[y-1][x-1] !== '0' && !(S.sides.find(t => t.side === owner) || {}).agent) continue;
+    const [px, py] = hexXY(x, y); g.fillStyle = sideColor(owner);
+    g.fillRect(px + 50, py + 8, 2, 18); g.beginPath(); g.moveTo(px + 52, py + 8); g.lineTo(px + 64, py + 12); g.lineTo(px + 52, py + 16); g.fill();
+  }
+  if (view === 'model' && fogCache) g.drawImage(fogCache, 0, 0, fogCache.width / scale, fogCache.height / scale);
+  const moving = new Map(anims.filter(a => a.kind === 'move').map(a => [a.id, a]));
+  const list = [...S.units.values()].filter(visibleUnit).sort((a, b) => (a.y + (a.x % 2 ? 0 : .5)) - (b.y + (b.x % 2 ? 0 : .5)));
+  for (const u of list) {
+    let [px, py] = hexXY(u.x, u.y);
+    const m = moving.get(u.id);
+    if (m) { const k = Math.min(1, (clock - m.t0) / m.d), [ax, ay] = hexXY(...m.from), [bx, by] = hexXY(...m.to); px = ax + (bx - ax) * k; py = ay + (by - ay) * k; }
+    drawUnit(g, u, px, py, 1);
+  }
+  for (const a of anims) {
+    const k = (clock - a.t0) / (a.d || a.d0);
+    if (a.kind === 'die' && visibleUnit(a.u)) { const [px, py] = hexXY(a.u.x, a.u.y); drawUnit(g, a.u, px, py, Math.max(0, 1 - k)); }
+    if (a.kind === 'attack' && (view === 'full' || a.v)) {
+      const [ax, ay] = center(...a.a), [dx, dy] = center(...a.d), q = Math.min(1, k * 2.5);
+      g.strokeStyle = `rgba(255,240,220,${0.85 * (1 - k)})`; g.lineWidth = 3; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + (dx - ax) * q, ay + (dy - ay) * q); g.stroke();
+      g.font = '700 20px Lato, sans-serif'; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.8)';
+      const lift = 28 * k;
+      if (a.dd > 0) { g.strokeText(`-${a.dd}`, dx, dy - 20 - lift); g.fillStyle = `rgba(255,96,90,${1 - k * .6})`; g.fillText(`-${a.dd}`, dx, dy - 20 - lift); }
+      if (a.da > 0) { g.strokeText(`-${a.da}`, ax, ay - 20 - lift); g.fillStyle = `rgba(255,96,90,${1 - k * .6})`; g.fillText(`-${a.da}`, ax, ay - 20 - lift); }
+    }
+  }
+  anims = anims.filter(a => clock - a.t0 < (a.d || a.d0));
+  if (hover) { const [px, py] = hexXY(hover.x, hover.y); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 18, py); g.lineTo(px + 54, py); g.lineTo(px + 72, py + 36); g.lineTo(px + 54, py + 72); g.lineTo(px + 18, py + 72); g.lineTo(px, py + 36); g.closePath(); g.stroke(); }
+}
+function drawTimeline(){
+  const g = tctx, W = tl.width, H = tl.height, dpr = devicePixelRatio;
+  g.clearRect(0, 0, W, H);
+  if (!total) return;
+  const bounds = [];
+  E.forEach((e, i) => { if (e.ev === 'scenario') bounds.push(i); });
+  bounds.forEach((b, j) => {
+    const x0 = T[b] / total * W, x1 = (j + 1 < bounds.length ? T[bounds[j+1]] : total) / total * W;
+    g.fillStyle = j % 2 ? '#22262b' : '#1b1e22'; g.fillRect(x0, H * .3, x1 - x0, H * .4);
+    const end = E.slice(b, j + 1 < bounds.length ? bounds[j+1] : E.length).find(e => e.ev === 'end');
+    if (end) { g.fillStyle = end.result === 'victory' ? '#7bc47f' : '#e2686a'; g.fillRect(x1 - 3 * dpr, H * .3, 3 * dpr, H * .4); }
+  });
+  g.fillStyle = '#8fb4dc'; g.fillRect(0, H * .3, (cur >= 0 ? T[cur] : 0) / total * W, H * .4 * 0.25);
+  const px = (cur >= 0 ? T[cur] : 0) / total * W;
+  g.fillStyle = '#ebe8e2'; g.fillRect(px - dpr, H * .15, 2 * dpr, H * .7);
+}
+function hud(){
+  if (!S) return;
+  $('scn').textContent = S.scn || R.meta.campaign;
+  $('turn').textContent = S.turn ? `Turn ${S.turn}${S.maxTurns > 0 ? ` of ${S.maxTurns}` : ''}` : '';
+  $('tod').textContent = S.tod ? `${S.tod.name}${S.tod.lb ? ` (lawful ${S.tod.lb > 0 ? '+' : ''}${S.tod.lb}%)` : ''}` : '';
+  const side = S.sides.find(t => t.side === S.side);
+  $('clock').textContent = side ? `${side.agent ? 'Model' : (side.team || `Side ${side.side}`)} to move` : '';
+  $('legend').innerHTML = S.sides.filter(t => !t.hidden).map(t => `<span><i style="background:${sideColor(t.side)}"></i>${esc(t.agent ? `${modelName(R.meta.model)}` : (t.team || `Side ${t.side}`))}</span>`).join('');
+  const m = R.meta;
+  $('result').textContent = m.finished ? `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}` : 'Still playing';
+}
+
+// ---- loop
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(100, now - last); last = now;
+  if (playing && E.length) {
+    clock += dt * speed;
+    let changed = false;
+    while (cur + 1 < E.length && T[cur + 1] <= clock) { cur++; apply(E[cur], true); changed = true; }
+    if (changed) { renderFeed(); hud(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
+    if (cur >= E.length - 1) setPlaying(false);
+  } else clock += 0;
+  draw(); drawTimeline();
+  requestAnimationFrame(frame);
+}
+function setPlaying(p){ playing = p; $('playIcon').innerHTML = p ? '<path d="M3 2h4v12H3zM9 2h4v12H9z"/>' : '<path d="M4 2l10 6-10 6z"/>'; }
+function stepDecision(dir){
+  setPlaying(false);
+  let i = cur + dir;
+  while (i >= 0 && i < E.length && E[i].ev !== 'decision') i += dir;
+  seekAnimated(Math.max(-1, Math.min(E.length - 1, i)));
+}
+function seekAnimated(i){ seek(i); if (S.map && !terrainCache) fit(); }
+
+// ---- input
+let hover = null, drag = null;
+const map = $('map');
+function toWorld(ev){ const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left - r.width / 2) / cam.z + cam.x, (ev.clientY - r.top - r.height / 2) / cam.z + cam.y]; }
+function hexAt(wx, wy){
+  const x = Math.floor(wx / HW) + 1; let best = null, bd = 1e9;
+  for (let cx = x - 1; cx <= x + 1; cx++) { const y = Math.round((wy - (cx % 2 === 0 ? HH / 2 : 0) - 36) / HH) + 1; for (let cy = y - 1; cy <= y + 1; cy++) { const [a, b] = center(cx, cy), d = (a - wx) ** 2 + (b - wy) ** 2; if (d < bd) { bd = d; best = {x: cx, y: cy}; } } }
+  return best;
+}
+map.addEventListener('pointerdown', ev => { drag = {x: ev.clientX, y: ev.clientY, cx: cam.x, cy: cam.y}; map.setPointerCapture(ev.pointerId); cam.tx = undefined; });
+map.addEventListener('pointerup', () => drag = null);
+map.addEventListener('pointermove', ev => {
+  if (drag) { cam.x = drag.cx - (ev.clientX - drag.x) / cam.z; cam.y = drag.cy - (ev.clientY - drag.y) / cam.z; $('tip').hidden = true; return; }
+  if (!S) return;
+  hover = hexAt(...toWorld(ev));
+  const u = hover && [...S.units.values()].find(q => q.x === hover.x && q.y === hover.y && visibleUnit(q));
+  const tip = $('tip');
+  if (!u) { tip.hidden = true; return; }
+  const side = S.sides.find(t => t.side === u.side) || {};
+  tip.innerHTML = `<canvas width="72" height="72"></canvas><b>${esc(u.name || u.a || u.type)}</b><span>${esc(u.type)}, level ${u.lvl}${u.leader ? ', leader' : ''}</span><span>HP ${u.hp} of ${u.mhp}, XP ${u.xp} of ${u.mxp}</span><span>${esc(side.agent ? modelName(R.meta.model) : (side.team || `Side ${u.side}`))}</span>`;
+  const sp = tint(u.img, sideColor(u.side)); if (sp) tip.querySelector('canvas').getContext('2d').drawImage(sp, 36 - sp.width / 2, 72 - sp.height);
+  const r = map.getBoundingClientRect(); tip.hidden = false;
+  tip.style.left = Math.min(r.width - tip.offsetWidth - 8, ev.clientX - r.left + 16) + 'px'; tip.style.top = Math.min(r.height - tip.offsetHeight - 8, ev.clientY - r.top + 16) + 'px';
+});
+map.addEventListener('pointerleave', () => { hover = null; $('tip').hidden = true; });
+map.addEventListener('wheel', ev => { ev.preventDefault(); const [wx, wy] = toWorld(ev); const z = Math.max(0.12, Math.min(3, cam.z * Math.exp(-ev.deltaY * 0.0015))); cam.x = wx - (wx - cam.x) * cam.z / z; cam.y = wy - (wy - cam.y) * cam.z / z; cam.z = z; cam.tx = undefined; }, {passive: false});
+map.addEventListener('dblclick', fit);
+$('track').addEventListener('pointerdown', ev => {
+  const go = e2 => { const r = $('track').getBoundingClientRect(), t = Math.max(0, Math.min(1, (e2.clientX - r.left) / r.width)) * total; let i = T.findIndex(x => x >= t); if (i < 0) i = E.length - 1; seek(i); };
+  go(ev); const mv = e2 => go(e2), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+$('play').onclick = () => { if (cur >= E.length - 1) seek(-1); setPlaying(!playing); };
+$('prev').onclick = () => stepDecision(-1);
+$('next').onclick = () => stepDecision(1);
+$('speed').onchange = e => speed = +e.target.value;
+$('follow').onchange = e => follow = e.target.checked;
+function setView(v){ view = v; $('vModel').setAttribute('aria-pressed', v === 'model'); $('vFull').setAttribute('aria-pressed', v === 'full'); $('tip').hidden = true; }
+$('vModel').onclick = () => setView('model'); $('vFull').onclick = () => setView('full');
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowRight') stepDecision(1); else if (e.key === 'ArrowLeft') stepDecision(-1);
+  else if (e.key === 'v') setView(view === 'model' ? 'full' : 'model');
+});
+addEventListener('resize', () => { resize(); });
+$('run').onchange = e => { location.hash = e.target.value; };
+addEventListener('hashchange', () => loadRun(location.hash.slice(1)));
+
+async function loadRun(id){
+  const meta = runs.find(r => r.id === id) || runs[0];
+  if (!meta) return;
+  $('run').value = meta.id; setPlaying(false);
+  $('empty').hidden = false; $('empty').textContent = 'Loading the replay';
+  R = await (await fetch(`data/${meta.id}.json`)).json();
+  E = R.events; index(); buildFeed(); terrainCache = null;
+  seek(-1);
+  const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first);
+  frameArmy(); $('empty').hidden = true;
+  setPlaying(true);
+}
+(async () => {
+  resize(); requestAnimationFrame(frame);
+  try {
+    const d = await (await fetch('data/runs.json')).json();
+    runs = d.runs; tiles = d.tiles;
+    $('run').innerHTML = runs.map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join('');
+    await loadRun(location.hash.slice(1));
+  } catch (err) { $('empty').textContent = 'Could not load the replay data.'; }
+})();
+}
+</script>

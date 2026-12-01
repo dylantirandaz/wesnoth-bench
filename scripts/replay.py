@@ -38,6 +38,7 @@ class ReplayPolicy:
             return "stalled"
         d = self.decisions[self.i]
         self.i += 1
+        run.spectate({"ev": "decision", "d": d, "turn": run.msg.state["turn"], "scenario": run.msg.state["scenario"]})
         for a in self.actions.get(d, []):
             if run.msg.kind != "decision":
                 break
@@ -51,17 +52,21 @@ def events(rows):
             if r["type"] in ("unit_died", "scenario_end")]
 
 
-def main(path):
+def main(path, spectate=None, data_dir=None):
     rows = [json.loads(l) for l in open(path)]
     start = next(r for r in rows if r["type"] == "start")
-    summary = rows[-1]
+    summary = rows[-1] if rows[-1]["type"] == "summary" else {}
+    partial = not summary         # a run still in progress: replay what it has done so far
     out = Path(path).with_suffix(".replay.jsonl")
-    cfg = RunConfig(campaign=start["campaign"], difficulty=start["difficulty"], seed=summary.get("seed"),
+    cfg = RunConfig(campaign=start["campaign"], difficulty=start["difficulty"],
+                    seed=start.get("seed") or summary.get("seed") or 1,
                     max_decisions=sum(1 for r in rows if r["type"] == "model"), trace_path=out,
-                    max_cost_usd=float("inf"))
+                    max_cost_usd=float("inf"), spectate_path=spectate, data_dir=data_dir,
+                    addons_dir=start.get("addons_dir"))
     s = run_campaign(ReplayPolicy(rows), cfg)
     replayed = [json.loads(l) for l in open(out)]
-    same = events(rows) == events(replayed)
+    a, b = events(rows), events(replayed)
+    same = a[:len(b)] == b and (partial or len(a) == len(b))
     s["replay_matches_original"] = same
     s["original"] = {k: summary.get(k) for k in ("policy", "cost_usd", "stop_reason", "decisions", "usage")}
     with open(out, "a") as f:
@@ -69,11 +74,16 @@ def main(path):
     print(json.dumps({"replay_matches_original": same, "scenarios_won": s["scenarios_won"], "metrics": s["metrics"]},
                      indent=1))
     if not same:
-        a, b = events(rows), events(replayed)
         i = next((k for k in range(min(len(a), len(b))) if a[k] != b[k]), min(len(a), len(b)))
         print(f"first difference at event {i}: original {a[i:i+2]} replay {b[i:i+2]}", file=sys.stderr)
         sys.exit(1)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("trace")
+    ap.add_argument("--spectate", help="also write the spectator viewer's full-state stream to this file")
+    ap.add_argument("--data-dir", help="alternative game data folder")
+    a = ap.parse_args()
+    main(a.trace, a.spectate, a.data_dir)

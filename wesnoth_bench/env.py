@@ -50,7 +50,7 @@ class WesnothEnv:
                  mp_scenario: str | None = None, mp_args: list[str] | None = None,
                  seed: int | None = None, load_save: str | None = None, extra_args: list[str] | None = None,
                  timeout: float = 120.0, baseline_ai: str | None = None, addons_dir: str | Path | None = None,
-                 debug: bool = False):
+                 debug: bool = False, spectate: bool = False, data_dir: str | Path | None = None):
         self.campaign = campaign
         self.difficulty = difficulty
         self.scenario = scenario
@@ -62,6 +62,8 @@ class WesnothEnv:
         self.timeout = timeout
         self.baseline_ai = baseline_ai      # e.g. "ai/ais/ai_default_rca.cfg": the game's own AI plays instead
         self.debug = debug                  # enables the __debug_* commands; harness self-tests only
+        self.spectate = spectate            # streams full game state for the spectator viewer; replays only
+        self.data_dir = Path(data_dir) if data_dir else WESNOTH_SRC
         self.tmp = Path(tempfile.mkdtemp(prefix="wesnoth-bench-"))
         self.userdata = self.tmp / "userdata"
         self.userdata.mkdir()
@@ -88,7 +90,7 @@ class WesnothEnv:
 
     def _args(self) -> list[str]:
         binary = find_binary()
-        args = [str(binary), "--data-dir", str(WESNOTH_SRC), "--userdata-dir", str(self.userdata),
+        args = [str(binary), "--data-dir", str(self.data_dir), "--userdata-dir", str(self.userdata),
                 "--nogui", "--nosound", "--exit-at-end", "--log-error=all"]
         if self.load_save:
             args += ["--load", self.load_save]
@@ -114,6 +116,8 @@ class WesnothEnv:
             env["WESNOTH_BENCH_BASELINE"] = self.baseline_ai
         if self.debug:
             env["WESNOTH_BENCH_DEBUG"] = "1"
+        if self.spectate:
+            env["WESNOTH_BENCH_SPECTATE"] = "1"
         if self.seed is not None:
             # Seeds the engine's other random sources (unit traits, names) so a seed replays the same game.
             env["WESNOTH_BENCH_SEED"] = str(self.seed)

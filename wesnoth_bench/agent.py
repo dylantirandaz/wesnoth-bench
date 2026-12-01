@@ -134,6 +134,8 @@ class RunConfig:
     trace_path: Path | None = None
     addons_dir: str | None = None       # folder of add-on campaigns (the held-out set)
     debug: bool = False                 # enables engine debug commands; never for scored runs
+    spectate_path: Path | None = None   # replays only: write the viewer's full-state stream here
+    data_dir: str | None = None         # alternative game data folder (development)
 
 
 @dataclass
@@ -154,6 +156,11 @@ class Run:
     ended: list[dict] = field(default_factory=list)      # scenarios that ended and have not been debriefed
     forced_end_turn: bool = False        # the harness ended the agent's last turn for it
     capped: bool = False                 # a scenario without a turn limit passed the benchmark's turn cap
+    spectate_file: object = None         # replays only: full-state stream for the viewer, never shown to a model
+
+    def spectate(self, record: dict):
+        if self.spectate_file is not None:
+            self.spectate_file.write(json.dumps(record) + "\n")
 
     def take_story(self) -> str:
         text = "\n".join(self.story_buf).strip()
@@ -208,6 +215,8 @@ def _handle_event(run: Run, m: Message):
         run.log(type="scenario_end", scenario=r["scenario"], result=r["result"], turn=r["turn"], report=r.get("report"))
     elif m.kind == "attack_eval":
         run.pending_eval = r.get("options") or []
+    elif m.kind == "spectate":
+        run.spectate({k: v for k, v in r.items() if k != "type"})
     elif m.kind == "turn_cap":
         cur = run.current()
         if cur and cur["result"] is None:
@@ -369,9 +378,13 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         Path(cfg.trace_path).parent.mkdir(parents=True, exist_ok=True)
         Path(cfg.trace_path).write_text("")
     env = WesnothEnv(campaign=cfg.campaign, difficulty=cfg.difficulty, scenario=cfg.scenario, seed=cfg.seed,
-                     addons_dir=cfg.addons_dir, debug=cfg.debug)
+                     addons_dir=cfg.addons_dir, debug=cfg.debug, spectate=cfg.spectate_path is not None,
+                     data_dir=cfg.data_dir)
     run = Run(cfg, env)
     run.policy = policy
+    if cfg.spectate_path:
+        Path(cfg.spectate_path).parent.mkdir(parents=True, exist_ok=True)
+        run.spectate_file = open(cfg.spectate_path, "w")
     t0 = time.time()
     stop = "exit"
     try:
@@ -379,7 +392,8 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
             policy.prepare(run)     # a choice can come before the first decision
         run.msg = env.start()
         advance_events(run)
-        run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, policy=policy.describe())
+        run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, seed=cfg.seed, addons_dir=cfg.addons_dir,
+                policy=policy.describe())
         if run.msg.kind != "decision":
             stop = "exit_before_first_decision"
         else:
@@ -408,6 +422,8 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         collect_open_report(run)
     finally:
         env.close()
+        if run.spectate_file is not None:
+            run.spectate_file.close()
     if run.capped:
         stop = "turn_cap"
     s = summarize(run, policy, stop, t0)
