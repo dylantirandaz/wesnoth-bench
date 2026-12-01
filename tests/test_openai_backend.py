@@ -1,5 +1,5 @@
 """OpenAIBackend against a fake chat-completions client: tool-call parsing, bad JSON, cost accounting."""
-import sys, types
+import json, sys, types
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from wesnoth_bench.agent import OpenAIBackend, TOOLS
@@ -40,5 +40,11 @@ be2 = OpenAIBackend("m", client=B(chat=B(completions=Fake([response([], cost=Non
                     price_cached=0.4)
 be2.call("sys", [], TOOLS)
 check(abs(be2.cost_usd() - (100 * 4 + 900 * 0.4 + 50 * 20) / 1e6) < 1e-12, "without a reported cost, cached tokens use the cache price")
+resp = response([call("c", "end_turn", "{}")], cost=0.001)
+resp.choices[0].message.model_extra = {"reasoning": "Night is coming; pull back to the village."}
+be3 = OpenAIBackend("m", client=B(chat=B(completions=Fake([resp]))))
+r3 = be3.call("sys", [], TOOLS)
+check(r3.reasoning.startswith("Night is coming"), "the provider's reasoning summary is captured")
+check("Night is coming" not in json.dumps(be3.assistant(r3)), "the reasoning summary is never sent back to the model")
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

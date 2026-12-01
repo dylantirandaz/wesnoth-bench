@@ -56,6 +56,11 @@ def panel_from_trace(rows):
             e = entry(r["decision"])
             e["text"] = (r.get("text") or "")[:1500]
             e["cost"] = round((r.get("usage") or {}).get("cost_usd", 0.0), 4)
+            if r.get("reasoning"):
+                e["reasoning"] = r["reasoning"][:2500]
+            for c in r.get("calls") or []:
+                if c.get("name") == "update_notes" and isinstance((c.get("input") or {}).get("notes"), str):
+                    e["notes"] = c["input"]["notes"][:4000]
         elif t == "action":
             entry(r["decision"])["actions"].append({"tool": r["tool"], "input": r["input"], "result": (r.get("result") or "")[:300]})
         elif t == "memory_reset":
@@ -64,7 +69,11 @@ def panel_from_trace(rows):
             entry(r["decision"]).setdefault("choices", []).append(
                 {"speaker": r.get("speaker"), "message": r.get("message"), "options": r.get("options"), "picked": r.get("picked")})
         elif t == "debrief":
-            entry(r["decision"])["debrief"] = (r.get("text") or "")[:1200]
+            e = entry(r["decision"])
+            e["debrief"] = (r.get("text") or "")[:1200]
+            for c in r.get("calls") or []:
+                if c.get("name") == "update_notes" and isinstance((c.get("input") or {}).get("notes"), str):
+                    e["notes"] = c["input"]["notes"][:4000]
     return panel
 
 
@@ -77,6 +86,8 @@ def main(out, specs):
         label, paths = spec.split("=", 1)
         spect, trace = paths.split(":", 1)
         events = load(spect)
+        obs = {str(e["d"]): e["text"] for e in events if e["ev"] == "obs"}
+        events = [e for e in events if e["ev"] != "obs"]
         rows = load(trace)
         summary = next((r for r in reversed(rows) if r["type"] == "summary"), None)
         replay = Path(trace).with_suffix(".replay.jsonl")
@@ -104,6 +115,8 @@ def main(out, specs):
                          "cost_usd": summary.get("cost_usd"), "stop_reason": summary.get("stop_reason"),
                          "campaign_completed": m.get("campaign_completed"), "units_lost": m.get("units_lost"),
                          "trade_ratio": m.get("trade_ratio")})
+        meta["has_obs"] = bool(obs)
+        (out / "data" / f"{rid}.obs.json").write_text(json.dumps(obs, separators=(",", ":")))
         (out / "data" / f"{rid}.json").write_text(json.dumps({"meta": meta, "events": events,
                                                               "panel": panel_from_trace(rows)}, separators=(",", ":")))
         runs.append(meta)

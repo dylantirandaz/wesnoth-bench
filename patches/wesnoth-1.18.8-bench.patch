@@ -679,10 +679,10 @@ index b5bfd270..32752506 100644
  
 diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
 new file mode 100644
-index 00000000..e388c94b
+index 00000000..0f8e08cb
 --- /dev/null
 +++ b/data/lua/wesnoth_bench.lua
-@@ -0,0 +1,646 @@
+@@ -0,0 +1,650 @@
 +-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
 +-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
 +--
@@ -1202,6 +1202,7 @@ index 00000000..e388c94b
 +		return { id = u.id, a = alias.peek(u) or json.null, type = u.type, name = tostring(u.name or ""),
 +			side = u.side, x = u.x, y = u.y, hp = u.hitpoints, mhp = u.max_hitpoints, xp = u.experience,
 +			mxp = u.max_experience, lvl = u.level, leader = u.canrecruit, img = unit_image(u),
++			cost = (wesnoth.unit_types[u.type] or {}).cost or 0,
 +			v = vis and (vis[u.id] or is_agent_side(u.side)) or json.null }
 +	end
 +	local function emit(ev, data)
@@ -1252,6 +1253,9 @@ index 00000000..e388c94b
 +			villages[#villages + 1] = { loc[1], loc[2], wesnoth.map.get_owner(loc) or 0 }
 +		end
 +		data.villages = villages
++		local gold = {}
++		for _, t in ipairs(wesnoth.sides) do gold[#gold + 1] = { t.side, t.gold } end
++		data.gold = gold
 +		local sides = agent_sides()
 +		if full and #sides > 0 then data.fog = fog_rows(sides[1]) end
 +		local rows = map_rows()

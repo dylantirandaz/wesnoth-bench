@@ -515,6 +515,7 @@ class Reply:
     served_by: str | None
     raw: object                     # the provider's own response, for building the assistant message
     usage: dict = field(default_factory=dict)   # this call's tokens (and the provider's own cost, if it reports one)
+    reasoning: str = ""             # the provider's reasoning summary; logged for the viewer, never sent back
 
 
 class AnthropicBackend:
@@ -570,7 +571,8 @@ class AnthropicBackend:
         text = " ".join(b.text for b in resp.content if b.type == "text").strip()
         usage = {k: getattr(u, k, 0) or 0 for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
                                                    "cache_creation_input_tokens")}
-        return Reply(text, calls, resp.stop_reason == "refusal", getattr(resp, "model", self.model), resp, usage)
+        thinking = " ".join((getattr(b, "thinking", "") or "") for b in resp.content if b.type == "thinking").strip()
+        return Reply(text, calls, resp.stop_reason == "refusal", getattr(resp, "model", self.model), resp, usage, thinking)
 
     def assistant(self, reply: Reply) -> list:
         return [{"role": "assistant", "content": reply.raw.content}]
@@ -666,8 +668,10 @@ class OpenAIBackend:
             except json.JSONDecodeError:
                 calls.append(Call(tc.id, tc.function.name, {}, error="the tool arguments were not valid JSON"))
         refused = choice.finish_reason == "content_filter" or bool(getattr(msg, "refusal", None))
+        extra = getattr(msg, "model_extra", None) or {}
+        reasoning = extra.get("reasoning") or extra.get("reasoning_content") or ""
         return Reply((msg.content or "").strip(), calls, refused, getattr(resp, "model", self.model), resp,
-                     call_usage)
+                     call_usage, reasoning if isinstance(reasoning, str) else "")
 
     def assistant(self, reply: Reply) -> list:
         msg = reply.raw.choices[0].message
@@ -814,7 +818,7 @@ class ModelPolicy:
             if c.name == "update_notes" and not c.error:
                 self.notes = str(c.input.get("notes", ""))
         run.log(type="debrief", text=reply.text, calls=[{"name": c.name, "input": c.input} for c in reply.calls],
-                served_by=reply.served_by)
+                served_by=reply.served_by, reasoning=reply.reasoning[:6000])
 
     def step(self, run: Run) -> str:
         if (run.decision - self.segment_start >= run.cfg.segment
@@ -830,7 +834,7 @@ class ModelPolicy:
         self.messages += self.backend.assistant(reply)
         calls = reply.calls
         run.log(type="model", text=reply.text, calls=[{"name": c.name, "input": c.input} for c in calls],
-                served_by=reply.served_by, usage=reply.usage)
+                served_by=reply.served_by, usage=reply.usage, reasoning=reply.reasoning[:6000])
         if not calls:
             self.messages += self.backend.user("Use the tools to act, and end_turn when done.\n\n"
                                                + self._obs(run, include_map=False))

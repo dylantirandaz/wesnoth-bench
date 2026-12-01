@@ -10,6 +10,7 @@ from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from wesnoth_bench.agent import RunConfig, run_campaign, send, build_command, GAME_TOOL_NAMES, QUERY_TOOL_NAMES
+from wesnoth_bench.render import render_observation
 
 
 class ReplayPolicy:
@@ -23,12 +24,35 @@ class ReplayPolicy:
             if r["type"] == "action":
                 self.actions[r["decision"]].append(r)
         self.picks = [r["picked"] for r in rows if r["type"] == "choice"]
+        self.reset_notes = [r.get("notes") or "" for r in rows if r["type"] == "memory_reset"]
         self.i = 0
+        self.seg_start, self.seg_scn, self.prev_turn = None, None, None
         self.model = (rows[-1].get("policy") or {}).get("model", "replay")
 
     def describe(self): return {"name": "replay", "of": self.model}
     def cost_usd(self): return 0.0
     def begin(self, run): pass
+
+    def observation(self, run):
+        """The text the model received before this decision, rebuilt with the same rules as ModelPolicy:
+        a full view with the map at each memory reset, the map again whenever the turn changed."""
+        st = run.msg.state
+        parts = []
+        new_segment = (self.seg_start is None or run.decision - self.seg_start >= run.cfg.segment
+                       or st["scenario"] != self.seg_scn)
+        if new_segment:
+            if self.seg_start is not None:
+                notes = self.reset_notes.pop(0) if self.reset_notes else ""
+                parts += ["MEMORY RESET. Your earlier conversation is gone.", "YOUR NOTES\n" + (notes or "(you saved no notes)")]
+            self.seg_start, self.seg_scn = run.decision, st["scenario"]
+        notes = []
+        if run.forced_end_turn:
+            notes.append("NOTE: your previous turn was ended by the game because you used too many replies in it.")
+            run.forced_end_turn = False
+        include_map = new_segment or st["turn"] != self.prev_turn
+        self.prev_turn = st["turn"]
+        parts.append(render_observation(st, run.map_info, story=run.take_story(), include_map=include_map, notes=notes))
+        return "\n\n".join(parts)
 
     def choose(self, run, choice):
         return self.picks.pop(0) if self.picks else 1
@@ -39,6 +63,8 @@ class ReplayPolicy:
         d = self.decisions[self.i]
         self.i += 1
         run.spectate({"ev": "decision", "d": d, "turn": run.msg.state["turn"], "scenario": run.msg.state["scenario"]})
+        if run.spectate_file is not None:
+            run.spectate({"ev": "obs", "d": d, "text": self.observation(run)})
         for a in self.actions.get(d, []):
             if run.msg.kind != "decision":
                 break

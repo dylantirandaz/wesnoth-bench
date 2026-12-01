@@ -37,7 +37,37 @@ button,select{font:inherit;color:inherit}
 .tip b{font-size:15px}
 .legend{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;flex-wrap:wrap;background:rgba(14,15,17,.82);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
-.feed{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:12px 14px 40px}
+.side{display:grid;grid-template-rows:auto minmax(0,1fr);border-left:1px solid var(--line);background:var(--panel);min-height:0}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;padding:10px 8px;cursor:pointer;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);box-shadow:inset 0 -2px 0 var(--steel)}
+.feed,.pane{overflow-y:auto;padding:12px 14px 40px;min-height:0}
+.think{margin:6px 0;padding:6px 10px;border-left:2px solid #4a5560;color:#c8ccd2;font-size:13px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.think.open{display:block}
+.think i{font-style:normal;color:var(--mute);margin-right:6px}
+.saw{background:none;border:1px solid var(--line);border-radius:5px;padding:2px 8px;font-size:12px;color:var(--mute);cursor:pointer;margin-top:6px}
+.saw:hover{color:var(--ink);border-color:#3d434a}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0;width:min(920px,94vw);max-height:86vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.jn h3{margin:4px 0 2px;font-size:15px}
+.jn .meta{color:var(--mute);font-size:13px;margin-bottom:8px}
+.jn .body{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:13px;white-space:pre-wrap}
+.jn mark{background:rgba(143,180,220,.22);color:var(--ink);border-radius:2px}
+.jn .hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jn .hist button{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:3px 8px;font-size:12px;color:var(--mute);cursor:pointer}
+.jn .hist button.cur{color:var(--ink);border-color:var(--steel)}
+.st h3{margin:14px 0 4px;font-size:14px;font-weight:700}
+.st svg{width:100%;height:110px;display:block}
+.st .key{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:13px}
+.st .key i{display:inline-block;width:10px;height:3px;margin-right:6px;vertical-align:3px}
+.st .marks{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;color:var(--mute);margin-top:6px}
+.st .marks i{display:inline-block;width:3px;height:12px;vertical-align:-1px}
+.score{position:absolute;left:12px;top:12px;display:grid;grid-template-columns:auto repeat(3,auto);gap:2px 14px;background:rgba(14,15,17,.84);border:1px solid var(--line);border-radius:6px;padding:7px 11px;font-size:13px;font-variant-numeric:tabular-nums}
+.score span{color:var(--mute)}
+.score b{font-weight:700}
+.live{color:#ff8a7a;font-weight:700}
 .item{padding:10px 0;border-bottom:1px solid var(--line)}
 .item:last-child{border-bottom:0}
 .hd{display:flex;justify-content:space-between;gap:10px;color:var(--mute);font-size:13px}
@@ -62,7 +92,7 @@ button,select{font:inherit;color:inherit}
 .track canvas{position:absolute;inset:0;width:100%;height:100%}
 .clock{color:var(--mute);font-size:13px;white-space:nowrap;min-width:150px;text-align:right}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
-@media(max-width:900px){.bar{gap:8px 12px;padding-block:8px}.brand{display:none}.bar .sel{flex-basis:100%;max-width:none}.where{order:1;flex-basis:100%;gap:4px 12px}.seg,.chk{order:2}.where b{font-size:16px}.seg button{padding:5px 10px}body{overflow:auto;display:block}.stage{grid-template-columns:1fr}.map{height:62svh}.feed{border-left:0;border-top:1px solid var(--line);max-height:none;overflow:visible}.foot{position:sticky;bottom:0;flex-wrap:wrap}.clock{min-width:0;text-align:left}.track{flex-basis:100%;order:5}}
+@media(max-width:900px){.bar{gap:8px 12px;padding-block:8px}.brand{display:none}.bar .sel{flex-basis:100%;max-width:none}.where{order:1;flex-basis:100%;gap:4px 12px}.seg,.chk{order:2}.where b{font-size:16px}.seg button{padding:5px 10px}body{overflow:auto;display:block}.stage{grid-template-columns:1fr}.map{height:62svh}.side{border-left:0;border-top:1px solid var(--line)}.feed,.pane{max-height:none;overflow:visible}.foot{position:sticky;bottom:0;flex-wrap:wrap}.clock{min-width:0;text-align:left}.track{flex-basis:100%;order:5}}
 </style>
 
 <header class="bar">
@@ -82,9 +112,19 @@ button,select{font:inherit;color:inherit}
     <div class="banner" id="banner"><b id="bTitle"></b><span id="bSub"></span></div>
     <div class="tip" id="tip" hidden></div>
     <div class="legend" id="legend"></div>
+    <div class="score" id="score" hidden></div>
     <div class="empty" id="empty">Loading the replay</div>
   </div>
-  <aside class="feed" id="feed" aria-label="Model and story"></aside>
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="feed" aria-selected="true">Feed</button>
+      <button role="tab" data-tab="journal" aria-selected="false">Journal</button>
+      <button role="tab" data-tab="stats" aria-selected="false">Stats</button>
+    </div>
+    <div class="feed" id="feed" aria-label="Model and story"></div>
+    <div class="pane jn" id="journal" hidden></div>
+    <div class="pane st" id="stats" hidden></div>
+  </aside>
 </main>
 
 <footer class="foot">
@@ -95,6 +135,8 @@ button,select{font:inherit;color:inherit}
   <div class="track" id="track"><canvas id="tl"></canvas></div>
   <span class="clock" id="clock"></span>
 </footer>
+
+<dialog id="sawDlg"><header><b id="sawTitle">What it saw</b><button class="saw" id="sawClose">Close</button></header><pre id="sawText"></pre></dialog>
 
 <script>
 {
@@ -181,7 +223,7 @@ function buildFog(){
 }
 
 // ---- events -> state
-function blank(){ return {units: new Map(), villages: [], tod: null, turn: 0, side: 0, map: null, fog: null, sides: [], scn: null, maxTurns: null, index: 0, result: null}; }
+function blank(){ return {units: new Map(), villages: [], tod: null, turn: 0, side: 0, map: null, fog: null, sides: [], scn: null, maxTurns: null, index: 0, result: null, gold: []}; }
 function apply(e, animate){
   switch (e.ev) {
     case 'scenario':
@@ -191,6 +233,7 @@ function apply(e, animate){
       break;
     case 'turn':
       S.units = new Map(e.units.map(u => [u.id, u])); S.villages = e.villages; S.tod = e.tod; S.turn = e.turn; S.side = e.side;
+      if (e.gold) S.gold = e.gold;
       if (e.map) { S.map = e.map.map(r => r.split(' ')); dirtyTerrain = true; }
       if (e.fog) { S.fog = e.fog; dirtyFog = true; }
       break;
@@ -222,19 +265,82 @@ function seek(i){
   if (s >= 0) { Object.assign(S, structuredCloneLite(snapState[s])); }
   for (let k = (s >= 0 ? s + 1 : 0); k <= i; k++) apply(E[k], false);
   cur = i; clock = i >= 0 ? T[i] : 0; anims = [];
-  dirtyTerrain = true; renderFeed(true); hud();
+  dirtyTerrain = true; renderFeed(true); renderSide(true); hud();
 }
-const structuredCloneLite = st => ({...st, units: new Map([...st.units].map(([k, u]) => [k, {...u}])), villages: st.villages.map(v => v.slice())});
+const structuredCloneLite = st => ({...st, units: new Map([...st.units].map(([k, u]) => [k, {...u}])), villages: st.villages.map(v => v.slice()), gold: (st.gold || []).map(g => g.slice())});
 let snapState = {};
+let JOURNAL = [], STATS = [], MARKS = [];
+const isAgent = side => !!(S.sides.find(t => t.side === side) || {}).agent;
+function tally(){
+  const r = {model: {army: 0, villages: 0, gold: 0}, other: {army: 0, villages: 0, gold: 0}};
+  for (const u of S.units.values()) r[isAgent(u.side) ? 'model' : 'other'].army += u.cost || 0;
+  for (const [, , o] of S.villages) if (o) r[isAgent(o) ? 'model' : 'other'].villages++;
+  for (const [side, g] of S.gold || []) { const t = S.sides.find(q => q.side === side); if (t && !t.hidden) r[t.agent ? 'model' : 'other'].gold += g; }
+  return r;
+}
 function index(){
-  T = []; snaps = []; snapState = {}; let t = 0;
+  T = []; snaps = []; snapState = {}; JOURNAL = []; STATS = []; MARKS = []; let t = 0, dangerTurn = null;
   S = blank();
   E.forEach((e, i) => {
     t += (DUR[e.ev] ?? 0); T.push(t);
+    if (e.ev === 'die') {
+      const u = S.units.get(e.id), who = u && esc(u.name || u.a || u.type);
+      if (u && isAgent(u.side) && u.lvl >= 2) MARKS.push({k: i, kind: 'vet', label: `${who}, a level ${u.lvl} veteran, was lost`});
+      if (u && !isAgent(u.side) && u.leader) MARKS.push({k: i, kind: 'leader', label: `Enemy leader ${who} was killed`});
+    }
+    if (e.ev === 'attack') {
+      const d = S.units.get(e.d);
+      if (d && isAgent(d.side) && d.leader && e.d_hp > 0 && e.d_hp / d.mhp < 0.3 && dangerTurn !== `${S.index}:${S.turn}`) {
+        dangerTurn = `${S.index}:${S.turn}`; MARKS.push({k: i, kind: 'danger', label: `${esc(d.name || d.type)} down to ${e.d_hp} HP`});
+      }
+    }
+    if (e.ev === 'unit' && e.unit.kind === undefined && e.kind === 'post advance' && isAgent(e.unit.side)) MARKS.push({k: i, kind: 'lvl', label: `${esc(e.unit.name || e.unit.a || e.unit.type)} became a ${esc(e.unit.type)}`});
     apply(e, false);
-    if (e.ev === 'turn') { snaps.push(i); snapState[i] = structuredCloneLite(S); }
+    if (e.ev === 'turn') { snaps.push(i); snapState[i] = structuredCloneLite(S); STATS.push({k: i, battle: S.index, turn: S.turn, ...tally()}); }
+    if (e.ev === 'decision') { const p = R.panel[String(e.d)]; if (p && p.notes !== undefined) JOURNAL.push({k: i, d: e.d, turn: e.turn, text: p.notes}); }
   });
   total = t;
+}
+const MARK_COLORS = {vet: '#e2686a', lvl: '#ebe8e2', danger: '#f0a04b', leader: '#f0d36a'};
+
+// ---- journal and stats panes
+let tab = 'feed';
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  $('feed').hidden = tab !== 'feed'; $('journal').hidden = tab !== 'journal'; $('stats').hidden = tab !== 'stats';
+  renderSide(true);
+});
+let lastSide = -2;
+function renderSide(force){
+  if (!force && cur === lastSide) return;
+  lastSide = cur;
+  if (tab === 'journal') renderJournal(); else if (tab === 'stats') renderStats();
+}
+function renderJournal(){
+  const seen = JOURNAL.filter(n => n.k <= cur);
+  if (!seen.length) { $('journal').innerHTML = '<p class="meta">The model has not written any notes yet. Its notes are the only memory it keeps across resets.</p>'; return; }
+  const now = seen[seen.length - 1], prev = seen.length > 1 ? new Set(seen[seen.length - 2].text.split('\n')) : new Set();
+  const body = now.text.split('\n').map(l => prev.size && !prev.has(l) && l.trim() ? `<mark>${esc(l)}</mark>` : esc(l)).join('\n');
+  $('journal').innerHTML = `<h3>${esc(modelName(R.meta.model))}'s notes</h3><div class="meta">Written at decision ${now.d + 1}, turn ${now.turn}. ${seen.length > 1 ? 'Highlighted lines are new since the last version.' : ''}</div><div class="body">${body}</div>`
+    + `<div class="meta" style="margin-top:14px">Earlier versions</div><div class="hist">${seen.slice(-40).map(n => `<button data-k="${n.k}" class="${n === now ? 'cur' : ''}">Decision ${n.d + 1}</button>`).join('')}</div>`;
+}
+$('journal').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { setPlaying(false); seek(+b.dataset.k); } });
+function chart(series, key, label){
+  if (series.length < 2) return '';
+  const W = 320, H = 100, pad = 4, vals = series.flatMap(r => [r.model[key], r.other[key]]), max = Math.max(1, ...vals);
+  const x = j => pad + j / (series.length - 1) * (W - 2 * pad), y = v => H - pad - v / max * (H - 2 * pad);
+  const line = who => series.map((r, j) => `${j ? 'L' : 'M'}${x(j).toFixed(1)},${y(r[who][key]).toFixed(1)}`).join('');
+  const at = series.findIndex(r => r.k > cur), j = at < 0 ? series.length - 1 : Math.max(0, at - 1);
+  const agent = S.sides.find(t => t.agent), mc = agent ? sideColor(agent.side) : '#e63b3b';
+  return `<h3>${label}</h3><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${line('other')}" fill="none" stroke="#7d828a" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="${line('model')}" fill="none" stroke="${mc}" stroke-width="2.2" vector-effect="non-scaling-stroke"/><line x1="${x(j)}" x2="${x(j)}" y1="0" y2="${H}" stroke="#ebe8e2" stroke-opacity=".5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderStats(){
+  const series = STATS.filter(r => r.battle === S.index);
+  const agent = S.sides.find(t => t.agent), mc = agent ? sideColor(agent.side) : '#e63b3b';
+  $('stats').innerHTML = `<div class="key"><span><i style="background:${mc}"></i>${esc(modelName(R.meta.model))}</span><span><i style="background:#7d828a"></i>Other sides</span></div>`
+    + (series.length < 2 ? '<p class="meta">Charts fill in as the battle goes on.</p>' : chart(series, 'army', 'Army value (gold cost of units on the map)') + chart(series, 'villages', 'Villages held') + chart(series, 'gold', 'Gold in the treasury'))
+    + `<h3>Timeline marks</h3><div class="marks"><i style="background:${MARK_COLORS.vet}"></i><span>a veteran (level 2 or higher) was lost</span><i style="background:${MARK_COLORS.lvl}"></i><span>a unit levelled up</span><i style="background:${MARK_COLORS.danger}"></i><span>the model's leader fell below 30% HP</span><i style="background:${MARK_COLORS.leader}"></i><span>an enemy leader was killed</span></div>`;
 }
 
 // ---- feed
@@ -267,9 +373,11 @@ function decisionHtml(e){
   const choices = (p.choices || []).map(c => `<div class="notes">${esc(c.speaker || 'Choice')}: ${esc(c.message || '')}\n→ ${esc((c.options || [])[c.picked - 1] || '')}</div>`).join('');
   return `<div class="item" data-d="${e.d}"><div class="hd"><b>Decision ${e.d + 1}</b><span>Turn ${e.turn}${p.cost ? `, $${p.cost.toFixed(3)}` : ''}</span></div>`
     + (p.reset_notes !== undefined ? `<div class="notes"><b>Memory reset.</b> Notes it kept:\n${esc(p.reset_notes || '(none)')}</div>` : '')
+    + (p.reasoning ? `<div class="think"><i>Thinking</i>${esc(p.reasoning)}</div>` : '')
     + (p.text ? `<div class="txt">${esc(p.text)}</div>` : '')
     + (acts ? `<div class="act">${acts}</div>` : '') + choices
-    + (p.debrief ? `<div class="notes"><b>Debrief.</b> ${esc(p.debrief)}</div>` : '') + `</div>`;
+    + (p.debrief ? `<div class="notes"><b>Debrief.</b> ${esc(p.debrief)}</div>` : '')
+    + (R.meta.has_obs ? `<button class="saw" data-d="${e.d}">What it saw</button>` : '') + `</div>`;
 }
 const NOTES = [[/beyond this turn's movement/, 'moved partway'], [/enemy came into view/, 'stopped, enemy sighted'], [/stopped short/, 'stopped short']];
 const shortNote = n => { if (!n) return ''; for (const [re, s] of NOTES) if (re.test(n)) return s; return n; };
@@ -297,6 +405,18 @@ function describe(a){
   }
 }
 let lastFeed = -2, userScrolled = false, autoScrolling = false;
+let OBS = null;
+$('feed').addEventListener('click', async ev => {
+  const th = ev.target.closest('.think'); if (th) { th.classList.toggle('open'); return; }
+  const b = ev.target.closest('.saw'); if (!b) return;
+  setPlaying(false);
+  $('sawTitle').textContent = `What the model saw before decision ${+b.dataset.d + 1}`;
+  $('sawText').textContent = 'Loading';
+  $('sawDlg').showModal();
+  try { if (!OBS || OBS.id !== R.meta.id) OBS = {id: R.meta.id, data: await (await fetch(`data/${R.meta.id}.obs.json`)).json()}; $('sawText').textContent = OBS.data[b.dataset.d] || 'Not recorded for this decision.'; }
+  catch { $('sawText').textContent = 'Could not load the observations.'; }
+});
+$('sawClose').onclick = () => $('sawDlg').close();
 $('feed').addEventListener('scroll', () => { if (autoScrolling) return; const f = $('feed'); userScrolled = f.scrollTop + f.clientHeight < f.scrollHeight - 80; });
 function renderFeed(force){
   const n = cur >= 0 ? feedCount[cur] : 0;
@@ -403,6 +523,7 @@ function drawTimeline(){
     const end = E.slice(b, j + 1 < bounds.length ? bounds[j+1] : E.length).find(e => e.ev === 'end');
     if (end) { g.fillStyle = end.result === 'victory' ? '#7bc47f' : '#e2686a'; g.fillRect(x1 - 3 * dpr, H * .3, 3 * dpr, H * .4); }
   });
+  for (const m of MARKS) { const x = T[m.k] / total * W; g.fillStyle = MARK_COLORS[m.kind]; g.fillRect(x - dpr, H * .05, 2 * dpr, H * .22); }
   g.fillStyle = '#8fb4dc'; g.fillRect(0, H * .3, (cur >= 0 ? T[cur] : 0) / total * W, H * .4 * 0.25);
   const px = (cur >= 0 ? T[cur] : 0) / total * W;
   g.fillStyle = '#ebe8e2'; g.fillRect(px - dpr, H * .15, 2 * dpr, H * .7);
@@ -415,8 +536,12 @@ function hud(){
   const side = S.sides.find(t => t.side === S.side);
   $('clock').textContent = side ? `${side.agent ? 'Model' : (side.team || `Side ${side.side}`)} to move` : '';
   $('legend').innerHTML = S.sides.filter(t => !t.hidden).map(t => `<span><i style="background:${sideColor(t.side)}"></i>${esc(t.agent ? `${modelName(R.meta.model)}` : (t.team || `Side ${t.side}`))}</span>`).join('');
+  const tl2 = tally(), sc = $('score');
+  sc.hidden = !S.sides.length;
+  sc.innerHTML = `<span></span><span>Army</span><span>Villages</span><span>Gold</span><b>${esc(modelName(R.meta.model))}</b><b>${tl2.model.army}</b><b>${tl2.model.villages}</b><b>${tl2.model.gold}</b><span>Others</span><span>${tl2.other.army}</span><span>${tl2.other.villages}</span><span>${tl2.other.gold}</span>`;
   const m = R.meta;
-  $('result').textContent = m.finished ? `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}` : 'Still playing';
+  $('result').innerHTML = m.finished ? '' : '<span class="live">Live</span> ';
+  $('result').append( m.finished ? `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}` : 'still playing, updates every few minutes');
 }
 
 // ---- loop
@@ -427,7 +552,7 @@ function frame(now){
     clock += dt * speed;
     let changed = false;
     while (cur + 1 < E.length && T[cur + 1] <= clock) { cur++; apply(E[cur], true); changed = true; }
-    if (changed) { renderFeed(); hud(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
+    if (changed) { renderFeed(); renderSide(); hud(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
     if (cur >= E.length - 1) setPlaying(false);
   } else clock += 0;
   draw(); drawTimeline();
@@ -473,6 +598,12 @@ $('track').addEventListener('pointerdown', ev => {
   const go = e2 => { const r = $('track').getBoundingClientRect(), t = Math.max(0, Math.min(1, (e2.clientX - r.left) / r.width)) * total; let i = T.findIndex(x => x >= t); if (i < 0) i = E.length - 1; seek(i); };
   go(ev); const mv = e2 => go(e2), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
+$('track').addEventListener('pointermove', ev => {
+  if (!total) return;
+  const r = $('track').getBoundingClientRect(), t = (ev.clientX - r.left) / r.width * total, tol = total * 6 / r.width;
+  const m = MARKS.find(q => Math.abs(T[q.k] - t) < tol);
+  $('track').title = m ? m.label.replace(/&amp;/g, '&').replace(/&#39;/g, "'") : '';
+});
 $('play').onclick = () => { if (cur >= E.length - 1) seek(-1); setPlaying(!playing); };
 $('prev').onclick = () => stepDecision(-1);
 $('next').onclick = () => stepDecision(1);
@@ -490,6 +621,17 @@ addEventListener('resize', () => { resize(); });
 $('run').onchange = e => { location.hash = e.target.value; };
 addEventListener('hashchange', () => loadRun(location.hash.slice(1)));
 
+let poll = null;
+async function refreshLive(){
+  if (!R || R.meta.finished) return;
+  try {
+    const fresh = await (await fetch(`data/${R.meta.id}.json?t=${Date.now()}`, {cache: 'no-store'})).json();
+    if (fresh.events.length <= E.length && fresh.meta.finished === R.meta.finished) return;
+    const atEnd = cur >= E.length - 1, was = playing, keep = cur;
+    R = fresh; E = R.events; OBS = null; index(); buildFeed(); seek(keep);
+    if (atEnd && was) setPlaying(true);
+  } catch {}
+}
 async function loadRun(id){
   const meta = runs.find(r => r.id === id) || runs[0];
   if (!meta) return;
@@ -501,6 +643,7 @@ async function loadRun(id){
   const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first);
   frameArmy(); $('empty').hidden = true;
   setPlaying(true);
+  clearInterval(poll); if (!R.meta.finished) poll = setInterval(refreshLive, 90000);
 }
 (async () => {
   resize(); requestAnimationFrame(frame);
