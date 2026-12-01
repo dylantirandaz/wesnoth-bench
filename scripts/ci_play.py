@@ -34,8 +34,10 @@ if summary and summary.get("stop_reason") not in ("time_limit", "stalled"):
     print(f"{trace} already finished ({summary.get('stop_reason')}); nothing to do")
     sys.exit(0)
 
+# The spectator stream goes beside the checkout (not in the store, which is committed) for ci_sync to publish.
+live = Path("runs/live") / a.campaign / trace.name
 cmd = [sys.executable, "scripts/run.py", "--policy", "openai", "--model", a.model, "--effort", a.effort,
-       "--max-cost", a.max_cost, "--max-hours", a.hours, "--out", a.store]
+       "--max-cost", a.max_cost, "--max-hours", a.hours, "--out", a.store, "--spectate", str(live)]
 if before and not a.no_resume:
     cmd += ["--resume", str(trace)]
     print(f"resuming {trace} at decision {decisions(before)}")

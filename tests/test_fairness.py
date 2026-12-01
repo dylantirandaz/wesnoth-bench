@@ -40,16 +40,38 @@ finally:
     env.close()
 del os.environ["WESNOTH_BENCH_DEBUG"]
 
-# 1b. The spectator stream (full game state, for the replay viewer) is off in live runs.
+# 1b. The spectator stream (full game state, for the live viewer) is off unless asked for, and asking for it
+#     does not change the game: same seed, same policy, with and without it, gives the same game record.
 env = WesnothEnv(campaign="Two_Brothers", difficulty=1, seed=1)
 try:
     m = first_decision(env)
     for _ in range(3):
         m = end_turn(env)
     check(not any(t.get("kind") == "spectate" for t in env.transcript),
-          "no spectator data is streamed in a live run, even through enemy turns")
+          "no spectator data is streamed unless the harness asks for it")
 finally:
     env.close()
+
+import tempfile
+from wesnoth_bench.agent import run_campaign, GreedyAttackPolicy
+def greedy_record(spectate):
+    d = Path(tempfile.mkdtemp())
+    cfg = RunConfig(campaign="Two_Brothers", difficulty=1, seed=3, max_decisions=400, trace_path=d / "t.jsonl",
+                    spectate_path=d / "s.jsonl" if spectate else None)
+    run_campaign(GreedyAttackPolicy(), cfg)
+    rows = [json.loads(l) for l in open(d / "t.jsonl")]
+    for r in rows:
+        r.pop("wall_seconds", None)
+    spect = [json.loads(l) for l in open(d / "s.jsonl")] if spectate else []
+    return rows, spect
+plain, _ = greedy_record(False)
+watched, stream = greedy_record(True)
+fights = sum(1 for r in plain if r["type"] == "attack_eval")
+deaths = sum(1 for r in plain if r["type"] == "unit_died")
+check(plain == watched and fights > 0 and deaths > 0,
+      f"spectating a live game leaves its record unchanged ({len(plain)} rows, {fights} attacks, {deaths} deaths)")
+check(any(e["ev"] == "attack" for e in stream) and any(e["ev"] == "turn" for e in stream),
+      "the live spectator stream has the fights and the turn snapshots")
 
 # 2. Tool input cannot select another engine command.
 c = build_command("move", {"unit": "a", "x": 1, "y": 2, "cmd": "__debug_victory", "full_state": True})

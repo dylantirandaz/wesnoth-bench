@@ -33,6 +33,7 @@ ap.add_argument("--heldout", action="store_true", help="make the held-out add-on
 ap.add_argument("--max-hours", type=float, default=None, help="stop cleanly after this long; the run can be resumed")
 ap.add_argument("--resume", help="continue a stopped run from its trace (replayed exactly, then played live); "
                 "the trace file is extended in place, and the campaign settings come from it")
+ap.add_argument("--spectate", help="also write the spectator stream here as the game is played (for the live viewer)")
 ap.add_argument("--allow-fallback", action="store_true", help="let the API switch models on refusal (off for benchmark runs)")
 a = ap.parse_args()
 
@@ -49,7 +50,8 @@ cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenari
                 segment=a.segment, max_decisions=a.max_decisions, max_cost_usd=a.max_cost,
                 trace_path=Path(a.out) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl",
                 addons_dir=str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if a.heldout else None,
-                resume_rows=resume_rows, max_wall_seconds=a.max_hours * 3600 if a.max_hours else None)
+                resume_rows=resume_rows, max_wall_seconds=a.max_hours * 3600 if a.max_hours else None,
+                spectate_path=Path(a.spectate) if a.spectate else None)
 if a.resume:
     cfg.trace_path = Path(a.resume)
     st = next(r for r in resume_rows if r["type"] == "start")

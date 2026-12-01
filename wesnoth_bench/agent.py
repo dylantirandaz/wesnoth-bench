@@ -134,7 +134,7 @@ class RunConfig:
     trace_path: Path | None = None
     addons_dir: str | None = None       # folder of add-on campaigns (the held-out set)
     debug: bool = False                 # enables engine debug commands; never for scored runs
-    spectate_path: Path | None = None   # replays only: write the viewer's full-state stream here
+    spectate_path: Path | None = None   # write the viewer's full-state stream here (read by people, never by a model)
     data_dir: str | None = None         # alternative game data folder (development)
     resume_rows: list | None = None     # resuming: the recorded run, written back to the trace file first
     max_wall_seconds: float | None = None   # stop cleanly after this long (stop_reason time_limit, resumable)
@@ -158,7 +158,7 @@ class Run:
     ended: list[dict] = field(default_factory=list)      # scenarios that ended and have not been debriefed
     forced_end_turn: bool = False        # the harness ended the agent's last turn for it
     capped: bool = False                 # a scenario without a turn limit passed the benchmark's turn cap
-    spectate_file: object = None         # replays only: full-state stream for the viewer, never shown to a model
+    spectate_file: object = None         # full-state stream for the viewer, never shown to a model
     replaying: bool = False              # resuming: the recorded part is replayed and already in the trace file
 
     def spectate(self, record: dict):
@@ -389,7 +389,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
     run.replaying = bool(cfg.resume_rows)
     if cfg.spectate_path:
         Path(cfg.spectate_path).parent.mkdir(parents=True, exist_ok=True)
-        run.spectate_file = open(cfg.spectate_path, "w")
+        run.spectate_file = open(cfg.spectate_path, "w", buffering=1)    # line-buffered: a publisher reads it while we play
     t0 = time.time()
     stop = "exit"
     try:
@@ -711,6 +711,7 @@ class ModelPolicy:
         self.notes = ""
         self.segment_start = 0
         self.segment_scenario = None
+        self.seen = ""          # the latest observation handed to the model, for the spectator's "what it saw"
 
     @property
     def model(self):
@@ -791,8 +792,9 @@ class ModelPolicy:
         if run.forced_end_turn and story is not None:
             notes.append("NOTE: your previous turn was ended by the game because you used too many replies in it.")
             run.forced_end_turn = False
-        return render_observation(run.msg.state, run.map_info, story=story, include_map=include_map,
-                                  notes=notes)
+        self.seen = render_observation(run.msg.state, run.map_info, story=story, include_map=include_map,
+                                       notes=notes)
+        return self.seen
 
     def _new_segment(self, run: Run, first: bool = False):
         self.segment_start = run.decision
@@ -803,7 +805,8 @@ class ModelPolicy:
             parts.append("YOUR NOTES\n" + (self.notes or "(you saved no notes)"))
             run.log(type="memory_reset", notes=self.notes)
         parts.append(self._obs(run, include_map=True))
-        self.messages = self.backend.user("\n\n".join(parts))
+        self.seen = "\n\n".join(parts)
+        self.messages = self.backend.user(self.seen)
 
     def _debrief(self, run: Run, results: list):
         """A scenario ended during this reply. Show how it ended and give one chance to save notes
@@ -833,6 +836,10 @@ class ModelPolicy:
                 or run.msg.state["scenario"] != self.segment_scenario):
             self._new_segment(run)
         run.ended.clear()       # ends already shown at a reset or before this reply
+        if run.spectate_file is not None and not run.replaying:
+            run.spectate({"ev": "decision", "d": run.decision, "turn": run.msg.state["turn"],
+                          "scenario": run.msg.state["scenario"]})
+            run.spectate({"ev": "obs", "d": run.decision, "text": self.seen})
         reply = self._call(run, self.messages, TOOLS)
         if reply is None:
             return "stalled"

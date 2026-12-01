@@ -100,6 +100,11 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 .talk nav button:hover{border-color:#d4ac5e}
 body.talking .tipbox,body.talking .credit{visibility:hidden}
 .talk nav span{white-space:nowrap}
+.golive{background:var(--panel2);border:1px solid var(--line);border-radius:6px;height:36px;padding:0 12px;color:var(--mute);cursor:pointer;font-weight:700;white-space:nowrap}
+.golive.on{color:#ff8a7a;border-color:#7a3a33}
+.golive.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6b5a;margin-right:7px;vertical-align:0;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.golive.on::before{animation:none}}
 .home{background:none;border:1px solid var(--line);border-radius:6px;padding:5px 10px;color:var(--mute);cursor:pointer;font-size:13px}
 @media(max-width:760px){.talk .who span{display:block;margin:2px 0 0}.talk img{width:90px}.title{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto}.tipbox{grid-column:1;grid-row:3;justify-self:stretch;max-width:none}.credit{grid-row:4}.talk{grid-template-columns:110px minmax(0,1fr);padding-inline:10px}.talk p{font-size:15px}.talk .box{min-height:170px}}
 .item{padding:10px 0;border-bottom:1px solid var(--line)}
@@ -186,6 +191,7 @@ body.talking .tipbox,body.talking .credit{visibility:hidden}
   <button class="btn" id="prev" title="Previous decision (left arrow)"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
   <button class="btn" id="play" title="Play or pause (space)"><svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2l10 6-10 6z"/></svg></button>
   <button class="btn" id="next" title="Next decision (right arrow)"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+  <button class="golive" id="goLive" hidden title="Jump to the live edge">Live</button>
   <select class="sel" id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option><option value="20">20×</option></select>
   <div class="track" id="track"><canvas id="tl"></canvas></div>
   <span class="clock" id="clock"></span>
@@ -200,6 +206,26 @@ const $ = id => document.getElementById(id);
 const BASE = (document.querySelector('meta[name="wesnoth-data"]') || {}).content || '';
 // Title-screen art: beside the page when <meta name="wesnoth-ui"> says so, else with the replay images.
 const UI = (document.querySelector('meta[name="wesnoth-ui"]') || {}).content || `${BASE}images/ui/`;
+// Fresh data. raw.githubusercontent.com caches a branch for 5 minutes, but a URL naming a commit is fresh, so when
+// BASE is a branch there, the newest commit comes from the GitHub API (60 lookups an hour per visitor; repeat
+// lookups that find nothing new are free) or, faster, from an optional doorbell: <meta name="wesnoth-bell"> is a
+// server-sent-events URL (e.g. an ntfy.sh topic) that announces each new commit as it is published.
+const GH = BASE.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/$/);
+const BELL = (document.querySelector('meta[name="wesnoth-bell"]') || {}).content || '';
+let headSha = null, lastLookup = 0, apiBlocked = false, bellOn = false;
+const dataBase = () => GH && headSha ? `https://raw.githubusercontent.com/${GH[1]}/${GH[2]}/${headSha}/` : BASE;
+async function lookupHead(){
+  if (!GH || apiBlocked) return headSha;
+  lastLookup = Date.now();
+  try {
+    const r = await fetch(`https://api.github.com/repos/${GH[1]}/${GH[2]}/commits/${GH[3]}`,
+                          {headers: {Accept: 'application/vnd.github.sha'}, cache: 'no-cache'});
+    if (r.status === 403 || r.status === 429) { apiBlocked = true; headSha = null; setTimeout(() => apiBlocked = false, 10 * 60000); }
+    else if (r.ok) { const t = (await r.text()).trim(); if (/^[0-9a-f]{40}$/.test(t)) headSha = t; }
+  } catch {}
+  return headSha;
+}
+const fresh = url => fetch(dataBase() === BASE ? `${url}?t=${Date.now()}` : url, {cache: dataBase() === BASE ? 'no-store' : 'default'});
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TEAM = {red:'#e63b3b',blue:'#3f5bd6',green:'#62b664',purple:'#a24ac2',black:'#5a5a5a',brown:'#945027',orange:'#ff7e00',white:'#e1e1e1',teal:'#30cbc0'};
 const ORDER = ['red','blue','green','purple','black','brown','orange','white','teal'];
@@ -359,6 +385,7 @@ function index(){
     if (e.ev === 'decision') { const p = R.panel[String(e.d)]; if (p && p.notes !== undefined) JOURNAL.push({k: i, d: e.d, turn: e.turn, text: p.notes}); }
   });
   total = t;
+  DEC = []; E.forEach((e, i) => { if (e.ev === 'decision') DEC.push(i); });
 }
 const MARK_COLORS = {vet: '#e2686a', lvl: '#ebe8e2', danger: '#f0a04b', leader: '#f0d36a'};
 
@@ -472,7 +499,7 @@ $('feed').addEventListener('click', async ev => {
   $('sawTitle').textContent = `What the model saw before decision ${+b.dataset.d + 1}`;
   $('sawText').textContent = 'Loading';
   $('sawDlg').showModal();
-  try { if (!OBS || OBS.id !== R.meta.id) OBS = {id: R.meta.id, data: await (await fetch(`${BASE}data/${R.meta.id}.obs.json`)).json()}; $('sawText').textContent = OBS.data[b.dataset.d] || 'Not recorded for this decision.'; }
+  try { if (!OBS || OBS.id !== R.meta.id) OBS = {id: R.meta.id, data: await (await fresh(`${dataBase()}data/${R.meta.id}.obs.json`)).json()}; $('sawText').textContent = OBS.data[b.dataset.d] || 'Not recorded for this decision.'; }
   catch { $('sawText').textContent = 'Could not load the observations.'; }
 });
 $('sawClose').onclick = () => $('sawDlg').close();
@@ -600,7 +627,13 @@ function hud(){
   sc.innerHTML = `<span></span><span>Army</span><span>Villages</span><span>Gold</span><b>${esc(modelName(R.meta.model))}</b><b>${tl2.model.army}</b><b>${tl2.model.villages}</b><b>${tl2.model.gold}</b><span>Others</span><span>${tl2.other.army}</span><span>${tl2.other.villages}</span><span>${tl2.other.gold}</span>`;
   const m = R.meta;
   $('result').innerHTML = m.finished ? '' : '<span class="live">Live</span> ';
-  $('result').append( m.finished ? `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}` : 'still playing, updates every few minutes');
+  const ago = m.published_at ? Math.max(0, Math.round((Date.now() / 1000 - m.published_at) / 60)) : null;
+  $('result').append( m.finished ? `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}`
+    : `newest data ${ago === null ? 'a few minutes old' : ago < 1 ? 'under a minute old' : `${ago} min old`}`);
+  if (livePacing) {
+    const behind = ordersAhead();
+    $('clock').textContent = cur >= E.length - 1 ? 'Waiting for the next orders' : `${behind} order${behind === 1 ? '' : 's'} behind the newest`;
+  }
 }
 
 // ---- loop
@@ -608,11 +641,11 @@ let last = performance.now();
 function frame(now){
   const dt = Math.min(100, now - last); last = now;
   if (playing && E.length) {
-    clock += dt * speed;
+    clock += dt * (livePacing ? livePace() : speed);
     let changed = false;
     while (cur + 1 < E.length && T[cur + 1] <= clock) { cur++; apply(E[cur], true); changed = true; }
     if (changed) { renderFeed(); renderSide(); hud(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
-    if (cur >= E.length - 1) setPlaying(false);
+    if (cur >= E.length - 1) { if (livePacing) clock = T[cur]; else setPlaying(false); }
   } else clock += 0;
   draw(); drawTimeline();
   requestAnimationFrame(frame);
@@ -654,6 +687,7 @@ map.addEventListener('pointerleave', () => { hover = null; $('tip').hidden = tru
 map.addEventListener('wheel', ev => { ev.preventDefault(); const [wx, wy] = toWorld(ev); const z = Math.max(0.12, Math.min(3, cam.z * Math.exp(-ev.deltaY * 0.0015))); cam.x = wx - (wx - cam.x) * cam.z / z; cam.y = wy - (wy - cam.y) * cam.z / z; cam.z = z; cam.tx = undefined; }, {passive: false});
 map.addEventListener('dblclick', fit);
 $('track').addEventListener('pointerdown', ev => {
+  livePacing = false; liveUi();
   const go = e2 => { const r = $('track').getBoundingClientRect(), t = Math.max(0, Math.min(1, (e2.clientX - r.left) / r.width)) * total; let i = T.findIndex(x => x >= t); if (i < 0) i = E.length - 1; seek(i); };
   go(ev); const mv = e2 => go(e2), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up);
 });
@@ -666,7 +700,7 @@ $('track').addEventListener('pointermove', ev => {
 $('play').onclick = () => { if (cur >= E.length - 1) seek(-1); setPlaying(!playing); };
 $('prev').onclick = () => stepDecision(-1);
 $('next').onclick = () => stepDecision(1);
-$('speed').onchange = e => speed = +e.target.value;
+$('speed').onchange = e => { speed = +e.target.value; livePacing = false; liveUi(); };
 $('follow').onchange = e => follow = e.target.checked;
 function setView(v){ view = v; $('vModel').setAttribute('aria-pressed', v === 'model'); $('vFull').setAttribute('aria-pressed', v === 'full'); $('tip').hidden = true; }
 $('vModel').onclick = () => setView('model'); $('vFull').onclick = () => setView('full');
@@ -741,34 +775,81 @@ function setTitleArt(){
   showTip();
 }
 
-let poll = null;
-async function refreshLive(){
+// ---- live: a broadcast delay. A live run opens a few minutes behind the newest data and plays forward,
+// a little faster when far behind and slower near the edge, waiting at the edge instead of stopping.
+// Orders between the playhead and the newest data when a live run opens: enough to cover the gap between updates.
+const liveBehind = () => bellOn ? 3 : 8;
+let livePacing = false, DEC = [];
+function ordersAhead(){ let lo = 0, hi = DEC.length; while (lo < hi) { const m = (lo + hi) >> 1; if (DEC[m] <= cur) lo = m + 1; else hi = m; } return DEC.length - lo; }
+function livePace(){
+  const n = ordersAhead(), b = liveBehind();
+  return n > 2 * b ? 2.5 : n > b ? 1.5 : n > b / 3 ? 1 : 0.6;
+}
+function liveStart(){
+  const k = DEC.length - liveBehind();
+  return k > 0 ? Math.max(0, DEC[k] - 1) : 0;
+}
+function goLive(){
   if (!R || R.meta.finished) return;
+  livePacing = true; seek(liveStart()); frameArmy(); setPlaying(true); liveUi();
+}
+function liveUi(){
+  const live = !!(R && !R.meta.finished);
+  $('goLive').hidden = !live; $('goLive').classList.toggle('on', live && livePacing);
+  hud();
+}
+$('goLive').onclick = goLive;
+
+let poll = null, refreshing = false;
+async function refreshLive(sha){
+  if (!R || R.meta.finished || refreshing) return;
+  refreshing = true;
   try {
-    const fresh = await (await fetch(`${BASE}data/${R.meta.id}.json?t=${Date.now()}`, {cache: 'no-store'})).json();
-    if (fresh.events.length <= E.length && fresh.meta.finished === R.meta.finished) return;
+    if (sha) headSha = sha; else await lookupHead();
+    const next = await (await fresh(`${dataBase()}data/${R.meta.id}.json`)).json();
+    if (next.events.length <= E.length && next.meta.finished === R.meta.finished) return;
     const atEnd = cur >= E.length - 1, was = playing, keep = cur;
-    R = fresh; E = R.events; OBS = null; index(); buildFeed(); seek(keep);
-    if (atEnd && was) setPlaying(true);
-  } catch {}
+    R = next; E = R.events; OBS = null; index(); buildFeed(); seek(keep);
+    if ((atEnd || livePacing) && was) setPlaying(true);
+    liveUi();
+  } catch {} finally { refreshing = false; }
+}
+// Without a doorbell, look for new data once a minute (the API's free allowance); with one, only as a backstop.
+function livePoll(){
+  if (!R || R.meta.finished) return;
+  if (Date.now() - lastLookup >= (bellOn ? 300000 : apiBlocked || !GH ? 60000 : 62000)) refreshLive();
+}
+if (BELL && window.EventSource) {
+  const es = new EventSource(BELL);
+  es.onopen = () => { bellOn = true; };
+  es.onerror = () => { bellOn = false; };
+  es.onmessage = e => {
+    let sha = e.data; try { const j = JSON.parse(e.data); if (j.event && j.event !== 'message') return; sha = j.message ?? sha; } catch {}
+    sha = String(sha).trim();
+    if (/^[0-9a-f]{40}$/.test(sha)) refreshLive(sha);     // any commit of this repository; older data is ignored
+  };
 }
 async function loadRun(id){
   const meta = runs.find(r => r.id === id) || runs[0];
   if (!meta) return;
   $('run').value = meta.id; setPlaying(false);
   $('empty').hidden = false; $('empty').textContent = 'Loading the replay';
-  R = await (await fetch(`${BASE}data/${meta.id}.json?t=${Date.now()}`)).json();
+  R = await (await fresh(`${dataBase()}data/${meta.id}.json`)).json();
   E = R.events; index(); buildFeed(); terrainCache = null;
   seek(-1);
-  const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first);
+  livePacing = !R.meta.finished;
+  if (livePacing) seek(liveStart());
+  else { const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first); }
   frameArmy(); $('empty').hidden = true;
   setPlaying(!titleOpen);
-  clearInterval(poll); if (!R.meta.finished) poll = setInterval(refreshLive, 90000);
+  liveUi();
+  clearInterval(poll); if (!R.meta.finished) poll = setInterval(livePoll, 5000);
 }
 (async () => {
   resize(); requestAnimationFrame(frame);
   try {
-    const d = await (await fetch(`${BASE}data/runs.json?t=${Date.now()}`)).json();
+    await lookupHead();
+    const d = await (await fresh(`${dataBase()}data/runs.json`)).json();
     runs = d.runs; tiles = d.tiles;
     $('run').innerHTML = runs.map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join('');
     setTitleArt();

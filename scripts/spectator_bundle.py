@@ -5,7 +5,7 @@
 SPECTATE comes from `scripts/replay.py TRACE --spectate SPECTATE`. The art (terrain tiles, unit sprites,
 village flag) is copied from the Wesnoth source tree; it is GPL-2.0+ like the game.
 """
-import json, re, shutil, sys
+import json, re, shutil, sys, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -42,7 +42,13 @@ def find_image(rel: str) -> Path | None:
 
 
 def load(path):
-    return [json.loads(l) for l in open(path)]
+    rows = []
+    for line in open(path):
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:        # the last line of a file still being written
+            pass
+    return rows
 
 
 def panel_from_trace(rows):
@@ -116,6 +122,7 @@ def main(out, specs):
                          "campaign_completed": m.get("campaign_completed"), "units_lost": m.get("units_lost"),
                          "trade_ratio": m.get("trade_ratio")})
         meta["has_obs"] = bool(obs)
+        meta["published_at"] = int(time.time())
         (out / "data" / f"{rid}.obs.json").write_text(json.dumps(obs, separators=(",", ":")))
         (out / "data" / f"{rid}.json").write_text(json.dumps({"meta": meta, "events": events,
                                                               "panel": panel_from_trace(rows)}, separators=(",", ":")))

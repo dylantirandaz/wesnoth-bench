@@ -4,7 +4,8 @@
 #   scripts/publish_spectator.sh SITE_REPO SUBDIR RUNS_FILE [--push] [--watch SECONDS]
 #
 # RUNS_FILE has one run per line:  label|trace.jsonl
-# Runs still in progress are re-recorded from their trace on every pass, so the page follows them live.
+# Runs still in progress follow their live spectator stream if this machine is playing them, else they are
+# re-recorded from their trace whenever it changes.
 # With --watch it repeats until no listed run is still in progress.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,12 +23,19 @@ pass() {
     [ -z "$label" ] && continue
     local id; id=$(echo "$label" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/^-//;s/-$//')
     local spect="runs/spectate/$id.jsonl" snap="runs/spectate/$id.trace.jsonl"
+    # A run being played on this machine writes its own spectator stream (scripts/ci_play.py puts it here).
+    local stream; stream="runs/live/$(basename "$(dirname "$trace")")/$(basename "$trace")"
+    local fresh="$spect.live"
+    [ -s "$stream" ] && cp "$stream" "$fresh"     # copy the stream before the trace, so the trace is never behind it
     cp "$trace" "$snap"
     local running=0
     if ! tail -1 "$snap" | grep -q '"type": "summary"'; then running=1; live=1; fi
-    # Re-record whenever the trace changed since the last recording (a finished run's last moves included).
     local sum; sum=$(sha1sum "$snap" | cut -d' ' -f1)
-    if [ ! -s "$spect" ] || [ "$(cat "$spect.src" 2>/dev/null)" != "$sum" ]; then
+    # Use the stream once it has caught up with the trace (a resumed run replays its start first).
+    if [ -s "$stream" ] && $PY scripts/stream_caught_up.py "$fresh" "$snap"; then
+      mv "$fresh" "$spect"; echo "$sum" > "$spect.src"
+    # Otherwise re-record whenever the trace changed since the last recording (a finished run's last moves included).
+    elif [ ! -s "$spect" ] || [ "$(cat "$spect.src" 2>/dev/null)" != "$sum" ]; then
       $PY scripts/replay.py "$snap" --spectate "$spect" >/dev/null && echo "$sum" > "$spect.src"
     fi
     specs+=("$label=$spect:$snap")

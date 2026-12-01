@@ -62,7 +62,7 @@ class WesnothEnv:
         self.timeout = timeout
         self.baseline_ai = baseline_ai      # e.g. "ai/ais/ai_default_rca.cfg": the game's own AI plays instead
         self.debug = debug                  # enables the __debug_* commands; harness self-tests only
-        self.spectate = spectate            # streams full game state for the spectator viewer; replays only
+        self.spectate = spectate            # streams full game state for the spectator viewer; the model never sees it
         self.data_dir = Path(data_dir) if data_dir else WESNOTH_SRC
         self.tmp = Path(tempfile.mkdtemp(prefix="wesnoth-bench-"))
         self.userdata = self.tmp / "userdata"

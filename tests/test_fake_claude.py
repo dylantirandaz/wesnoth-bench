@@ -45,7 +45,8 @@ def fake_client(log):
 
 log = []
 pol = ClaudePolicy(client=fake_client(log))
-s = run_campaign(pol, RunConfig(campaign="Two_Brothers", difficulty=1, segment=4, trace_path=Path("runs/test_fake.jsonl")))
+s = run_campaign(pol, RunConfig(campaign="Two_Brothers", difficulty=1, segment=4, trace_path=Path("runs/test_fake.jsonl"),
+                                spectate_path=Path("runs/test_fake.spect.jsonl")))
 rows = [json.loads(l) for l in open("runs/test_fake.jsonl")]
 acts = [r for r in rows if r["type"] == "action"]
 skipped = [m for k in log for msg in k["messages"] if msg["role"] == "user" and isinstance(msg["content"], list)
@@ -56,6 +57,12 @@ assert any('"ok": false' in a["result"] for a in acts if a["tool"] == "attack"),
 assert skipped, "action after a failure was not skipped"
 assert resets and resets[-1]["notes"].startswith("note"), "notes did not survive a reset"
 assert "_eval" not in json.dumps([m for k in log for m in k["messages"] if m["role"] == "user"], default=str)
+stream = [json.loads(l) for l in open("runs/test_fake.spect.jsonl")]
+seen = {e["d"]: e["text"] for e in stream if e["ev"] == "obs"}
+models = [r for r in rows if r["type"] == "model"]
+assert sorted(e["d"] for e in stream if e["ev"] == "decision") == [r["decision"] for r in models], "live stream misses decisions"
+assert seen[0] == log[0]["messages"][0]["content"], "live 'what it saw' differs from what the model was sent"
+assert any(s.startswith("MEMORY RESET") for s in seen.values()), "a reset's view is missing from the live stream"
 print(f"summary: {s}")
 print(f"requests {len(log)}, actions {len(acts)}, resets {len(resets)}, skipped-after-failure {len(skipped)}")
 print("all fake-API checks passed")

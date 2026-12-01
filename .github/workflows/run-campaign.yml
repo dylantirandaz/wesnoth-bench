@@ -1,6 +1,6 @@
 name: Run a campaign
 
-# Plays one campaign with a model on Prime Inference. Progress is saved to the `runs` branch every 10 minutes
+# Plays one campaign with a model on Prime Inference. Progress is saved to the `runs` branch every 2 minutes
 # and the spectator data to the `spectator` branch, so a stopped job loses at most a few minutes. Before the
 # 6-hour job limit the run stops cleanly and the workflow starts the next job, which resumes it exactly.
 # Needs one repository secret: PRIME_API_KEY.
@@ -65,8 +65,9 @@ jobs:
         timeout-minutes: 335
         env:
           PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
+          WESNOTH_BELL: ${{ vars.WESNOTH_BELL }}
         run: |
-          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 600 &
+          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 15 --save-every 120 &
           SYNC=$!
           .venv/bin/python scripts/ci_play.py --store ../runs --campaign "${{ inputs.campaign }}" \
             --difficulty "${{ inputs.difficulty }}" --seed "${{ inputs.seed }}" --model "${{ inputs.model }}" \
