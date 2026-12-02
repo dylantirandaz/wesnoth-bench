@@ -51,5 +51,16 @@ check(s["stop_reason"] == "crashed" and rows[-1]["type"] == "summary", "a failur
 check(any(r["type"] == "error" and "BadRequestError" in r["error"] for r in rows), "the trace says what failed")
 s, fake, rows = play(status_error(openai.NotFoundError, 404), bad=99)
 check(s["stop_reason"] == "crashed" and fake.calls == agent.API_RETRIES, "a 404 that never clears gives up after the retries, with a summary")
+class Empty:
+    """Answers with no choices `bad` times, then answers properly."""
+    def __init__(self, bad): self.bad, self.calls = bad, 0
+    def create(self, **kw):
+        self.calls += 1
+        return B(choices=[], model="m", usage=None) if self.calls <= self.bad else reply()
+pol = OpenAICompatPolicy("m", base_url="http://x", api_key="k")
+fake = Empty(2); pol.backend.client = B(chat=B(completions=fake))
+d = Path(tempfile.mkdtemp())
+s = run_campaign(pol, RunConfig(campaign="Two_Brothers", difficulty=1, seed=1, max_decisions=2, trace_path=d / "t.jsonl"))
+check(s["stop_reason"] == "max_decisions" and fake.calls == 2 + 2, "an answer with no choices is retried, not taken as the end")
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

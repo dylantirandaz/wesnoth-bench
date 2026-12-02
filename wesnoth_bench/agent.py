@@ -703,7 +703,11 @@ class OpenAIBackend:
         for attempt in range(retries):
             try:
                 resp = self.client.chat.completions.create(**kwargs)
-                break
+                if resp is not None and resp.choices:
+                    break
+                resp = None                 # an answer with no choices: as transient as a 5xx, so wait and retry
+                if attempt < retries - 1:
+                    wait_before_retry(attempt)
             except self.openai.APIError as e:
                 if not transient(e) or attempt == retries - 1:
                     raise

@@ -45,6 +45,11 @@ def main():
     first, second = (a.a, a.b) if a.seat == 1 else (a.b, a.a)
     tag = lambda m: m.replace("/", "_")
     trace = Path(a.out) / "matches" / a.map / f"{tag(a.a)}-vs-{tag(a.b)}-s{a.seed}-seat{a.seat}.jsonl"
+    if trace.exists():          # re-running a map and seed plays both seats; keep a seat that already finished
+        last = trace.read_text().rstrip().rsplit("\n", 1)[-1]
+        if '"type": "summary"' in last and json.loads(last).get("stop_reason") == "exit":
+            print(f"{trace} already finished; skipped")
+            return
     mc = MatchConfig(map=a.map, factions=tuple(a.factions.split(",")), seed=a.seed, turns=a.turns,
                      max_cost_usd=a.max_cost, vision=a.vision, trace_path=trace)
     s = play_match({1: policy(first, a.effort), 2: policy(second, a.effort)}, mc)
