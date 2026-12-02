@@ -14,6 +14,7 @@ on:
       effort: {description: "Reasoning effort", default: "high"}
       max_cost: {description: "Dollar cap per battle", default: "40"}
       vision: {description: "Picture of the model's view", type: choice, options: ["off", "add", "swap"], default: "off"}
+      actions: {description: "tools: a tool call per command; code: the model writes Python", type: choice, options: ["tools", "code"], default: "tools"}
       max_parallel: {description: "Battles played at once", default: "10"}
 
 permissions:
@@ -39,7 +40,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     concurrency:
-      group: battle-${{ matrix.campaign }}-${{ matrix.scenario }}-${{ matrix.difficulty }}-${{ matrix.seed }}-${{ inputs.model }}-${{ inputs.vision }}
+      group: battle-${{ matrix.campaign }}-${{ matrix.scenario }}-${{ matrix.difficulty }}-${{ matrix.seed }}-${{ inputs.model }}-${{ inputs.vision }}-${{ inputs.actions }}
     steps:
       - uses: actions/checkout@v4
 
@@ -73,7 +74,7 @@ jobs:
           .venv/bin/python scripts/ci_play.py --store ../runs --campaign "${{ matrix.campaign }}" \
             --difficulty "${{ matrix.difficulty }}" --seed "${{ matrix.seed }}" --model "${{ inputs.model }}" \
             --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --hours 5.2 \
-            --scenarios 1 --start-scenario "${{ matrix.scenario }}" --vision "${{ inputs.vision }}"
+            --scenarios 1 --start-scenario "${{ matrix.scenario }}" --vision "${{ inputs.vision }}" --actions "${{ inputs.actions }}"
           kill $SYNC || true
 
       - name: Save the trace

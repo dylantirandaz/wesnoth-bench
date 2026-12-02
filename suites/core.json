@@ -1,0 +1,1685 @@
+{
+ "difficulty": 1,
+ "items": [
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "01_Rooting_Out_a_Mage",
+   "name": "Rooting Out a Mage",
+   "difficulty": 1,
+   "max_turns": 18,
+   "units": 10,
+   "gold": 40,
+   "enemies_in_sight": 1,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "02_The_Chase",
+   "name": "The Chase",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 2,
+   "gold": 180,
+   "enemies_in_sight": 5,
+   "map": [
+    19,
+    53
+   ]
+  },
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "03_Guarded_Castle",
+   "name": "Guarded Castle",
+   "difficulty": 1,
+   "max_turns": 30,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 0,
+   "map": [
+    37,
+    31
+   ]
+  },
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "04_Return_to_the_Village",
+   "name": "Return to the Village",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 140,
+   "enemies_in_sight": 0,
+   "map": [
+    26,
+    31
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "01_Born_to_the_Banner",
+   "name": "Born to the Banner",
+   "difficulty": 1,
+   "max_turns": 24,
+   "units": 2,
+   "gold": 70,
+   "enemies_in_sight": 1,
+   "map": [
+    28,
+    23
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "02_Proven_by_the_Sword",
+   "name": "Proven by the Sword",
+   "difficulty": 1,
+   "max_turns": 7,
+   "units": 1,
+   "gold": 100,
+   "enemies_in_sight": 3,
+   "map": [
+    35,
+    32
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "03_A_Desperate_Errand",
+   "name": "A Desperate Errand",
+   "difficulty": 1,
+   "max_turns": 23,
+   "units": 1,
+   "gold": 100,
+   "enemies_in_sight": 1,
+   "map": [
+    44,
+    27
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "04_Vale_of_Tears",
+   "name": "Vale of Tears",
+   "difficulty": 1,
+   "max_turns": 32,
+   "units": 1,
+   "gold": 120,
+   "enemies_in_sight": 2,
+   "map": [
+    34,
+    36
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "05_Choice_in_the_Fog",
+   "name": "Choice in the Fog",
+   "difficulty": 1,
+   "max_turns": 46,
+   "units": 1,
+   "gold": 140,
+   "enemies_in_sight": 0,
+   "map": [
+    42,
+    36
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "06a_Into_the_Depths",
+   "name": "Into the Depths",
+   "difficulty": 1,
+   "max_turns": 50,
+   "units": 1,
+   "gold": 200,
+   "enemies_in_sight": 0,
+   "map": [
+    34,
+    32
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "06b_The_Long_March",
+   "name": "The Long March",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 2,
+   "gold": 80,
+   "enemies_in_sight": 0,
+   "map": [
+    37,
+    45
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "07a_Return_to_Kerlath",
+   "name": "Return to Kerlath",
+   "difficulty": 1,
+   "max_turns": 22,
+   "units": 1,
+   "gold": 90,
+   "enemies_in_sight": 0,
+   "map": [
+    19,
+    41
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "08a_Vengeance",
+   "name": "Vengeance",
+   "difficulty": 1,
+   "max_turns": 10,
+   "units": 10,
+   "gold": 175,
+   "enemies_in_sight": 5,
+   "map": [
+    33,
+    25
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "08b_The_Tides_of_War",
+   "name": "The Tides of War",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 2,
+   "gold": 280,
+   "enemies_in_sight": 11,
+   "map": [
+    32,
+    33
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "01_The_Elves_Besieged",
+   "name": "The Elves Besieged",
+   "difficulty": 1,
+   "max_turns": 16,
+   "units": 2,
+   "gold": 140,
+   "enemies_in_sight": 3,
+   "map": [
+    33,
+    51
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "02_Blackwater_Port",
+   "name": "Blackwater Port",
+   "difficulty": 1,
+   "max_turns": 12,
+   "units": 3,
+   "gold": 140,
+   "enemies_in_sight": 1,
+   "map": [
+    35,
+    30
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "03_The_Isle_of_Alduin",
+   "name": "The Isle of Alduin",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 2,
+   "gold": 130,
+   "enemies_in_sight": 1,
+   "map": [
+    34,
+    45
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "04_The_Bay_of_Pearls",
+   "name": "The Bay of Pearls",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 5,
+   "map": [
+    32,
+    40
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "05a_Muff_Malals_Peninsula",
+   "name": "Muff Malal\u2019s Peninsula",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 2,
+   "gold": 150,
+   "enemies_in_sight": 1,
+   "map": [
+    27,
+    31
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "05b_Isle_of_the_Damned",
+   "name": "Isle of the Damned",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 4,
+   "gold": 100,
+   "enemies_in_sight": 2,
+   "map": [
+    33,
+    40
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "06_The_Siege_of_Elensefar",
+   "name": "The Siege of Elensefar",
+   "difficulty": 1,
+   "max_turns": 40,
+   "units": 2,
+   "gold": 180,
+   "enemies_in_sight": 2,
+   "map": [
+    25,
+    45
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "07_Crossroads",
+   "name": "Crossroads",
+   "difficulty": 1,
+   "max_turns": 36,
+   "units": 3,
+   "gold": 300,
+   "enemies_in_sight": 2,
+   "map": [
+    40,
+    30
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "08_The_Princess_of_Wesnoth",
+   "name": "The Princess of Wesnoth",
+   "difficulty": 1,
+   "max_turns": 31,
+   "units": 4,
+   "gold": 260,
+   "enemies_in_sight": 1,
+   "map": [
+    43,
+    41
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "09_The_Valley_of_Death",
+   "name": "The Valley of Death \u2014 The Princess\u2019s Revenge",
+   "difficulty": 1,
+   "max_turns": 12,
+   "units": 3,
+   "gold": 300,
+   "enemies_in_sight": 3,
+   "map": [
+    42,
+    50
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "10_Gryphon_Mountain",
+   "name": "Gryphon Mountain",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 3,
+   "gold": 220,
+   "enemies_in_sight": 5,
+   "map": [
+    24,
+    39
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "11_The_Ford_of_Abez",
+   "name": "The Ford of Abez",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 3,
+   "gold": 250,
+   "enemies_in_sight": 8,
+   "map": [
+    44,
+    34
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "12_Northern_Winter",
+   "name": "Northern Winter",
+   "difficulty": 1,
+   "max_turns": 36,
+   "units": 4,
+   "gold": 200,
+   "enemies_in_sight": 2,
+   "map": [
+    40,
+    40
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "13_The_Dwarven_Doors",
+   "name": "The Dwarven Doors",
+   "difficulty": 1,
+   "max_turns": 24,
+   "units": 4,
+   "gold": 240,
+   "enemies_in_sight": 3,
+   "map": [
+    29,
+    45
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "14_Plunging_into_the_Darkness",
+   "name": "Plunging into the Darkness",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 3,
+   "gold": 0,
+   "enemies_in_sight": 0,
+   "map": [
+    31,
+    41
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "15_The_Lost_General",
+   "name": "The Lost General",
+   "difficulty": 1,
+   "max_turns": 50,
+   "units": 3,
+   "gold": 225,
+   "enemies_in_sight": 0,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "16_Hasty_Alliance",
+   "name": "Hasty Alliance",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 3,
+   "gold": 200,
+   "enemies_in_sight": 8,
+   "map": [
+    19,
+    20
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "17_Sceptre_of_Fire",
+   "name": "The Sceptre of Fire",
+   "difficulty": 1,
+   "max_turns": 45,
+   "units": 4,
+   "gold": 525,
+   "enemies_in_sight": 0,
+   "map": [
+    48,
+    73
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "18_A_Choice_Must_Be_Made",
+   "name": "A Choice Must Be Made",
+   "difficulty": 1,
+   "max_turns": 30,
+   "units": 4,
+   "gold": 230,
+   "enemies_in_sight": 2,
+   "map": [
+    38,
+    53
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "19a_Snow_Plains",
+   "name": "Snow Plains",
+   "difficulty": 1,
+   "max_turns": 43,
+   "units": 4,
+   "gold": 225,
+   "enemies_in_sight": 1,
+   "map": [
+    31,
+    38
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "19b_Swamp_Of_Dread",
+   "name": "Swamp Of Dread",
+   "difficulty": 1,
+   "max_turns": 33,
+   "units": 4,
+   "gold": 230,
+   "enemies_in_sight": 5,
+   "map": [
+    34,
+    33
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "19c_Cliffs_of_Thoria",
+   "name": "The Cliffs of Thoria",
+   "difficulty": 1,
+   "max_turns": 55,
+   "units": 5,
+   "gold": 280,
+   "enemies_in_sight": 0,
+   "map": [
+    55,
+    22
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "20a_North_Elves",
+   "name": "Home of the North Elves",
+   "difficulty": 1,
+   "max_turns": 21,
+   "units": 5,
+   "gold": 225,
+   "enemies_in_sight": 0,
+   "map": [
+    80,
+    38
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "20b_Underground_Channels",
+   "name": "Underground Channels",
+   "difficulty": 1,
+   "max_turns": 55,
+   "units": 4,
+   "gold": 225,
+   "enemies_in_sight": 0,
+   "map": [
+    50,
+    35
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "22_Return_to_Wesnoth",
+   "name": "Return to Wesnoth",
+   "difficulty": 1,
+   "max_turns": 31,
+   "units": 4,
+   "gold": 400,
+   "enemies_in_sight": 3,
+   "map": [
+    45,
+    37
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "23_Test_of_the_Clans",
+   "name": "Test of the Clan",
+   "difficulty": 1,
+   "max_turns": 42,
+   "units": 4,
+   "gold": 300,
+   "enemies_in_sight": 4,
+   "map": [
+    86,
+    58
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "24_Battle_for_Wesnoth",
+   "name": "The Battle for Wesnoth",
+   "difficulty": 1,
+   "max_turns": 60,
+   "units": 4,
+   "gold": 400,
+   "enemies_in_sight": 4,
+   "map": [
+    42,
+    25
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "01_Breaking_the_Chains",
+   "name": "Breaking the Chains",
+   "difficulty": 1,
+   "max_turns": 41,
+   "units": 2,
+   "gold": 100,
+   "enemies_in_sight": 2,
+   "map": [
+    35,
+    35
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "02_01_Infested_Caves",
+   "name": "Infested Caves",
+   "difficulty": 1,
+   "max_turns": 55,
+   "units": 2,
+   "gold": 450,
+   "enemies_in_sight": 1,
+   "map": [
+    40,
+    30
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "03_To_the_Mines",
+   "name": "To the Mines",
+   "difficulty": 1,
+   "max_turns": 36,
+   "units": 3,
+   "gold": 200,
+   "enemies_in_sight": 1,
+   "map": [
+    20,
+    25
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "04_Clearing_the_Mines",
+   "name": "Clearing the Mines",
+   "difficulty": 1,
+   "max_turns": 65,
+   "units": 7,
+   "gold": 450,
+   "enemies_in_sight": 41,
+   "map": [
+    40,
+    40
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "05a_01_The_Pursuit",
+   "name": "The Pursuit",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 4,
+   "gold": 600,
+   "enemies_in_sight": 2,
+   "map": [
+    40,
+    40
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "06a_Old_Friend",
+   "name": "Old Friend",
+   "difficulty": 1,
+   "max_turns": 18,
+   "units": 7,
+   "gold": 350,
+   "enemies_in_sight": 8,
+   "map": [
+    27,
+    27
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "07a_Settling_Disputes",
+   "name": "Settling Disputes",
+   "difficulty": 1,
+   "max_turns": 25,
+   "units": 6,
+   "gold": 200,
+   "enemies_in_sight": 5,
+   "map": [
+    30,
+    38
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "08a_Elvish_Princess",
+   "name": "Elvish Princess",
+   "difficulty": 1,
+   "max_turns": 21,
+   "units": 9,
+   "gold": 100,
+   "enemies_in_sight": 35,
+   "map": [
+    28,
+    22
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "09a_Introductions",
+   "name": "Introductions",
+   "difficulty": 1,
+   "max_turns": 21,
+   "units": 3,
+   "gold": 100,
+   "enemies_in_sight": 0,
+   "map": [
+    20,
+    20
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "10a_Stolen_Gold",
+   "name": "Stolen Gold",
+   "difficulty": 1,
+   "max_turns": 36,
+   "units": 8,
+   "gold": 350,
+   "enemies_in_sight": 4,
+   "map": [
+    30,
+    30
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "11a_The_Eastern_Flank",
+   "name": "The Eastern Flank",
+   "difficulty": 1,
+   "max_turns": 53,
+   "units": 8,
+   "gold": 500,
+   "enemies_in_sight": 5,
+   "map": [
+    40,
+    30
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "12a_Get_the_Gold",
+   "name": "Get the Gold",
+   "difficulty": 1,
+   "max_turns": 35,
+   "units": 6,
+   "gold": 400,
+   "enemies_in_sight": 38,
+   "map": [
+    25,
+    25
+   ]
+  },
+  {
+   "campaign": "Northern_Rebirth",
+   "scenario": "13a_Showdown",
+   "name": "Showdown",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 7,
+   "gold": 100,
+   "enemies_in_sight": 61,
+   "map": [
+    60,
+    60
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "01_Eastern_Invasion",
+   "name": "Eastern Invasion",
+   "difficulty": 1,
+   "max_turns": 11,
+   "units": 2,
+   "gold": 130,
+   "enemies_in_sight": 10,
+   "map": [
+    39,
+    30
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "02_The_Escape_Tunnel",
+   "name": "The Escape Tunnel",
+   "difficulty": 1,
+   "max_turns": 17,
+   "units": 1,
+   "gold": 130,
+   "enemies_in_sight": 0,
+   "map": [
+    39,
+    12
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "03_An_Unexpected_Appearance",
+   "name": "An Unexpected Appearance",
+   "difficulty": 1,
+   "max_turns": 24,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 3,
+   "map": [
+    60,
+    18
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "04a_An_Elven_Interlude",
+   "name": "An Elven Interlude",
+   "difficulty": 1,
+   "max_turns": 25,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 10,
+   "map": [
+    38,
+    23
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "04b_Ill_Humors",
+   "name": "Ill Humours",
+   "difficulty": 1,
+   "max_turns": 22,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 1,
+   "map": [
+    45,
+    25
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "04c_Mal-Ravanals_Capital",
+   "name": "Mal-Ravanal\u2019s Capital",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 1,
+   "gold": 200,
+   "enemies_in_sight": 32,
+   "map": [
+    65,
+    26
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "05_Northern_Outpost",
+   "name": "Northern Outpost",
+   "difficulty": 1,
+   "max_turns": 20,
+   "units": 1,
+   "gold": 120,
+   "enemies_in_sight": 0,
+   "map": [
+    32,
+    32
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "06a_Undead_Crossing",
+   "name": "Undead Crossing",
+   "difficulty": 1,
+   "max_turns": 20,
+   "units": 1,
+   "gold": 180,
+   "enemies_in_sight": 5,
+   "map": [
+    47,
+    24
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "06b_Soradoc",
+   "name": "Soradoc",
+   "difficulty": 1,
+   "max_turns": 15,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 23,
+   "map": [
+    30,
+    35
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "07a_Capturing_the_Ogres",
+   "name": "Capturing the Ogres",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 6,
+   "gold": 0,
+   "enemies_in_sight": 9,
+   "map": [
+    44,
+    23
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "07b_Ogre_Crossing",
+   "name": "Ogre Crossing",
+   "difficulty": 1,
+   "max_turns": 15,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 7,
+   "map": [
+    29,
+    35
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "08_Xenophobia",
+   "name": "Xenophobia",
+   "difficulty": 1,
+   "max_turns": 25,
+   "units": 1,
+   "gold": 180,
+   "enemies_in_sight": 9,
+   "map": [
+    45,
+    30
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "09_Castle_in_the_Ice",
+   "name": "Castle in the Ice",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 1,
+   "gold": 0,
+   "enemies_in_sight": 0,
+   "map": [
+    53,
+    33
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "10_Dark_Sanctuary",
+   "name": "Dark Sanctuary",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 1,
+   "gold": 0,
+   "enemies_in_sight": 0,
+   "map": [
+    56,
+    30
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "11_Captured",
+   "name": "Captured",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 4,
+   "gold": 0,
+   "enemies_in_sight": 0,
+   "map": [
+    46,
+    28
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "12_Evacuation",
+   "name": "Evacuation",
+   "difficulty": 1,
+   "max_turns": 11,
+   "units": 1,
+   "gold": 0,
+   "enemies_in_sight": 20,
+   "map": [
+    31,
+    24
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "13_Spoils_of_War",
+   "name": "Spoils of War",
+   "difficulty": 1,
+   "max_turns": 45,
+   "units": 0,
+   "gold": 0,
+   "enemies_in_sight": 11,
+   "map": [
+    47,
+    25
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "14_The_Drowned_Plains",
+   "name": "The Drowned Plains",
+   "difficulty": 1,
+   "max_turns": 75,
+   "units": 1,
+   "gold": 180,
+   "enemies_in_sight": 3,
+   "map": [
+    74,
+    55
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "16_Eleventh_Hour",
+   "name": "Eleventh Hour",
+   "difficulty": 1,
+   "max_turns": 19,
+   "units": 1,
+   "gold": 100,
+   "enemies_in_sight": 41,
+   "map": [
+    61,
+    44
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "17a_The_Duel",
+   "name": "The Duel",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 1,
+   "gold": 120,
+   "enemies_in_sight": 7,
+   "map": [
+    30,
+    20
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "17b_All-In",
+   "name": "All-In",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 1,
+   "gold": 200,
+   "enemies_in_sight": 35,
+   "map": [
+    61,
+    41
+   ]
+  },
+  {
+   "campaign": "Eastern_Invasion",
+   "scenario": "99_Empire",
+   "name": "Empire",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 10,
+   "gold": 0,
+   "enemies_in_sight": 30,
+   "map": [
+    46,
+    28
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "01_At_the_East_Gate",
+   "name": "At the East Gate",
+   "difficulty": 1,
+   "max_turns": 32,
+   "units": 2,
+   "gold": 180,
+   "enemies_in_sight": 1,
+   "map": [
+    45,
+    30
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "03_Strange_Allies",
+   "name": "Strange Allies",
+   "difficulty": 1,
+   "max_turns": 30,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 1,
+   "map": [
+    35,
+    25
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "04_High_Pass",
+   "name": "High Pass",
+   "difficulty": 1,
+   "max_turns": 22,
+   "units": 1,
+   "gold": 140,
+   "enemies_in_sight": 0,
+   "map": [
+    30,
+    20
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "05_Fear",
+   "name": "Fear",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 180,
+   "enemies_in_sight": 0,
+   "map": [
+    31,
+    20
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "06_Forbidden_Forest",
+   "name": "Forbidden Forest",
+   "difficulty": 1,
+   "max_turns": 40,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 0,
+   "map": [
+    40,
+    35
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "07_The_Siege_of_Kal_Kartha",
+   "name": "The Siege of Kal Kartha",
+   "difficulty": 1,
+   "max_turns": 35,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 3,
+   "map": [
+    45,
+    31
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "08_The_Court_of_Karrag",
+   "name": "The Court of Karrag",
+   "difficulty": 1,
+   "max_turns": 12,
+   "units": 2,
+   "gold": 100,
+   "enemies_in_sight": 4,
+   "map": [
+    24,
+    19
+   ]
+  },
+  {
+   "campaign": "The_Hammer_of_Thursagan",
+   "scenario": "09_The_Underlevels",
+   "name": "The Underlevels",
+   "difficulty": 1,
+   "max_turns": 65,
+   "units": 1,
+   "gold": 350,
+   "enemies_in_sight": 0,
+   "map": [
+    60,
+    39
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "01_The_Raid",
+   "name": "The Raid",
+   "difficulty": 1,
+   "max_turns": 19,
+   "units": 10,
+   "gold": 0,
+   "enemies_in_sight": 5,
+   "map": [
+    24,
+    30
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "02_Civil_Disobedience",
+   "name": "Civil Disobedience",
+   "difficulty": 1,
+   "max_turns": 14,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 7,
+   "map": [
+    36,
+    15
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "03_A_Strategy_of_Hope",
+   "name": "A Strategy of Hope",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 2,
+   "map": [
+    39,
+    30
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "04_Unlawful_Orders",
+   "name": "Unlawful Orders",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 175,
+   "enemies_in_sight": 2,
+   "map": [
+    25,
+    37
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "05_Hide_and_Seek",
+   "name": "Hide and Seek",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 1,
+   "gold": 0,
+   "enemies_in_sight": 0,
+   "map": [
+    33,
+    48
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "06_The_Hunters",
+   "name": "The Hunters",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 1,
+   "gold": 150,
+   "enemies_in_sight": 0,
+   "map": [
+    39,
+    27
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "07_Glory",
+   "name": "Glory",
+   "difficulty": 1,
+   "max_turns": 36,
+   "units": 1,
+   "gold": 300,
+   "enemies_in_sight": 10,
+   "map": [
+    38,
+    34
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "01_Invasion",
+   "name": "Invasion!",
+   "difficulty": 1,
+   "max_turns": 32,
+   "units": 9,
+   "gold": 110,
+   "enemies_in_sight": 2,
+   "map": [
+    43,
+    27
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "02_Flight",
+   "name": "Flight",
+   "difficulty": 1,
+   "max_turns": 21,
+   "units": 1,
+   "gold": 150,
+   "enemies_in_sight": 3,
+   "map": [
+    43,
+    27
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "03_Wolf_Coast",
+   "name": "Wolf Coast",
+   "difficulty": 1,
+   "max_turns": 20,
+   "units": 1,
+   "gold": 120,
+   "enemies_in_sight": 4,
+   "map": [
+    20,
+    26
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "04_Slavers",
+   "name": "Slavers",
+   "difficulty": 1,
+   "max_turns": 32,
+   "units": 2,
+   "gold": 210,
+   "enemies_in_sight": 8,
+   "map": [
+    26,
+    29
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "05_Tirigaz",
+   "name": "Tirigaz",
+   "difficulty": 1,
+   "max_turns": 19,
+   "units": 1,
+   "gold": 150,
+   "enemies_in_sight": 18,
+   "map": [
+    37,
+    20
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "06_Uncharted_Islands",
+   "name": "Uncharted Islands",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 1,
+   "gold": 220,
+   "enemies_in_sight": 6,
+   "map": [
+    33,
+    15
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "07_Bilheld",
+   "name": "Bilheld",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 200,
+   "enemies_in_sight": 1,
+   "map": [
+    28,
+    28
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "08_Talking_to_Tyegea",
+   "name": "Talking to Tyeg\u00eba",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 1,
+   "gold": 20,
+   "enemies_in_sight": 0,
+   "map": [
+    23,
+    12
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "09_The_Mage",
+   "name": "The Mage",
+   "difficulty": 1,
+   "max_turns": 20,
+   "units": 1,
+   "gold": 180,
+   "enemies_in_sight": 0,
+   "map": [
+    18,
+    24
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "10_The_Flaming_Sword",
+   "name": "The Flaming Sword",
+   "difficulty": 1,
+   "max_turns": 34,
+   "units": 1,
+   "gold": 200,
+   "enemies_in_sight": 0,
+   "map": [
+    45,
+    30
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "12_Revenge",
+   "name": "Revenge",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 4,
+   "gold": 440,
+   "enemies_in_sight": 7,
+   "map": [
+    55,
+    28
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "01_End_of_Peace",
+   "name": "End of Peace",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 1,
+   "gold": 120,
+   "enemies_in_sight": 1,
+   "map": [
+    30,
+    38
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "02_The_Human_Army",
+   "name": "The Human Army",
+   "difficulty": 1,
+   "max_turns": 18,
+   "units": 1,
+   "gold": 140,
+   "enemies_in_sight": 1,
+   "map": [
+    30,
+    38
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "03_Toward_Mountains_of_Haag",
+   "name": "Toward Mountains of Haag",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 2,
+   "gold": 120,
+   "enemies_in_sight": 1,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "04_The_Siege_of_Barag_Gor",
+   "name": "The Siege of Barag G\u00f3r",
+   "difficulty": 1,
+   "max_turns": 24,
+   "units": 2,
+   "gold": 210,
+   "enemies_in_sight": 20,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "05_To_the_Harbor_of_Tirigaz",
+   "name": "To the Harbor of Tirigaz",
+   "difficulty": 1,
+   "max_turns": 20,
+   "units": 1,
+   "gold": 140,
+   "enemies_in_sight": 2,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "06_Black_Flag",
+   "name": "Black Flag",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 180,
+   "enemies_in_sight": 4,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "07_The_Desert_of_Death",
+   "name": "The Desert of Death",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 0,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "08_Silent_Forest",
+   "name": "Silent Forest",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 1,
+   "gold": 175,
+   "enemies_in_sight": 0,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "09_Shan_Taum_the_Smug",
+   "name": "Shan Taum the Smug",
+   "difficulty": 1,
+   "max_turns": 20,
+   "units": 1,
+   "gold": 250,
+   "enemies_in_sight": 1,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "10_Saving_Inarix",
+   "name": "Saving Inarix",
+   "difficulty": 1,
+   "max_turns": 16,
+   "units": 2,
+   "gold": 210,
+   "enemies_in_sight": 8,
+   "map": [
+    38,
+    43
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "11_Clash_of_Armies",
+   "name": "Clash of Armies",
+   "difficulty": 1,
+   "max_turns": 24,
+   "units": 1,
+   "gold": 280,
+   "enemies_in_sight": 7,
+   "map": [
+    38,
+    35
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "12_Giving_Some_Back",
+   "name": "Giving Some Back",
+   "difficulty": 1,
+   "max_turns": 22,
+   "units": 1,
+   "gold": 350,
+   "enemies_in_sight": 2,
+   "map": [
+    31,
+    31
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "13_The_Dwarvish_Stand",
+   "name": "The Dwarvish Stand",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 1,
+   "gold": 275,
+   "enemies_in_sight": 2,
+   "map": [
+    30,
+    20
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "14_Back_Home",
+   "name": "Back Home",
+   "difficulty": 1,
+   "max_turns": 30,
+   "units": 1,
+   "gold": 210,
+   "enemies_in_sight": 4,
+   "map": [
+    30,
+    38
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "15_Civil_War",
+   "name": "Civil War",
+   "difficulty": 1,
+   "max_turns": 30,
+   "units": 1,
+   "gold": 350,
+   "enemies_in_sight": 4,
+   "map": [
+    60,
+    30
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "16_The_Coward",
+   "name": "The Coward",
+   "difficulty": 1,
+   "max_turns": 22,
+   "units": 1,
+   "gold": 250,
+   "enemies_in_sight": 3,
+   "map": [
+    45,
+    35
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "17_The_Human_Attack",
+   "name": "The Human Attack",
+   "difficulty": 1,
+   "max_turns": 25,
+   "units": 1,
+   "gold": 375,
+   "enemies_in_sight": 17,
+   "map": [
+    42,
+    38
+   ]
+  },
+  {
+   "campaign": "Son_of_the_Black-Eye",
+   "scenario": "18_Northern_Alliance",
+   "name": "Northern Alliance",
+   "difficulty": 1,
+   "max_turns": -1,
+   "units": 1,
+   "gold": 375,
+   "enemies_in_sight": 25,
+   "map": [
+    70,
+    38
+   ]
+  }
+ ]
+}

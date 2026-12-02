@@ -147,6 +147,10 @@ class ResumePolicy:
         if hasattr(self.live, "prepare"):
             self.live.prepare(run)
 
+    def close(self):
+        if hasattr(self.live, "close"):
+            self.live.close()
+
     def begin(self, run):
         pass
 

@@ -137,6 +137,9 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
                 break
     finally:
         env.close()
+        for pol in policies.values():
+            if hasattr(pol, "close"):
+                pol.close()             # e.g. code-mode worker processes
     winner = winner_of(run.trace)
     summary = {"type": "summary", "stop_reason": stop, "map": mc.map, "factions": list(mc.factions), "seed": mc.seed,
                "winner_side": winner, "draw": stop == "exit" and winner is None, "failed_side": failed_side,

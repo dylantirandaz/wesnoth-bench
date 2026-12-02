@@ -141,6 +141,7 @@ class RunConfig:
     dice: str = "stream"                 # "keyed" for new benchmark runs (scripts/run.py); replays use the run's own
     max_scenarios: int | None = None    # stop once this many scenarios have ended (stop_reason scenario_limit)
     vision: str = "off"                 # "add": a picture of the view with each text map; "swap": the picture instead of it
+    actions: str = "tools"              # "tools": one tool call per command; "code": Python against the game (code_mode.py)
 
 
 @dataclass
@@ -184,6 +185,13 @@ class Run:
 
     def current(self) -> dict | None:
         return self.scenarios[-1] if self.scenarios else None
+
+
+def _log_end_turn(run: Run):
+    """For degradation curves: how many of the model's units it left completely unused this turn."""
+    own = run.msg.state["units"]
+    idle = sum(1 for u in own if u["moves"] == u["max_moves"] and u.get("attacks_left", 0) > 0)
+    run.log(type="end_turn", turn=run.msg.state["turn"], idle=idle, units=len(own))
 
 
 def _strip_hidden(result: dict | None) -> dict | None:
@@ -403,7 +411,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         advance_events(run)
         run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, seed=cfg.seed, addons_dir=cfg.addons_dir,
                 policy=policy.describe(), dice=cfg.dice, max_scenarios=cfg.max_scenarios, vision=cfg.vision,
-                start_scenario=cfg.scenario)
+                start_scenario=cfg.scenario, actions=cfg.actions)
         if run.msg.kind != "decision":
             stop = "exit_before_first_decision"
         else:
@@ -446,6 +454,8 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         collect_open_report(run)
     finally:
         env.close()
+        if hasattr(policy, "close"):
+            policy.close()              # e.g. the code-mode worker process
         if run.spectate_file is not None:
             run.spectate_file.close()
     if run.capped:
@@ -770,6 +780,8 @@ class ModelPolicy:
         self.segment_scenario = None
         self.seen = ""          # the latest observation handed to the model, for the spectator's "what it saw"
         self.unsent = []        # pictures in the conversation not yet sent to the model
+        self.tools = TOOLS
+        self.code = None        # code mode: the worker running the model's Python
 
     @property
     def model(self):
@@ -789,6 +801,15 @@ class ModelPolicy:
         self.system = SYSTEM_PROMPT.format(segment=run.cfg.segment)
         if run.cfg.vision in ("add", "swap"):
             self.system += VISION_NOTE + (VISION_SWAP_NOTE if run.cfg.vision == "swap" else "")
+        if run.cfg.actions == "code":
+            from .code_mode import CODE_NOTE, RUN_PYTHON_TOOL, CodeSession
+            self.tools = [RUN_PYTHON_TOOL] + META_TOOLS
+            self.system += CODE_NOTE
+            self.code = CodeSession()
+
+    def close(self):
+        if self.code is not None:
+            self.code.close()
 
     def begin(self, run: Run):
         if not hasattr(self, "system"):
@@ -861,6 +882,39 @@ class ModelPolicy:
                                        notes=notes)
         return self.seen
 
+    def _run_code(self, run: Run, code: str, turn_before: int, scenario_before: str) -> str:
+        """Code mode: run the model's Python; each game call it makes is checked, carried out and logged as an
+        ordinary action, so replay and scoring see exactly what a tool call would have produced."""
+        from .code_mode import MAX_ACTIONS, MAX_QUERIES, StopCode
+        count = {"actions": 0, "queries": 0}
+
+        def handle(name, args):
+            if run.msg.kind != "decision":
+                raise StopCode("the game has ended")
+            if run.msg.state["scenario"] != scenario_before:
+                raise StopCode("the scenario ended")
+            if run.msg.state["turn"] != turn_before:
+                raise StopCode("your turn ended")
+            if name == "state":
+                return {**{k: v for k, v in run.msg.state.items() if k not in ("story",)},
+                        "map_rows": (run.map_info or {}).get("rows")}
+            if name not in GAME_TOOL_NAMES and name not in QUERY_TOOL_NAMES:
+                return {"ok": False, "error": f"unknown command {name}"}
+            kind = "actions" if name in GAME_TOOL_NAMES else "queries"
+            if count[kind] >= (MAX_ACTIONS if kind == "actions" else MAX_QUERIES):
+                raise StopCode(f"too many {kind} in one run")
+            count[kind] += 1
+            if name == "end_turn":
+                _log_end_turn(run)
+            res = _strip_hidden(send(run, build_command(name, args)))
+            result = res if res is not None else {"ok": True, "note": "the scenario or the game ended"}
+            run.log(type="action", tool=name, input=args, result=json.dumps(result)[:500])
+            return result
+
+        stdout, error = self.code.run(code, handle)
+        out = ("OUTPUT\n" + stdout.strip() if stdout.strip() else "(no output)") + (f"\n\nERROR\n{error}" if error else "")
+        return out + f"\n\n({count['actions']} game commands, {count['queries']} queries)"
+
     def _picture(self, run: Run) -> bytes | None:
         """With vision on, a picture of the model's current view (sent whenever the text map is)."""
         if run.cfg.vision not in ("add", "swap") or not run.map_info:
@@ -872,6 +926,8 @@ class ModelPolicy:
         return jpeg
 
     def _new_segment(self, run: Run, first: bool = False):
+        if self.code is not None:
+            self.code.start()           # a memory reset clears what the model's code defined, too
         self.segment_start = run.decision
         self.segment_scenario = run.msg.state["scenario"]
         parts = []
@@ -898,7 +954,7 @@ class ModelPolicy:
                   "Your memory resets before the next scenario. Only update_notes works now; save anything "
                   "you want to keep, or reply without tools."]
         self.messages += self.backend.tool_results(results, "\n".join(lines))
-        reply = self._call(run, self.messages, TOOLS)
+        reply = self._call(run, self.messages, self.tools)
         if reply is None:
             return
         for c in reply.calls:
@@ -916,7 +972,7 @@ class ModelPolicy:
             run.spectate({"ev": "decision", "d": run.decision, "turn": run.msg.state["turn"],
                           "scenario": run.msg.state["scenario"]})
             run.spectate({"ev": "obs", "d": run.decision, "text": self.seen})
-        reply = self._call(run, self.messages, TOOLS)
+        reply = self._call(run, self.messages, self.tools)
         if reply is None:
             return "stalled"
         if reply.refused:
@@ -946,6 +1002,8 @@ class ModelPolicy:
                 out = "Skipped: your turn ended."
             elif failed:
                 out = "Skipped: an earlier action in this reply failed."
+            elif c.name == "run_python" and self.code is not None:
+                out = self._run_code(run, str(c.input.get("code") or ""), turn_before, scenario_before)
             elif c.name in GAME_TOOL_NAMES or c.name in QUERY_TOOL_NAMES:
                 if c.name in GAME_TOOL_NAMES:
                     actions += 1
@@ -956,10 +1014,8 @@ class ModelPolicy:
                 if over:
                     results.append((c.id, over))
                     continue
-                if c.name == "end_turn":     # for degradation curves: units left completely unused this turn
-                    own = run.msg.state["units"]
-                    idle = sum(1 for u in own if u["moves"] == u["max_moves"] and u.get("attacks_left", 0) > 0)
-                    run.log(type="end_turn", turn=run.msg.state["turn"], idle=idle, units=len(own))
+                if c.name == "end_turn":
+                    _log_end_turn(run)
                 res = _strip_hidden(send(run, build_command(c.name, c.input)))
                 if run.msg.kind != "decision":
                     out = "The game has ended."
