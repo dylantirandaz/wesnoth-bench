@@ -1,0 +1,286 @@
+{
+ "difficulty": 1,
+ "about": "Calibration: 20 small battles from five campaigns, to measure per-battle cost and which battles separate models.",
+ "items": [
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "01_Rooting_Out_a_Mage",
+   "name": "Rooting Out a Mage",
+   "difficulty": 1,
+   "max_turns": 18,
+   "units": 10,
+   "gold": 40,
+   "enemies_in_sight": 1,
+   "map": [
+    38,
+    30
+   ]
+  },
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "02_The_Chase",
+   "name": "The Chase",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 2,
+   "gold": 180,
+   "enemies_in_sight": 5,
+   "map": [
+    19,
+    53
+   ]
+  },
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "03_Guarded_Castle",
+   "name": "Guarded Castle",
+   "difficulty": 1,
+   "max_turns": 30,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 0,
+   "map": [
+    37,
+    31
+   ]
+  },
+  {
+   "campaign": "Two_Brothers",
+   "scenario": "04_Return_to_the_Village",
+   "name": "Return to the Village",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 140,
+   "enemies_in_sight": 0,
+   "map": [
+    26,
+    31
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "01_Born_to_the_Banner",
+   "name": "Born to the Banner",
+   "difficulty": 1,
+   "max_turns": 24,
+   "units": 2,
+   "gold": 70,
+   "enemies_in_sight": 1,
+   "map": [
+    28,
+    23
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "02_Proven_by_the_Sword",
+   "name": "Proven by the Sword",
+   "difficulty": 1,
+   "max_turns": 7,
+   "units": 1,
+   "gold": 100,
+   "enemies_in_sight": 3,
+   "map": [
+    35,
+    32
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "03_A_Desperate_Errand",
+   "name": "A Desperate Errand",
+   "difficulty": 1,
+   "max_turns": 23,
+   "units": 1,
+   "gold": 100,
+   "enemies_in_sight": 1,
+   "map": [
+    44,
+    27
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "04_Vale_of_Tears",
+   "name": "Vale of Tears",
+   "difficulty": 1,
+   "max_turns": 32,
+   "units": 1,
+   "gold": 120,
+   "enemies_in_sight": 2,
+   "map": [
+    34,
+    36
+   ]
+  },
+  {
+   "campaign": "The_South_Guard",
+   "scenario": "07a_Return_to_Kerlath",
+   "name": "Return to Kerlath",
+   "difficulty": 1,
+   "max_turns": 22,
+   "units": 1,
+   "gold": 90,
+   "enemies_in_sight": 0,
+   "map": [
+    19,
+    41
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "01_The_Elves_Besieged",
+   "name": "The Elves Besieged",
+   "difficulty": 1,
+   "max_turns": 16,
+   "units": 2,
+   "gold": 140,
+   "enemies_in_sight": 3,
+   "map": [
+    33,
+    51
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "02_Blackwater_Port",
+   "name": "Blackwater Port",
+   "difficulty": 1,
+   "max_turns": 12,
+   "units": 3,
+   "gold": 140,
+   "enemies_in_sight": 1,
+   "map": [
+    35,
+    30
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "03_The_Isle_of_Alduin",
+   "name": "The Isle of Alduin",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 2,
+   "gold": 130,
+   "enemies_in_sight": 1,
+   "map": [
+    34,
+    45
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "04_The_Bay_of_Pearls",
+   "name": "The Bay of Pearls",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 5,
+   "map": [
+    32,
+    40
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "05a_Muff_Malals_Peninsula",
+   "name": "Muff Malal\u2019s Peninsula",
+   "difficulty": 1,
+   "max_turns": 27,
+   "units": 2,
+   "gold": 150,
+   "enemies_in_sight": 1,
+   "map": [
+    27,
+    31
+   ]
+  },
+  {
+   "campaign": "Heir_To_The_Throne",
+   "scenario": "05b_Isle_of_the_Damned",
+   "name": "Isle of the Damned",
+   "difficulty": 1,
+   "max_turns": 28,
+   "units": 4,
+   "gold": 100,
+   "enemies_in_sight": 2,
+   "map": [
+    33,
+    40
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "01_The_Raid",
+   "name": "The Raid",
+   "difficulty": 1,
+   "max_turns": 19,
+   "units": 10,
+   "gold": 0,
+   "enemies_in_sight": 5,
+   "map": [
+    24,
+    30
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "02_Civil_Disobedience",
+   "name": "Civil Disobedience",
+   "difficulty": 1,
+   "max_turns": 14,
+   "units": 1,
+   "gold": 170,
+   "enemies_in_sight": 7,
+   "map": [
+    36,
+    15
+   ]
+  },
+  {
+   "campaign": "Liberty",
+   "scenario": "03_A_Strategy_of_Hope",
+   "name": "A Strategy of Hope",
+   "difficulty": 1,
+   "max_turns": 26,
+   "units": 1,
+   "gold": 160,
+   "enemies_in_sight": 2,
+   "map": [
+    39,
+    30
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "01_Invasion",
+   "name": "Invasion!",
+   "difficulty": 1,
+   "max_turns": 32,
+   "units": 9,
+   "gold": 110,
+   "enemies_in_sight": 2,
+   "map": [
+    43,
+    27
+   ]
+  },
+  {
+   "campaign": "Dead_Water",
+   "scenario": "02_Flight",
+   "name": "Flight",
+   "difficulty": 1,
+   "max_turns": 21,
+   "units": 1,
+   "gold": 150,
+   "enemies_in_sight": 3,
+   "map": [
+    43,
+    27
+   ]
+  }
+ ]
+}
