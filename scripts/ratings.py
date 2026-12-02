@@ -54,6 +54,24 @@ def fit(matches: list[dict], iters: int = 500) -> dict[str, float]:
     return {k: 1500 + 400 * math.log10(v) for k, v in p.items()}
 
 
+def groups(matches: list[dict]) -> list[list[dict]]:
+    """Split matches into groups of models connected by games played. Ratings mean something only within a
+    group: two models that never met, directly or through common opponents, cannot be placed on one scale."""
+    parent = {}
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for m in matches:
+        parent[find(m["side1"])] = find(m["side2"])
+    out = {}
+    for m in matches:
+        out.setdefault(find(m["side1"]), []).append(m)
+    return sorted(out.values(), key=lambda g: -len(g))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("store")
@@ -64,25 +82,27 @@ def main():
     if not matches:
         print("no finished matches")
         return
-    ratings = fit(matches)
-    rng, boot = random.Random(0), defaultdict(list)
-    for _ in range(a.reps):
-        sample = [matches[rng.randrange(len(matches))] for _ in matches]
-        for k, v in fit(sample, iters=200).items():
-            boot[k].append(v)
-    record = defaultdict(lambda: [0, 0, 0])
-    for m in matches:
-        for me, score in ((m["side1"], m["score1"]), (m["side2"], 1 - m["score1"])):
-            record[me][0 if score == 1 else 1 if score == 0.5 else 2] += 1
-    print(f"{len(matches)} finished matches\n")
-    print(f"  {'model':<34} {'rating':>6} {'95% interval':>14}   won-drawn-lost")
-    rows = []
-    for k, v in sorted(ratings.items(), key=lambda t: -t[1]):
-        b = sorted(boot[k])
-        lo, hi = (b[int(0.025 * len(b))], b[int(0.975 * len(b)) - 1]) if b else (v, v)
-        w, d, l = record[k]
-        print(f"  {k:<34} {v:>6.0f} {lo:>6.0f}-{hi:<6.0f}   {w}-{d}-{l}")
-        rows.append({"model": k, "rating": v, "ci": [lo, hi], "won": w, "drawn": d, "lost": l})
+    rows, rng = [], random.Random(0)
+    print(f"{len(matches)} finished matches")
+    for gi, group in enumerate(groups(matches), start=1):
+        ratings, boot = fit(group), defaultdict(list)
+        for _ in range(a.reps):
+            sample = [group[rng.randrange(len(group))] for _ in group]
+            for k, v in fit(sample, iters=200).items():
+                boot[k].append(v)
+        record = defaultdict(lambda: [0, 0, 0])
+        for m in group:
+            for me, score in ((m["side1"], m["score1"]), (m["side2"], 1 - m["score1"])):
+                record[me][0 if score == 1 else 1 if score == 0.5 else 2] += 1
+        print(f"\n  group {gi}: {len(group)} matches (ratings compare only within a group)")
+        print(f"  {'model':<34} {'rating':>6} {'95% interval':>14}   won-drawn-lost")
+        for k, v in sorted(ratings.items(), key=lambda t: -t[1]):
+            b = sorted(boot[k])
+            lo, hi = (b[int(0.025 * len(b))], b[int(0.975 * len(b)) - 1]) if b else (v, v)
+            w, d, l = record[k]
+            print(f"  {k:<34} {v:>6.0f} {lo:>6.0f}-{hi:<6.0f}   {w}-{d}-{l}")
+            rows.append({"model": k, "rating": v, "ci": [lo, hi], "won": w, "drawn": d, "lost": l, "group": gi,
+                         "group_matches": len(group)})
     seat1 = sum(m["score1"] for m in matches) / len(matches)
     print(f"\n  first seat scored {seat1:.0%} of points (50% means no first-move advantage)")
     if a.json:

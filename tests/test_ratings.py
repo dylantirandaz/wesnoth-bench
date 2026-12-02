@@ -23,6 +23,11 @@ check(math.isfinite(r["A"]) and r["A"] > r["B"], f"an unbeaten model gets a fini
 r = fit([{"side1": "A", "side2": "B", "score1": 0.5}] * 6)
 check(abs(r["A"] - r["B"]) < 1, "draws only: equal ratings")
 
+from ratings import groups
+two = [{"side1": "A", "side2": "B", "score1": 1.0}, {"side1": "C", "side2": "D", "score1": 0.0}, {"side1": "B", "side2": "A", "score1": 0.5}]
+g = groups(two)
+check(len(g) == 2 and {m["side1"] for m in g[0]} | {m["side2"] for m in g[0]} == {"A", "B"},
+      "models that never met, directly or through common opponents, are rated in separate groups")
 store = Path(tempfile.mkdtemp())
 for seat in (1, 2):
     subprocess.run([sys.executable, str(REPO / "scripts/h2h.py"), "--a", "greedy", "--b", "endturn", "--seed", "4",

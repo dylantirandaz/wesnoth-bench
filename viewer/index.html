@@ -937,9 +937,15 @@ function standView(){
     const rt = STAND && STAND.ratings;
     if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="nodata">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>';
     else {
-      const rows = [...rt.ratings].sort((a, b) => b.rating - a.rating);
-      h += `<h4>Ratings</h4><p class="note">From ${rt.matches} matches; a 200-point gap means the stronger model is expected to score about 76%. Whiskers are 95% intervals. The first seat scored ${pc(rt.first_seat_score)} of points (50% means no first-move advantage).</p>` + ratingRows(rows);
-      h += `<table><tr><th>Model</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th></tr>${rows.map(r => `<tr><td>${esc(r.model)}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.won}</td><td class="num">${r.drawn}</td><td class="num">${r.lost}</td></tr>`).join('')}</table>`;
+      const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
+      const groups = Object.values(byGroup);
+      h += `<h4>Ratings</h4><p class="note">From ${rt.matches} matches; a 200-point gap means the stronger model is expected to score about 76%. Whiskers are 95% intervals. The first seat scored ${pc(rt.first_seat_score)} of points (50% means no first-move advantage).${groups.length > 1 ? ' Models are rated in groups of those that played each other; ratings compare only within a group.' : ''}</p>`;
+      groups.forEach((g, i) => {
+        const rows = [...g].sort((a, b) => b.rating - a.rating);
+        if (groups.length > 1) h += `<h4 style="font-size:16px">Group ${i + 1}: ${rows.map(r => esc(r.model.split(' ')[0])).join(', ')} (${rows[0].group_matches} matches)</h4>`;
+        h += ratingRows(rows);
+        h += `<table><tr><th>Model</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th></tr>${rows.map(r => `<tr><td>${esc(r.model)}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.won}</td><td class="num">${r.drawn}</td><td class="num">${r.lost}</td></tr>`).join('')}</table>`;
+      });
     }
   } else {
     if (!deg.length) h = '<p class="nodata">No runs to measure yet.</p>';
