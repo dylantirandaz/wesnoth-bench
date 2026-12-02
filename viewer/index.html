@@ -103,7 +103,7 @@ dialog header b{font:400 22px var(--title);color:var(--gold)}
 .standbody td.num,.standbody th.num{text-align:right}
 .standbody details{margin-top:8px}
 .standbody summary{cursor:pointer;color:#a9b0bd;font-size:13px}
-.standbody .empty{color:#a9b0bd;padding:18px 0}
+.standbody .nodata{color:#a9b0bd;padding:18px 0;margin:0}
 .vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
 dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
@@ -909,11 +909,11 @@ function spark(segs){
 function standView(){
   document.querySelectorAll('#standDlg [data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === standTab));
   const body = $('standBody'), d = STAND && STAND.report, deg = (STAND && STAND.degradation) || [];
-  if (!d) { body.innerHTML = '<p class="empty">No standings published yet.</p>'; return; }
+  if (!d) { body.innerHTML = '<p class="nodata">No standings published yet.</p>'; return; }
   let h = '';
   if (standTab === 'battles') {
     const arms = Object.entries(d.battle || {}).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.win_rate - a.win_rate);
-    if (!arms.length) h = `<p class="empty">No battle-track runs yet. Each battle is played from the same fixed start by every model, over several seeds, so models can be compared battle by battle.</p>`;
+    if (!arms.length) h = `<p class="nodata">No battle-track runs yet. Each battle is played from the same fixed start by every model, over several seeds, so models can be compared battle by battle.</p>`;
     else {
       h += `<h4>Battles won</h4><p class="note">Every model plays the same battles from the same start with the same dice, so differences are paired. Whiskers are 95% intervals; the ring removes the part of each result that dice luck explains.</p>`;
       h += `<div class="key"><span><i></i>win rate (95% interval)</span><span><i class="ring"></i>luck-adjusted</span></div>` + dotWhisker(arms);
@@ -923,7 +923,7 @@ function standView(){
     }
   } else if (standTab === 'campaigns') {
     const runs = Object.entries(d.campaign || {}).flatMap(([arm, a]) => a.runs.map(r => ({arm, ...r})));
-    if (!runs.length) h = '<p class="empty">No finished campaigns yet.</p>';
+    if (!runs.length) h = '<p class="nodata">No finished campaigns yet.</p>';
     else {
       const groups = {}; for (const r of runs) (groups[`${r.campaign}|${r.difficulty}`] ||= []).push(r);
       for (const [k, rs] of Object.entries(groups)) {
@@ -935,14 +935,14 @@ function standView(){
     }
   } else if (standTab === 'h2h') {
     const rt = STAND && STAND.ratings;
-    if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="empty">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>';
+    if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="nodata">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>';
     else {
       const rows = [...rt.ratings].sort((a, b) => b.rating - a.rating);
       h += `<h4>Ratings</h4><p class="note">From ${rt.matches} matches; a 200-point gap means the stronger model is expected to score about 76%. Whiskers are 95% intervals. The first seat scored ${pc(rt.first_seat_score)} of points (50% means no first-move advantage).</p>` + ratingRows(rows);
       h += `<table><tr><th>Model</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th></tr>${rows.map(r => `<tr><td>${esc(r.model)}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.won}</td><td class="num">${r.drawn}</td><td class="num">${r.lost}</td></tr>`).join('')}</table>`;
     }
   } else {
-    if (!deg.length) h = '<p class="empty">No runs to measure yet.</p>';
+    if (!deg.length) h = '<p class="nodata">No runs to measure yet.</p>';
     else {
       h += `<h4>Does play wear down over a long run?</h4><p class="note">Each run is cut at its memory resets. The line is the share of game commands that failed in each stretch; a collapse is a jump to at least 20% (three times the run's usual rate) or a loop of the same failing call.</p>`;
       for (const r of deg) h += `<h4 style="font-size:16px">${esc(r.model)} on ${esc((r.campaign || '').replace(/_/g, ' '))}, difficulty ${r.difficulty ?? '?'}, seed ${r.seed ?? '?'}</h4><p class="note">${r.stretches.length} memory stretches; collapse: ${r.collapse == null ? 'none' : `stretch ${r.collapse}`}; notes grew ${r.trend.notes_chars == null ? '-' : `${Math.round(r.trend.notes_chars)} characters per stretch`}</p>` + spark(r.stretches);
@@ -955,7 +955,7 @@ async function openStandings(){
   try {
     const [report, degradation, ratings] = await Promise.all(['standings', 'degradation', 'ratings'].map(n => fresh(`${dataBase()}data/${n}.json`).then(r => r.ok ? r.json() : null).catch(() => null)));
     STAND = {report, degradation, ratings}; standView();
-  } catch { $('standBody').innerHTML = '<p class="empty">Could not load the standings.</p>'; }
+  } catch { $('standBody').innerHTML = '<p class="nodata">Could not load the standings.</p>'; }
 }
 $('mStand').onclick = openStandings;
 $('standClose').onclick = () => $('standDlg').close();
