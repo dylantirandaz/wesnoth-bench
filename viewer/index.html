@@ -935,7 +935,8 @@ function standView(){
     }
   } else if (standTab === 'h2h') {
     const rt = STAND && STAND.ratings;
-    if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="nodata">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>';
+    if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="nodata">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>'
+      + (rt && rt.not_rated_old ? `<p class="note">${rt.not_rated_old} earlier matches were played before a harness bug was fixed (a side whose turn had ended was shown its opponent's view) and are not rated.</p>` : '');
     else {
       const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
       const groups = Object.values(byGroup);

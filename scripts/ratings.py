@@ -28,6 +28,8 @@ def load_matches(store) -> list[dict]:
         s = rows[-1] if rows and rows[-1].get("type") == "summary" else None
         if not start or not s or s.get("stop_reason") != "exit":
             continue
+        if (start.get("harness") or 1) < 2:      # played with the view-leak bug (wesnoth_bench/h2h.py): not rated
+            continue
         a, b = arm(start["match"]["1"]), arm(start["match"]["2"])
         w = s.get("winner_side")
         out.append({"path": str(f), "side1": a, "side2": b, "map": s.get("map"), "seed": s.get("seed"),
@@ -79,8 +81,13 @@ def main():
     ap.add_argument("--reps", type=int, default=1000)
     a = ap.parse_args()
     matches = load_matches(a.store)
+    old = sum(1 for f in Path(a.store).rglob("*.jsonl") if '"match"' in f.read_text()[:4000] and '"harness"' not in f.read_text()[:4000])
+    if old:
+        print(f"({old} matches from before the view-leak fix are not rated)")
     if not matches:
         print("no finished matches")
+        if a.json:
+            Path(a.json).write_text(json.dumps({"matches": 0, "ratings": [], "first_seat_score": None, "not_rated_old": old}, indent=1))
         return
     rows, rng = [], random.Random(0)
     print(f"{len(matches)} finished matches")

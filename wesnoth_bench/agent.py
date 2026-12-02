@@ -786,6 +786,7 @@ class ModelPolicy:
         self.unsent = []        # pictures in the conversation not yet sent to the model
         self.tools = TOOLS
         self.code = None        # code mode: the worker running the model's Python
+        self.pending_results = None   # head-to-head: tool results held until this side's next turn
 
     @property
     def model(self):
@@ -886,7 +887,7 @@ class ModelPolicy:
                                        notes=notes)
         return self.seen
 
-    def _run_code(self, run: Run, code: str, turn_before: int, scenario_before: str) -> str:
+    def _run_code(self, run: Run, code: str, turn_before: int, scenario_before: str, side_before: int | None = None) -> str:
         """Code mode: run the model's Python; each game call it makes is checked, carried out and logged as an
         ordinary action, so replay and scoring see exactly what a tool call would have produced."""
         from .code_mode import MAX_ACTIONS, MAX_QUERIES, StopCode
@@ -897,7 +898,7 @@ class ModelPolicy:
                 raise StopCode("the game has ended")
             if run.msg.state["scenario"] != scenario_before:
                 raise StopCode("the scenario ended")
-            if run.msg.state["turn"] != turn_before:
+            if run.msg.state["turn"] != turn_before or run.msg.state.get("side") != side_before:
                 raise StopCode("your turn ended")
             if name == "state":
                 return {**{k: v for k, v in run.msg.state.items() if k not in ("story",)},
@@ -971,6 +972,9 @@ class ModelPolicy:
         if (run.decision - self.segment_start >= run.cfg.segment
                 or run.msg.state["scenario"] != self.segment_scenario):
             self._new_segment(run)
+        elif self.pending_results:          # our last reply ended our turn in a two-model game: now our view
+            self._send_results(run, self.pending_results, new_turn=True)
+        self.pending_results = None
         run.ended.clear()       # ends already shown at a reset or before this reply
         if run.spectate_file is not None and not run.replaying:
             run.spectate({"ev": "decision", "d": run.decision, "turn": run.msg.state["turn"],
@@ -993,6 +997,10 @@ class ModelPolicy:
 
         results, actions, queries, failed = [], 0, 0, False
         turn_before, scenario_before = run.msg.state["turn"], run.msg.state["scenario"]
+        side_before = run.msg.state.get("side")
+        # A turn is a turn number and the side to move: with two models in one game (head-to-head) both sides play
+        # turn 1, so the turn number alone does not show that this side's turn is over.
+        my_turn_over = lambda: run.msg.state["turn"] != turn_before or run.msg.state.get("side") != side_before
         for c in calls:
             if c.error:
                 out = f"Error: {c.error}."
@@ -1002,12 +1010,12 @@ class ModelPolicy:
                 out = "notes saved"
             elif run.msg.kind != "decision" or run.msg.state["scenario"] != scenario_before:
                 out = "Skipped: the scenario ended."
-            elif run.msg.state["turn"] != turn_before:
+            elif my_turn_over():
                 out = "Skipped: your turn ended."
             elif failed:
                 out = "Skipped: an earlier action in this reply failed."
             elif c.name == "run_python" and self.code is not None:
-                out = self._run_code(run, str(c.input.get("code") or ""), turn_before, scenario_before)
+                out = self._run_code(run, str(c.input.get("code") or ""), turn_before, scenario_before, side_before)
             elif c.name in GAME_TOOL_NAMES or c.name in QUERY_TOOL_NAMES:
                 if c.name in GAME_TOOL_NAMES:
                     actions += 1
@@ -1041,14 +1049,23 @@ class ModelPolicy:
         if run.msg.state["scenario"] != scenario_before:
             self._debrief(run, results)
             return "ok"
+        if run.msg.state.get("side") != side_before:
+            # Another side (an opponent model) is to move now: the state on hand is theirs, not ours. Hold the
+            # results back and attach this side's own view at its next decision.
+            self.pending_results = results
+            return "ok"
         new_turn = run.msg.state["turn"] != turn_before
+        self._send_results(run, results, new_turn)
+        return "ok"
+
+    def _send_results(self, run: Run, results: list, new_turn: bool):
+        """Answer the reply's tool calls, with the current view attached to the last result."""
         obs = self._obs(run, include_map=new_turn)
         last_id, last_out = results[-1]
         results[-1] = (last_id, last_out + "\n\n" + obs)
         # No picture when the next decision starts with a memory reset: that conversation is dropped unseen.
         resetting = run.decision + 1 - self.segment_start >= run.cfg.segment
         self.messages += self.backend.tool_results(results, image=self._picture(run) if new_turn and not resetting else None)
-        return "ok"
 
 
 class ClaudePolicy(ModelPolicy):

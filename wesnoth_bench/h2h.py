@@ -27,6 +27,11 @@ leaders survive the last turn, the game is a draw."""
 
 FACTIONS = ["Loyalists", "Rebels", "Northerners", "Undead", "Knalgans", "Drakes"]
 
+# Version 2 (2026-12-02): before it, a side whose turn ended was shown the opponent's view (both sides play
+# turn 1, and the end of a turn was detected by the turn number alone), and calls left in its reply ran on the
+# opponent's turn. Matches from version 1 are kept as a record but never rated (scripts/ratings.py).
+HARNESS_VERSION = 2
+
 
 @dataclass
 class MatchConfig:
@@ -100,6 +105,7 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
         run.msg = env.start()
         advance_events(run)
         run.log(type="start", campaign=rcfg.campaign, map=mc.map, factions=list(mc.factions), seed=mc.seed, turns=mc.turns,
+                harness=HARNESS_VERSION,
                 dice="keyed", vision=mc.vision, match={str(s): p.describe() for s, p in policies.items()})
         while run.msg.kind == "decision":
             side = run.msg.state["side"]

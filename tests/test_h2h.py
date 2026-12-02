@@ -84,5 +84,37 @@ check(sorted(resets) == want and len(want) >= 2, f"each model's memory resets ev
 check("one-off multiplayer battle" in p1.system and "one-off multiplayer battle" in p2.system, "both are told it is a one-off battle, not a campaign")
 start = next(r for r in rows if r["type"] == "start")
 check(set(start["match"]) == {"1", "2"} and start["dice"] == "keyed", "the start row records who sat where, and keyed dice")
+# Each model must only ever be shown its own side, and a reply's calls must stop when its side's turn ends.
+# (Both sides play turn 1, so a check on the turn number alone let one side see the other's view.)
+ORC = ("Orc", "Troll", "Wolf", "Goblin", "Naga")
+def watcher():
+    B = types.SimpleNamespace; seen = []
+    class Fake:
+        def create(self, **kw):
+            msgs = json.loads(json.dumps(kw["messages"], default=str))
+            last = msgs[-1]["content"]
+            text = last if isinstance(last, str) else "\n".join(str(b.get("content") or b.get("text") or "") for b in last)
+            seen.append(text)
+            n = len(seen)
+            usage = B(input_tokens=10, output_tokens=5, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+            calls = [B(type="tool_use", id=f"t{n}a", name="end_turn", input={}), B(type="tool_use", id=f"t{n}b", name="end_turn", input={})]
+            return B(content=calls, stop_reason="tool_use", usage=usage, model=kw["model"])
+    return ClaudePolicy(client=B(messages=Fake(), beta=B(messages=Fake()))), seen
+def own_units(text):
+    if "YOUR UNITS" not in text:
+        return None
+    block = text.split("YOUR UNITS", 1)[1].split("\n\n", 1)[0]
+    return [l for l in block.splitlines() if l.strip()]
+(w1, seen1), (w2, seen2) = watcher(), watcher()
+s, rows = match({1: w1, 2: w2}, seed=6, turns=5)
+v1 = [u for t in seen1 if (u := own_units(t))]
+v2 = [u for t in seen2 if (u := own_units(t))]
+check(v1 and all(not any(o in line for line in u for o in ORC) for u in v1),
+      f"side 1 (Loyalists) is never shown the Northerners as its units ({len(v1)} views)")
+check(v2 and all(any(o in line for line in u for o in ORC) for u in v2),
+      f"side 2 (Northerners) is only ever shown its own units ({len(v2)} views)")
+check(any("Skipped: your turn ended." in t for t in seen1 + seen2),
+      "a call after end_turn in the same reply is skipped, not played on the opponent's turn")
+check(s["sides"]["1"]["decisions"] == s["sides"]["2"]["decisions"] > 2, "both sides still play every turn")
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)
