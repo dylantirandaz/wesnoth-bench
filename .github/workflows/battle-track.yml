@@ -1,0 +1,81 @@
+name: Run the battle track
+
+# Plays every selected battle of a suite (scripts/battle_suite.py) from its fixed default start, once per seed,
+# as parallel jobs. Each battle's trace is saved to the `runs` branch under <campaign>/<scenario>/. Re-running
+# with the same selection plays only the battles that have not finished. Needs the PRIME_API_KEY secret.
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite: {description: "Suite file", default: "suites/core.json"}
+      only: {description: "Regex on campaign/scenario (e.g. ^Two_Brothers/ or Chase)", default: "."}
+      seeds: {description: "Seeds, like 1-5 or 1,4,9", default: "1-3"}
+      model: {description: "Prime Inference model id", default: "anthropic/claude-opus-5.5"}
+      effort: {description: "Reasoning effort", default: "high"}
+      max_cost: {description: "Dollar cap per battle", default: "40"}
+      vision: {description: "Picture of the model's view", type: choice, options: ["off", "add", "swap"], default: "off"}
+      max_parallel: {description: "Battles played at once", default: "10"}
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: python3 scripts/track_matrix.py "${{ inputs.suite }}" "${{ inputs.only }}" "${{ inputs.seeds }}" >> "$GITHUB_OUTPUT"
+
+  battle:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.max_parallel) }}
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    concurrency:
+      group: battle-${{ matrix.campaign }}-${{ matrix.scenario }}-${{ matrix.difficulty }}-${{ matrix.seed }}-${{ inputs.model }}-${{ inputs.vision }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore the engine build
+        uses: actions/cache@v4
+        with:
+          path: wesnoth
+          key: wesnoth-1.18.8-${{ hashFiles('patches/wesnoth-1.18.8-bench.patch', 'scripts/setup.sh') }}
+
+      - name: Build the engine
+        run: |
+          if [ -d wesnoth ] && [ ! -f wesnoth/.bench-patch-applied ]; then rm -rf wesnoth; fi
+          bash scripts/setup.sh
+          touch wesnoth/.bench-patch-applied
+
+      - name: Check out the runs branch
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q --depth 1 origin runs:runs && git worktree add -q ../runs runs
+          git worktree add -q --orphan -b spectator-unused ../spectator
+          echo "*.bak" > ../runs/.gitignore
+
+      - name: Play the battle
+        env:
+          PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
+          PRIME_TEAM_ID: ${{ secrets.PRIME_TEAM_ID }}
+        run: |
+          PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 30 --save-every 120 --no-publish &
+          SYNC=$!
+          .venv/bin/python scripts/ci_play.py --store ../runs --campaign "${{ matrix.campaign }}" \
+            --difficulty "${{ matrix.difficulty }}" --seed "${{ matrix.seed }}" --model "${{ inputs.model }}" \
+            --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --hours 5.2 \
+            --scenarios 1 --start-scenario "${{ matrix.scenario }}" --vision "${{ inputs.vision }}"
+          kill $SYNC || true
+
+      - name: Save the trace
+        if: ${{ always() }}
+        run: PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --no-publish

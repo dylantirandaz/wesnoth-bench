@@ -46,7 +46,7 @@ def main(store):
                 start = next(json.loads(l) for l in fh if '"type": "start"' in l)
         except (StopIteration, json.JSONDecodeError, OSError):
             continue
-        if start.get("max_scenarios"):       # short runs (e.g. first-battle pilots) stay off the viewer
+        if start.get("max_scenarios") or start.get("match"):     # battle-track runs and matches stay off the viewer
             continue
         pol = start.get("policy") or {}
         label = f"{pretty_model(pol.get('model'))} on {start['campaign'].replace('_', ' ')}, {difficulty_name(start['campaign'], start['difficulty'])}"

@@ -679,10 +679,10 @@ index b5bfd270..32752506 100644
  
 diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
 new file mode 100644
-index 00000000..0f8e08cb
+index 00000000..2e20055a
 --- /dev/null
 +++ b/data/lua/wesnoth_bench.lua
-@@ -0,0 +1,650 @@
+@@ -0,0 +1,664 @@
 +-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
 +-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
 +--
@@ -1160,13 +1160,27 @@ index 00000000..0f8e08cb
 +		queue_text("(level up: " .. who .. " advanced into " .. labels[idx]:gsub(" %(.*", "") .. ")")
 +	end }
 +
++-- Which sides are still standing when a game ends. With two agents in one game (head-to-head), "victory" and
++-- "defeat" are judged from a local player's point of view and say nothing about who won; the harness decides
++-- from this instead.
++local function standing()
++	local out = {}
++	for _, s in ipairs(wesnoth.sides) do
++		local units = wesnoth.units.find_on_map{ side = s.side }
++		local leader = false
++		for _, u in ipairs(units) do if u.canrecruit then leader = true end end
++		out[#out + 1] = { side = s.side, units = #units, leader = leader, agent = is_agent_side(s.side) }
++	end
++	return out
++end
++
 +-- Results fire last (low priority) so the scenario's own victory dialogue is queued first.
 +wesnoth.game_events.add{ name = "victory", priority = -1000, first_time_only = false,
 +	action = function() notify("scenario_end", { result = "victory", story = wml.variables.wesnoth_bench_msgs or "",
-+		report = bench_report() }) end }
++		report = bench_report(), standing = standing() }) end }
 +wesnoth.game_events.add{ name = "defeat", priority = -1000, first_time_only = false,
 +	action = function() notify("scenario_end", { result = "defeat", story = wml.variables.wesnoth_bench_msgs or "",
-+		report = bench_report() }) end }
++		report = bench_report(), standing = standing() }) end }
 +wesnoth.game_events.add{ name = "new turn", first_time_only = false,
 +	action = function()
 +		if (wesnoth.scenario.turns or -1) < 0 and wesnoth.current.turn > TURN_CAP and #agent_sides() > 0 then

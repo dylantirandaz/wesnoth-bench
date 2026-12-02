@@ -210,7 +210,7 @@ def _handle_event(run: Run, m: Message):
         if cur:
             cur["own_deaths" if r.get("own") else "kills"] += 1
         run.log(type="unit_died", **{k: r.get(k) for k in ("unit", "unit_type", "level", "own", "turn", "cost", "xp",
-                                                           "loyal", "named", "leader")})
+                                                           "loyal", "named", "leader", "unit_side", "killer_side")})
     elif m.kind == "scenario_end":
         cur = run.current()
         if cur and cur["result"] is None:
@@ -218,7 +218,8 @@ def _handle_event(run: Run, m: Message):
             cur["report"] = r.get("report")
         run.ended.append({"scenario": r["scenario"], "result": r["result"], "turn": r["turn"],
                           "story": r.get("story") or ""})
-        run.log(type="scenario_end", scenario=r["scenario"], result=r["result"], turn=r["turn"], report=r.get("report"))
+        run.log(type="scenario_end", scenario=r["scenario"], result=r["result"], turn=r["turn"], report=r.get("report"),
+                **({"standing": r["standing"]} if r.get("standing") else {}))
     elif m.kind == "attack_eval":
         run.pending_eval = r.get("options") or []
     elif m.kind == "spectate":
@@ -401,7 +402,8 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         run.msg = env.start()
         advance_events(run)
         run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, seed=cfg.seed, addons_dir=cfg.addons_dir,
-                policy=policy.describe(), dice=cfg.dice, max_scenarios=cfg.max_scenarios, vision=cfg.vision)
+                policy=policy.describe(), dice=cfg.dice, max_scenarios=cfg.max_scenarios, vision=cfg.vision,
+                start_scenario=cfg.scenario)
         if run.msg.kind != "decision":
             stop = "exit_before_first_decision"
         else:
@@ -954,6 +956,10 @@ class ModelPolicy:
                 if over:
                     results.append((c.id, over))
                     continue
+                if c.name == "end_turn":     # for degradation curves: units left completely unused this turn
+                    own = run.msg.state["units"]
+                    idle = sum(1 for u in own if u["moves"] == u["max_moves"] and u.get("attacks_left", 0) > 0)
+                    run.log(type="end_turn", turn=run.msg.state["turn"], idle=idle, units=len(own))
                 res = _strip_hidden(send(run, build_command(c.name, c.input)))
                 if run.msg.kind != "decision":
                     out = "The game has ended."

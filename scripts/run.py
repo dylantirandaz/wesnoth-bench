@@ -54,6 +54,7 @@ if a.resume:
     a.dice = st.get("dice", "stream")        # a run keeps the dice it started with; old traces predate keyed dice
     a.max_scenarios = st.get("max_scenarios")
     a.vision = st.get("vision") or "off"
+    a.scenario = st.get("start_scenario")      # a battle-track run started at this scenario
     shutil.copyfile(a.resume, a.resume + ".bak")
     # The trace is cut back to the last memory reset and replayed from there; the cut rows are kept beside it.
     resume_rows, cut, at, _ = resume_point(recorded)
@@ -68,7 +69,7 @@ if a.vision != "off":
     tag += f"-vision{a.vision}"
 cfg = RunConfig(campaign=a.campaign, difficulty=a.difficulty, scenario=a.scenario, seed=a.seed,
                 segment=a.segment, max_decisions=a.max_decisions, max_cost_usd=a.max_cost,
-                trace_path=Path(a.out) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl",
+                trace_path=Path(a.out) / a.campaign / (a.scenario or "") / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl",
                 addons_dir=str(Path(__file__).resolve().parent.parent / "heldout" / "campaigns") if a.heldout else None,
                 resume_rows=resume_rows, max_wall_seconds=a.max_hours * 3600 if a.max_hours else None,
                 spectate_path=Path(a.spectate) if a.spectate else None, dice=a.dice, max_scenarios=a.max_scenarios,

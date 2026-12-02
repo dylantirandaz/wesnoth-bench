@@ -85,6 +85,26 @@ dialog{color:var(--ink);border-radius:0;padding:0;width:min(920px,94vw);max-heig
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #3a3f55}
 dialog header b{font:400 22px var(--title);color:var(--gold)}
+/* standings: one data colour (validated on the dialog navy), identity by label, text in text inks */
+.stand{--data:#d28e05;--grid:#2a3047;--axis:#a9b0bd;--muted:#6b7088;width:min(980px,96vw)}
+.stand header{gap:14px}
+.stand header .seg{margin-right:auto}
+.standbody{padding:14px 18px 22px;max-height:calc(86vh - 64px);overflow:auto}
+.standbody h4{font:400 20px var(--title);color:var(--gold);margin:18px 0 4px}
+.standbody h4:first-child{margin-top:0}
+.standbody p.note{color:#a9b0bd;font-size:13px;margin:2px 0 10px;max-width:70ch}
+.standbody svg{display:block;width:100%;height:auto;font:12px Lato,sans-serif}
+.standbody .key{display:flex;gap:18px;color:#cfd3dc;font-size:13px;margin:4px 0 6px;flex-wrap:wrap}
+.standbody .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--data)}
+.standbody .key i.ring{background:none;border:2px solid var(--data);width:8px;height:8px}
+.standbody table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+.standbody th{color:var(--gold);font-weight:700;text-align:left;border-bottom:1px solid #3a3f55;padding:5px 8px}
+.standbody td{padding:4px 8px;border-bottom:1px solid #222842;color:#dde0e6}
+.standbody td.num,.standbody th.num{text-align:right}
+.standbody details{margin-top:8px}
+.standbody summary{cursor:pointer;color:#a9b0bd;font-size:13px}
+.standbody .empty{color:#a9b0bd;padding:18px 0}
+.vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
 dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
 .jn .meta{color:var(--mute);font-size:13px;margin-bottom:8px}
@@ -176,6 +196,7 @@ body.talking .tipbox,body.talking .credit{visibility:hidden}
     <button class="first" id="mWatch">Watch the battle</button>
     <button id="mPick">Choose a replay</button>
     <div class="runs" id="mRuns" hidden></div>
+    <button id="mStand">Standings</button>
     <button id="mHow">How to watch</button>
     <a href="https://github.com/dylantirandaz/wesnoth-bench">The Bench's source</a>
   </div>
@@ -233,6 +254,11 @@ body.talking .tipbox,body.talking .credit{visibility:hidden}
   <span class="clock" id="clock"></span>
 </footer>
 
+<dialog id="standDlg" class="stand" aria-label="Standings">
+  <header><b>Standings</b><span class="seg" role="tablist"><button data-st="battles" aria-pressed="true">Battles</button><button data-st="campaigns" aria-pressed="false">Campaigns</button><button data-st="endurance" aria-pressed="false">Endurance</button><button data-st="h2h" aria-pressed="false">Head to head</button></span><button class="saw" id="standClose">Close</button></header>
+  <div class="standbody" id="standBody">Loading the standings</div>
+  <div class="vtip" id="vtip" hidden></div>
+</dialog>
 <dialog id="sawDlg"><header><b id="sawTitle">What it saw</b><button class="saw" id="sawClose">Close</button></header><pre id="sawText"></pre></dialog>
 
 <script>
@@ -821,6 +847,119 @@ $('talkBack').onclick = () => talk(talkAt - 1);
 $('talkNext').onclick = () => { if (talkAt === LINES.length - 1) { endTalk(); closeTitle(); } else talk(talkAt + 1); };
 $('talkSkip').onclick = endTalk;
 $('mHow').onclick = () => talk(0);
+
+// ---- standings: the benchmark report (scripts/bench_report.py, scripts/degradation.py), drawn as plain SVG
+let STAND = null, standTab = 'battles';
+const pc = x => `${Math.round(100 * x)}%`;
+const money = x => x >= 10 ? `$${x.toFixed(0)}` : `$${x.toFixed(2)}`;
+function vtip(ev, text){ const t = $('vtip'); if (!text) { t.hidden = true; return; } t.textContent = text; t.hidden = false;
+  t.style.left = Math.min(innerWidth - 290, ev.clientX + 14) + 'px'; t.style.top = (ev.clientY + 14) + 'px'; }
+function hoverable(root){ root.querySelectorAll('[data-tip]').forEach(n => { n.onmousemove = e => vtip(e, n.dataset.tip); n.onmouseleave = e => vtip(e, null); }); }
+// Win rate with its 95% interval, one row per model, sorted; the hollow ring is the luck-adjusted rate.
+function dotWhisker(rows){
+  const W = 760, L = 230, R = 24, top = 26, rowH = 32, H = top + rows.length * rowH + 10, x = v => L + v * (W - L - R);
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Win rate by model with 95% intervals">`;
+  for (const t of [0, .25, .5, .75, 1]) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 8}" y2="${H - 6}" stroke="var(--grid)"/><text x="${x(t)}" y="${top - 12}" fill="var(--axis)" text-anchor="middle">${pc(t)}</text>`;
+  rows.forEach((r, i) => { const y = top + i * rowH + rowH / 2;
+    g += `<text x="${L - 12}" y="${y + 4}" fill="#e8e4da" text-anchor="end">${esc(r.arm)}</text>`;
+    g += `<line x1="${x(r.ci[0])}" x2="${x(r.ci[1])}" y1="${y}" y2="${y}" stroke="var(--data)" stroke-width="2" stroke-linecap="round"/>`;
+    g += `<circle cx="${x(r.luck_adjusted)}" cy="${y}" r="5" fill="none" stroke="var(--data)" stroke-width="2"/>`;
+    g += `<circle cx="${x(r.win_rate)}" cy="${y}" r="5.5" fill="var(--data)" stroke="#0f1423" stroke-width="2"/>`;
+    g += `<rect x="${L}" y="${y - rowH / 2}" width="${W - L - R}" height="${rowH}" fill="transparent" data-tip="${esc(`${r.arm}\nwon ${r.won} of ${r.battles} battles: ${pc(r.win_rate)} (95% interval ${pc(r.ci[0])}-${pc(r.ci[1])})\nluck-adjusted ${pc(r.luck_adjusted)}\n${money(r.cost_per_battle)} per battle`)}"/>`; });
+  return g + '</svg>';
+}
+// Progress against cost per run, log scale; points labelled with their model; the line joins the best value at each price.
+function scatter(points, yLabel){
+  const W = 760, H = 310, L = 54, R = 150, T = 30, B = 40;
+  const costs = points.map(p => Math.max(.01, p.cost)), lo = Math.log10(Math.min(...costs) / 1.6), hi = Math.log10(Math.max(...costs) * 1.6);
+  const x = c => L + (Math.log10(Math.max(.01, c)) - lo) / Math.max(.3, hi - lo) * (W - L - R), y = v => T + (1 - v) * (H - T - B);
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Progress against cost">`;
+  for (const t of [0, .25, .5, .75, 1]) g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${L - 8}" y="${y(t) + 4}" fill="var(--axis)" text-anchor="end">${pc(t)}</text>`;
+  for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) for (const m of [1, 2, 5]) {       // 1-2-5 ticks within the range
+    const v = m * 10 ** e; if (Math.log10(v) < lo || Math.log10(v) > hi) continue;
+    g += `<text x="${x(v)}" y="${H - B + 18}" fill="var(--axis)" text-anchor="middle">${money(v)}</text>`; }
+  g += `<text x="${(L + W - R) / 2}" y="${H - 6}" fill="var(--axis)" text-anchor="middle">cost per run (log scale)</text><text x="${L}" y="${T - 14}" fill="var(--axis)" text-anchor="start">${esc(yLabel)}</text>`;
+  const front = []; [...points].sort((a, b) => a.cost - b.cost).forEach(p => { if (!front.length || p.y > front[front.length - 1].y) front.push(p); });
+  if (front.length > 1) g += `<polyline points="${front.map(p => `${x(p.cost)},${y(p.y)}`).join(' ')}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  for (const p of points) g += `<circle cx="${x(p.cost)}" cy="${y(p.y)}" r="6" fill="var(--data)" stroke="#0f1423" stroke-width="2"/><text x="${x(p.cost) + 10}" y="${y(p.y) + 4}" fill="#e8e4da">${esc(p.label)}</text><circle cx="${x(p.cost)}" cy="${y(p.y)}" r="14" fill="transparent" data-tip="${esc(p.tip)}"/>`;
+  return g + '</svg>';
+}
+// Ratings with 95% intervals, one row per model (head-to-head).
+function ratingRows(rows){
+  const W = 760, L = 230, R = 24, top = 26, rowH = 32, H = top + rows.length * rowH + 10;
+  const lo = Math.min(...rows.map(r => r.ci[0])) - 40, hi = Math.max(...rows.map(r => r.ci[1])) + 40, x = v => L + (v - lo) / (hi - lo) * (W - L - R);
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Head-to-head ratings with 95% intervals">`;
+  const step = (hi - lo) > 600 ? 200 : 100;
+  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 8}" y2="${H - 6}" stroke="var(--grid)"/><text x="${x(t)}" y="${top - 12}" fill="var(--axis)" text-anchor="middle">${t}</text>`;
+  rows.forEach((r, i) => { const y = top + i * rowH + rowH / 2;
+    g += `<text x="${L - 12}" y="${y + 4}" fill="#e8e4da" text-anchor="end">${esc(r.model)}</text><line x1="${x(r.ci[0])}" x2="${x(r.ci[1])}" y1="${y}" y2="${y}" stroke="var(--data)" stroke-width="2" stroke-linecap="round"/><circle cx="${x(r.rating)}" cy="${y}" r="5.5" fill="var(--data)" stroke="#0f1423" stroke-width="2"/>`;
+    g += `<rect x="${L}" y="${y - rowH / 2}" width="${W - L - R}" height="${rowH}" fill="transparent" data-tip="${esc(`${r.model}\nrating ${Math.round(r.rating)} (95% interval ${Math.round(r.ci[0])}-${Math.round(r.ci[1])})\nwon ${r.won}, drawn ${r.drawn}, lost ${r.lost}`)}"/>`; });
+  return g + '</svg>';
+}
+// One run's failed-command rate across its memory stretches (single series: the title names it).
+function spark(segs){
+  const W = 760, H = 120, L = 44, R = 12, T = 10, B = 22, n = Math.max(1, segs.length - 1), top = Math.max(.1, ...segs.map(s => s.fail_rate));
+  const x = i => L + i / n * (W - L - R), y = v => T + (1 - v / top) * (H - T - B);
+  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Failed commands per memory stretch">`;
+  for (const t of [0, top]) g += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(t) + 4}" fill="var(--axis)" text-anchor="end">${pc(t)}</text>`;
+  g += `<polyline points="${segs.map((s, i) => `${x(i)},${y(s.fail_rate)}`).join(' ')}" fill="none" stroke="var(--data)" stroke-width="2" stroke-linejoin="round"/>`;
+  segs.forEach((s, i) => { g += `<circle cx="${x(i)}" cy="${y(s.fail_rate)}" r="3" fill="var(--data)"/><circle cx="${x(i)}" cy="${y(s.fail_rate)}" r="9" fill="transparent" data-tip="${esc(`stretch ${s.index} (battle ${s.battle}): ${s.decisions} orders\nfailed commands ${pc(s.fail_rate)} of ${s.commands}\nrepeated failing calls ${s.repeat_failures}, forced end turns ${s.forced_end_turns}\nnotes carried in: ${s.notes_chars} characters`)}"/>`; });
+  return g + `<text x="${L}" y="${H - 4}" fill="var(--axis)">first stretch</text><text x="${W - R}" y="${H - 4}" fill="var(--axis)" text-anchor="end">last</text></svg>`;
+}
+function standView(){
+  document.querySelectorAll('#standDlg [data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === standTab));
+  const body = $('standBody'), d = STAND && STAND.report, deg = (STAND && STAND.degradation) || [];
+  if (!d) { body.innerHTML = '<p class="empty">No standings published yet.</p>'; return; }
+  let h = '';
+  if (standTab === 'battles') {
+    const arms = Object.entries(d.battle || {}).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.win_rate - a.win_rate);
+    if (!arms.length) h = `<p class="empty">No battle-track runs yet. Each battle is played from the same fixed start by every model, over several seeds, so models can be compared battle by battle.</p>`;
+    else {
+      h += `<h4>Battles won</h4><p class="note">Every model plays the same battles from the same start with the same dice, so differences are paired. Whiskers are 95% intervals; the ring removes the part of each result that dice luck explains.</p>`;
+      h += `<div class="key"><span><i></i>win rate (95% interval)</span><span><i class="ring"></i>luck-adjusted</span></div>` + dotWhisker(arms);
+      h += `<h4>Progress against cost</h4>` + scatter(arms.map(r => ({label: r.arm, cost: r.cost_per_battle, y: r.win_rate, tip: `${r.arm}\n${pc(r.win_rate)} of battles won\n${money(r.cost_per_battle)} per battle`})), 'battles won');
+      h += `<details><summary>Table</summary><table><tr><th>Model</th><th class="num">Battles</th><th class="num">Won</th><th class="num">95% interval</th><th class="num">Luck-adjusted</th><th class="num">$ per battle</th><th>Worst battle</th></tr>${arms.map(r => `<tr><td>${esc(r.arm)}</td><td class="num">${r.battles}</td><td class="num">${pc(r.win_rate)}</td><td class="num">${pc(r.ci[0])}-${pc(r.ci[1])}</td><td class="num">${pc(r.luck_adjusted)}</td><td class="num">${money(r.cost_per_battle)}</td><td>${esc(r.worst_battle.item.split('/')[1].replace(/_/g, ' '))} (${pc(r.worst_battle.win_rate)})</td></tr>`).join('')}</table></details>`;
+      for (const c of d.comparisons || []) h += `<p class="note"><b>${esc(c.a)}</b> vs <b>${esc(c.b)}</b>: ${c.pairs} shared battles, win rate difference ${c.diff >= 0 ? '+' : ''}${pc(c.diff)} (95% interval ${pc(c.ci[0])} to ${pc(c.ci[1])}), sign test p = ${c.p.toFixed(3)}. A 10-point gap needs about ${c.battles_for_10pt} shared battles.</p>`;
+    }
+  } else if (standTab === 'campaigns') {
+    const runs = Object.entries(d.campaign || {}).flatMap(([arm, a]) => a.runs.map(r => ({arm, ...r})));
+    if (!runs.length) h = '<p class="empty">No finished campaigns yet.</p>';
+    else {
+      const groups = {}; for (const r of runs) (groups[`${r.campaign}|${r.difficulty}`] ||= []).push(r);
+      for (const [k, rs] of Object.entries(groups)) {
+        const [camp, diff] = k.split('|');
+        h += `<h4>${esc(camp.replace(/_/g, ' '))}, difficulty ${diff}</h4>`;
+        h += `<table><tr><th>Model</th><th class="num">Seed</th><th class="num">Battles won</th><th>Campaign</th><th class="num">Cost</th></tr>${rs.map(r => `<tr><td>${esc(r.arm)}</td><td class="num">${r.seed ?? '-'}</td><td class="num">${r.battles_won} of ${r.battles_played}</td><td>${r.completed ? 'completed' : 'lost'}</td><td class="num">${money(r.cost)}</td></tr>`).join('')}</table>`;
+      }
+      h += `<h4>Progress against cost</h4>` + scatter(runs.map(r => ({label: `${r.arm.split(' ')[0]}, ${r.campaign.replace(/_/g, ' ')}`, cost: r.cost, y: Math.min(1, r.battles_won / Math.max(1, r.battles_played)), tip: `${r.arm} on ${r.campaign.replace(/_/g, ' ')} d${r.difficulty}\n${r.battles_won} of ${r.battles_played} battles won\n${money(r.cost)}`})), 'share of battles won');
+    }
+  } else if (standTab === 'h2h') {
+    const rt = STAND && STAND.ratings;
+    if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="empty">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>';
+    else {
+      const rows = [...rt.ratings].sort((a, b) => b.rating - a.rating);
+      h += `<h4>Ratings</h4><p class="note">From ${rt.matches} matches; a 200-point gap means the stronger model is expected to score about 76%. Whiskers are 95% intervals. The first seat scored ${pc(rt.first_seat_score)} of points (50% means no first-move advantage).</p>` + ratingRows(rows);
+      h += `<table><tr><th>Model</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th></tr>${rows.map(r => `<tr><td>${esc(r.model)}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.won}</td><td class="num">${r.drawn}</td><td class="num">${r.lost}</td></tr>`).join('')}</table>`;
+    }
+  } else {
+    if (!deg.length) h = '<p class="empty">No runs to measure yet.</p>';
+    else {
+      h += `<h4>Does play wear down over a long run?</h4><p class="note">Each run is cut at its memory resets. The line is the share of game commands that failed in each stretch; a collapse is a jump to at least 20% (three times the run's usual rate) or a loop of the same failing call.</p>`;
+      for (const r of deg) h += `<h4 style="font-size:16px">${esc(r.model)} on ${esc((r.campaign || '').replace(/_/g, ' '))}, difficulty ${r.difficulty ?? '?'}, seed ${r.seed ?? '?'}</h4><p class="note">${r.stretches.length} memory stretches; collapse: ${r.collapse == null ? 'none' : `stretch ${r.collapse}`}; notes grew ${r.trend.notes_chars == null ? '-' : `${Math.round(r.trend.notes_chars)} characters per stretch`}</p>` + spark(r.stretches);
+    }
+  }
+  body.innerHTML = h; hoverable(body);
+}
+async function openStandings(){
+  $('standDlg').showModal(); standView();
+  try {
+    const [report, degradation, ratings] = await Promise.all(['standings', 'degradation', 'ratings'].map(n => fresh(`${dataBase()}data/${n}.json`).then(r => r.ok ? r.json() : null).catch(() => null)));
+    STAND = {report, degradation, ratings}; standView();
+  } catch { $('standBody').innerHTML = '<p class="empty">Could not load the standings.</p>'; }
+}
+$('mStand').onclick = openStandings;
+$('standClose').onclick = () => $('standDlg').close();
+document.querySelectorAll('#standDlg [data-st]').forEach(b => b.onclick = () => { standTab = b.dataset.st; standView(); });
 function closeTitle(){ titleOpen = false; $('title').hidden = true; $('talk').hidden = true; document.body.classList.remove('talking'); resize(); fit(); frameArmy(); setPlaying(true); }
 function openTitle(){ titleOpen = true; setPlaying(false); $('title').hidden = false; $('mRuns').hidden = true; }
 $('home').onclick = openTitle;

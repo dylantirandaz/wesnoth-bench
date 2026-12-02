@@ -21,11 +21,23 @@ save() {
   git -C "$STORE" add -A
   if ! git -C "$STORE" diff --cached --quiet; then
     git -C "$STORE" commit -q -m "Save run traces"
-    for i in 1 2 3 4; do
+    # Many battle-track jobs save to this branch at once: rebase onto whatever landed, retry with random backoff.
+    for i in 1 2 3 4 5 6 7 8; do
       git -C "$STORE" pull -q --rebase origin runs 2>/dev/null
-      git -C "$STORE" push -q origin HEAD:runs && break; sleep $((2 ** i))
+      git -C "$STORE" push -q origin HEAD:runs && break; sleep $(( (RANDOM % 5) + 2 * i ))
     done
   fi
+}
+
+# The standings: the benchmark report, degradation curves and head-to-head ratings over every run in the store.
+# Computed at the save cadence, not every publish, so they never slow the live feed; deterministic, so unchanged
+# runs give unchanged files and no new commit.
+standings() {
+  [ "$PUBLISH" -eq 1 ] || return 0
+  mkdir -p runs/spectate/standings
+  "$PY" scripts/bench_report.py "$STORE" --json runs/spectate/standings/standings.json >/dev/null 2>&1 || true
+  "$PY" scripts/degradation.py "$STORE" --json runs/spectate/standings/degradation.json >/dev/null 2>&1 || true
+  "$PY" scripts/ratings.py "$STORE" --json runs/spectate/standings/ratings.json >/dev/null 2>&1 || true
 }
 
 publish() {
@@ -34,6 +46,7 @@ publish() {
   [ -s runs/spectate/ci_runs.txt ] || return 0
   PYTHON="$PY" bash scripts/publish_spectator.sh "$SPEC" . runs/spectate/ci_runs.txt >/dev/null || return 0
   [ -s "$SPEC/data/runs.json" ] || return 0      # never publish a site without its run list
+  cp runs/spectate/standings/*.json "$SPEC/data/" 2>/dev/null || true      # computed by standings(), below
   git -C "$SPEC" add -A
   if ! git -C "$SPEC" diff --cached --quiet; then
     local commit
@@ -51,12 +64,14 @@ publish() {
 mkdir -p runs/spectate
 if [ "$EVERY" -gt 0 ]; then
   last_save=$(date +%s)
+  standings
   while true; do
     sleep "$EVERY"
     publish
-    if [ $(( $(date +%s) - last_save )) -ge "$SAVE_EVERY" ]; then save; last_save=$(date +%s); fi
+    if [ $(( $(date +%s) - last_save )) -ge "$SAVE_EVERY" ]; then save; standings; last_save=$(date +%s); fi
   done
 else
   save
+  standings
   publish
 fi

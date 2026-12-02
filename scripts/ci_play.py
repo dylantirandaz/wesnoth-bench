@@ -16,11 +16,12 @@ ap.add_argument("--heldout", action="store_true")
 ap.add_argument("--no-resume", action="store_true")
 ap.add_argument("--scenarios", type=int, default=0, help="stop after this many scenarios (0: the whole campaign)")
 ap.add_argument("--vision", choices=["off", "add", "swap"], default="off")
+ap.add_argument("--start-scenario", default=None, help="battle track: start at this scenario from its default start")
 a = ap.parse_args()
 
 tag = f"{a.model.replace('/', '_')}-{a.effort}" + (f"-first{a.scenarios}" if a.scenarios else "") + \
     (f"-vision{a.vision}" if a.vision != "off" else "")
-trace = Path(a.store) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl"
+trace = Path(a.store) / a.campaign / (a.start_scenario or "") / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl"
 
 
 def rows(path):
@@ -39,7 +40,7 @@ if summary and summary.get("stop_reason") not in RESUMABLE:
     sys.exit(0)
 
 # The spectator stream goes beside the checkout (not in the store, which is committed) for ci_sync to publish.
-live = Path("runs/live") / a.campaign / trace.name
+live = Path("runs/live") / a.campaign / (a.start_scenario or "") / trace.name
 cmd = [sys.executable, "scripts/run.py", "--policy", "openai", "--model", a.model, "--effort", a.effort,
        "--max-cost", a.max_cost, "--max-hours", a.hours, "--out", a.store, "--spectate", str(live)]
 if before and not a.no_resume:
@@ -51,6 +52,8 @@ else:
         cmd += ["--max-scenarios", str(a.scenarios)]
     if a.vision != "off":
         cmd += ["--vision", a.vision]
+    if a.start_scenario:
+        cmd += ["--scenario", a.start_scenario]
     if a.heldout:
         cmd.append("--heldout")
     print(f"starting {trace}")
