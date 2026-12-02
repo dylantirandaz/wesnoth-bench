@@ -5,6 +5,9 @@ description = "Long-horizon Wesnoth campaigns as an agent benchmark (harness; th
 requires-python = ">=3.11"
 dependencies = ["anthropic", "openai", "httpx"]
 
+[project.optional-dependencies]
+vision = ["pillow"]      # the optional picture of the map (wesnoth_bench/vision.py)
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

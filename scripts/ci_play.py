@@ -15,9 +15,11 @@ for k in ("store", "campaign", "difficulty", "seed", "model", "effort", "max-cos
 ap.add_argument("--heldout", action="store_true")
 ap.add_argument("--no-resume", action="store_true")
 ap.add_argument("--scenarios", type=int, default=0, help="stop after this many scenarios (0: the whole campaign)")
+ap.add_argument("--vision", choices=["off", "add", "swap"], default="off")
 a = ap.parse_args()
 
-tag = f"{a.model.replace('/', '_')}-{a.effort}" + (f"-first{a.scenarios}" if a.scenarios else "")
+tag = f"{a.model.replace('/', '_')}-{a.effort}" + (f"-first{a.scenarios}" if a.scenarios else "") + \
+    (f"-vision{a.vision}" if a.vision != "off" else "")
 trace = Path(a.store) / a.campaign / f"{tag}-d{a.difficulty}-s{a.seed}.jsonl"
 
 
@@ -47,6 +49,8 @@ else:
     cmd += ["--campaign", a.campaign, "--difficulty", a.difficulty, "--seed", a.seed]
     if a.scenarios:
         cmd += ["--max-scenarios", str(a.scenarios)]
+    if a.vision != "off":
+        cmd += ["--vision", a.vision]
     if a.heldout:
         cmd.append("--heldout")
     print(f"starting {trace}")

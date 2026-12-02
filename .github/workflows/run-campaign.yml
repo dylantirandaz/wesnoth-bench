@@ -17,13 +17,14 @@ on:
       heldout: {description: "Held-out add-on campaign", type: boolean, default: false}
       resume: {description: "Continue the stored run if there is one", type: boolean, default: true}
       scenarios: {description: "Stop after this many battles (0 = whole campaign; others stay off the spectator)", default: "0"}
+      vision: {description: "Picture of the model's view", type: choice, options: ["off", "add", "swap"], default: "off"}
 
 permissions:
   contents: write
   actions: write
 
 concurrency:
-  group: run-${{ inputs.campaign }}-${{ inputs.model }}-${{ inputs.difficulty }}-${{ inputs.seed }}-${{ inputs.scenarios }}
+  group: run-${{ inputs.campaign }}-${{ inputs.model }}-${{ inputs.difficulty }}-${{ inputs.seed }}-${{ inputs.scenarios }}-${{ inputs.vision }}
 
 jobs:
   play:
@@ -77,7 +78,7 @@ jobs:
             --difficulty "${{ inputs.difficulty }}" --seed "${{ inputs.seed }}" --model "${{ inputs.model }}" \
             --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --hours 5.2 \
             ${{ inputs.heldout && '--heldout' || '' }} ${{ !inputs.resume && '--no-resume' || '' }} \
-            --scenarios "${{ inputs.scenarios }}"
+            --scenarios "${{ inputs.scenarios }}" --vision "${{ inputs.vision }}"
           kill $SYNC || true
 
       - name: Save the trace and spectator data
@@ -92,4 +93,4 @@ jobs:
           gh workflow run run-campaign.yml --ref "${{ github.ref_name }}" \
             -f campaign="${{ inputs.campaign }}" -f difficulty="${{ inputs.difficulty }}" -f seed="${{ inputs.seed }}" \
             -f model="${{ inputs.model }}" -f effort="${{ inputs.effort }}" -f max_cost="${{ inputs.max_cost }}" \
-            -f heldout="${{ inputs.heldout }}" -f resume=true -f scenarios="${{ inputs.scenarios }}"
+            -f heldout="${{ inputs.heldout }}" -f resume=true -f scenarios="${{ inputs.scenarios }}" -f vision="${{ inputs.vision }}"

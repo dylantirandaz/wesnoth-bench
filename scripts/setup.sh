@@ -16,5 +16,5 @@ cmake -S wesnoth -B wesnoth/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_S
   -DENABLE_TESTS=OFF -DENABLE_NOTIFICATIONS=OFF -DENABLE_DESKTOP_ENTRY=OFF -DENABLE_APPDATA_FILE=OFF
 ninja -C wesnoth/build wesnoth
 [ -d .venv ] || python3 -m venv .venv
-.venv/bin/pip install -q -e .
+.venv/bin/pip install -q -e ".[vision]"
 echo "built: wesnoth/build/wesnoth; harness installed in .venv (source .venv/bin/activate)"

@@ -50,6 +50,8 @@ def main(store):
             continue
         pol = start.get("policy") or {}
         label = f"{pretty_model(pol.get('model'))} on {start['campaign'].replace('_', ' ')}, {difficulty_name(start['campaign'], start['difficulty'])}"
+        if start.get("vision") in ("add", "swap"):
+            label += ", with pictures" if start["vision"] == "add" else ", pictures only"
         live = '"type": "summary"' not in f.read_text().rstrip().rsplit("\n", 1)[-1]
         lines.append((live, f.stat().st_mtime, label, start.get("seed"), f))
     # Labels name the viewer's data files, so two runs must not share one: add the seed where they would.

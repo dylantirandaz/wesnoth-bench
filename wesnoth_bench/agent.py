@@ -140,6 +140,7 @@ class RunConfig:
     max_wall_seconds: float | None = None   # stop cleanly after this long (stop_reason time_limit, resumable)
     dice: str = "stream"                 # "keyed" for new benchmark runs (scripts/run.py); replays use the run's own
     max_scenarios: int | None = None    # stop once this many scenarios have ended (stop_reason scenario_limit)
+    vision: str = "off"                 # "add": a picture of the view with each text map; "swap": the picture instead of it
 
 
 @dataclass
@@ -400,7 +401,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         run.msg = env.start()
         advance_events(run)
         run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, seed=cfg.seed, addons_dir=cfg.addons_dir,
-                policy=policy.describe(), dice=cfg.dice, max_scenarios=cfg.max_scenarios)
+                policy=policy.describe(), dice=cfg.dice, max_scenarios=cfg.max_scenarios, vision=cfg.vision)
         if run.msg.kind != "decision":
             stop = "exit_before_first_decision"
         else:
@@ -520,6 +521,12 @@ class GreedyAttackPolicy:
         return "ok"
 
 
+VISION_NOTE = """
+
+PICTURE OF THE MAP
+Whenever you get the map as text you also get a picture of the same view: the game's own terrain, your units and the enemies you can see, each labelled with its id, with an HP bar on its left and a ring in its side's colour; village flags show owners and darker hexes are fogged. Column numbers run along the top and bottom and row numbers down both sides, matching the x,y the tools use. It shows nothing the text does not; use whichever helps."""
+VISION_SWAP_NOTE = """ In this game the map comes only as the picture: the text lists units, villages and everything else, but not the terrain rows."""
+
 # API errors worth waiting out: rate limits, server and gateway errors, timeouts, and the odd 404 a gateway
 # returns for a model it served a minute earlier. Each is retried with growing waits, about six minutes in all.
 API_RETRIES = 7
@@ -614,11 +621,21 @@ class AnthropicBackend:
     def assistant(self, reply: Reply) -> list:
         return [{"role": "assistant", "content": reply.raw.content}]
 
-    def user(self, text: str) -> list:
-        return [{"role": "user", "content": text}]
+    @staticmethod
+    def _image(jpeg: bytes) -> dict:
+        import base64
+        return {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                            "data": base64.b64encode(jpeg).decode()}}
 
-    def tool_results(self, results: list, extra_text: str | None = None) -> list:
+    def user(self, text: str, image: bytes | None = None) -> list:
+        if image is None:
+            return [{"role": "user", "content": text}]
+        return [{"role": "user", "content": [self._image(image), {"type": "text", "text": text}]}]
+
+    def tool_results(self, results: list, extra_text: str | None = None, image: bytes | None = None) -> list:
         content = [{"type": "tool_result", "tool_use_id": i, "content": out} for i, out in results]
+        if image is not None:
+            content.append(self._image(image))
         if extra_text:
             content.append({"type": "text", "text": extra_text})
         return [{"role": "user", "content": content}]
@@ -719,12 +736,21 @@ class OpenAIBackend:
                                  for tc in msg.tool_calls]
         return [out]
 
-    def user(self, text: str) -> list:
-        return [{"role": "user", "content": text}]
+    @staticmethod
+    def _image(jpeg: bytes) -> dict:
+        import base64
+        return {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()}}
 
-    def tool_results(self, results: list, extra_text: str | None = None) -> list:
+    def user(self, text: str, image: bytes | None = None) -> list:
+        if image is None:
+            return [{"role": "user", "content": text}]
+        return [{"role": "user", "content": [self._image(image), {"type": "text", "text": text}]}]
+
+    def tool_results(self, results: list, extra_text: str | None = None, image: bytes | None = None) -> list:
         out = [{"role": "tool", "tool_call_id": i, "content": text} for i, text in results]
-        if extra_text:
+        if image is not None:      # tool messages carry text only, so the picture follows as a user message
+            out.append({"role": "user", "content": [self._image(image)] + ([{"type": "text", "text": extra_text}] if extra_text else [])})
+        elif extra_text:
             out.append({"role": "user", "content": extra_text})
         return out
 
@@ -741,6 +767,7 @@ class ModelPolicy:
         self.segment_start = 0
         self.segment_scenario = None
         self.seen = ""          # the latest observation handed to the model, for the spectator's "what it saw"
+        self.unsent = []        # pictures in the conversation not yet sent to the model
 
     @property
     def model(self):
@@ -758,6 +785,8 @@ class ModelPolicy:
 
     def prepare(self, run: Run):
         self.system = SYSTEM_PROMPT.format(segment=run.cfg.segment)
+        if run.cfg.vision in ("add", "swap"):
+            self.system += VISION_NOTE + (VISION_SWAP_NOTE if run.cfg.vision == "swap" else "")
 
     def begin(self, run: Run):
         if not hasattr(self, "system"):
@@ -765,6 +794,9 @@ class ModelPolicy:
         self._new_segment(run, first=True)
 
     def _call(self, run: Run, messages: list, tools: list, max_tokens: int | None = None) -> Reply | None:
+        for pic in self.unsent:          # the trace records pictures the model was actually shown
+            run.log(type="vision", **pic)
+        self.unsent.clear()
         reply = self.backend.call(self.system, messages, tools, max_tokens=max_tokens)
         if reply is None:
             run.log(type="error", error="API unavailable after retries")
@@ -821,21 +853,34 @@ class ModelPolicy:
         if run.forced_end_turn and story is not None:
             notes.append("NOTE: your previous turn was ended by the game because you used too many replies in it.")
             run.forced_end_turn = False
+        if run.cfg.vision == "swap":
+            include_map = False             # the picture stands in for the map rows
         self.seen = render_observation(run.msg.state, run.map_info, story=story, include_map=include_map,
                                        notes=notes)
         return self.seen
+
+    def _picture(self, run: Run) -> bytes | None:
+        """With vision on, a picture of the model's current view (sent whenever the text map is)."""
+        if run.cfg.vision not in ("add", "swap") or not run.map_info:
+            return None
+        import hashlib
+        from .vision import render_view
+        jpeg = render_view(run.msg.state, run.map_info)
+        self.unsent.append({"bytes": len(jpeg), "sha1": hashlib.sha1(jpeg).hexdigest()})   # logged once actually sent
+        return jpeg
 
     def _new_segment(self, run: Run, first: bool = False):
         self.segment_start = run.decision
         self.segment_scenario = run.msg.state["scenario"]
         parts = []
         if not first:
+            self.unsent.clear()          # the old conversation, and any picture in it, is dropped unseen
             parts.append("MEMORY RESET. Your earlier conversation is gone.")
             parts.append("YOUR NOTES\n" + (self.notes or "(you saved no notes)"))
             run.log(type="memory_reset", notes=self.notes)
         parts.append(self._obs(run, include_map=True))
         self.seen = "\n\n".join(parts)
-        self.messages = self.backend.user(self.seen)
+        self.messages = self.backend.user(self.seen, image=self._picture(run))
 
     def _debrief(self, run: Run, results: list):
         """A scenario ended during this reply. Show how it ended and give one chance to save notes
@@ -934,7 +979,9 @@ class ModelPolicy:
         obs = self._obs(run, include_map=new_turn)
         last_id, last_out = results[-1]
         results[-1] = (last_id, last_out + "\n\n" + obs)
-        self.messages += self.backend.tool_results(results)
+        # No picture when the next decision starts with a memory reset: that conversation is dropped unseen.
+        resetting = run.decision + 1 - self.segment_start >= run.cfg.segment
+        self.messages += self.backend.tool_results(results, image=self._picture(run) if new_turn and not resetting else None)
         return "ok"
 
 
