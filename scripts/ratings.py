@@ -113,7 +113,8 @@ def main():
     seat1 = sum(m["score1"] for m in matches) / len(matches)
     print(f"\n  first seat scored {seat1:.0%} of points (50% means no first-move advantage)")
     if a.json:
-        Path(a.json).write_text(json.dumps({"matches": len(matches), "ratings": rows, "first_seat_score": seat1}, indent=1))
+        Path(a.json).write_text(json.dumps({"matches": len(matches), "ratings": rows, "first_seat_score": seat1,
+                                            "not_rated_old": old}, indent=1))
 
 
 if __name__ == "__main__":
