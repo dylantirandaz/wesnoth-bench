@@ -76,13 +76,31 @@ jobs:
           PRIME_API_KEY: ${{ secrets.PRIME_API_KEY }}
           PRIME_TEAM_ID: ${{ secrets.PRIME_TEAM_ID }}
         run: |
+          touch "$RUNNER_TEMP/started"      # the traces this job writes are the files newer than this
           PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --every 30 --save-every 120 --no-publish &
           SYNC=$!
           .venv/bin/python scripts/h2h.py --a "${{ inputs.a }}" --b "${{ inputs.b }}" --map "${{ matrix.map }}" \
             --seed "${{ matrix.seed }}" --seat "${{ matrix.seat }}" --factions "${{ inputs.factions }}" \
             --turns "${{ inputs.turns }}" --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --out ../runs
           kill $SYNC || true
+          wait $SYNC || true      # let a save in progress finish before the final one
+
+      - name: Gather the traces this job wrote
+        if: ${{ always() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/kept"
+          cd ../runs && find . -path ./.git -prune -o -type f -newer "$RUNNER_TEMP/started" -print 2>/dev/null \
+            | xargs -r cp --parents -t "$RUNNER_TEMP/kept" || true
 
       - name: Save the trace
         if: ${{ always() }}
         run: PYTHON=.venv/bin/python bash scripts/ci_sync.sh ../runs ../spectator --no-publish
+
+      - name: Keep a copy of the traces
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: traces-${{ github.run_id }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/kept/
+          retention-days: 14
+          if-no-files-found: ignore
