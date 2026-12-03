@@ -563,6 +563,10 @@ class Call:
     error: str | None = None        # set when the provider returned arguments that are not valid JSON
 
 
+CUTOFF_NOTE = ("Your last reply hit the output limit ({limit} tokens, thinking included) before it called any tool, so "
+               "nothing happened and that reasoning is gone. Think less this time: decide, and call the tools now.")
+
+
 @dataclass
 class Reply:
     text: str
@@ -572,6 +576,7 @@ class Reply:
     raw: object                     # the provider's own response, for building the assistant message
     usage: dict = field(default_factory=dict)   # this call's tokens (and the provider's own cost, if it reports one)
     reasoning: str = ""             # the provider's reasoning summary; logged for the viewer, never sent back
+    truncated: bool = False         # stopped by the output limit (max_tokens), thinking included
 
 
 class AnthropicBackend:
@@ -628,7 +633,8 @@ class AnthropicBackend:
         usage = {k: getattr(u, k, 0) or 0 for k in ("input_tokens", "output_tokens", "cache_read_input_tokens",
                                                    "cache_creation_input_tokens")}
         thinking = " ".join((getattr(b, "thinking", "") or "") for b in resp.content if b.type == "thinking").strip()
-        return Reply(text, calls, resp.stop_reason == "refusal", getattr(resp, "model", self.model), resp, usage, thinking)
+        return Reply(text, calls, resp.stop_reason == "refusal", getattr(resp, "model", self.model), resp, usage, thinking,
+                     truncated=resp.stop_reason == "max_tokens")
 
     def assistant(self, reply: Reply) -> list:
         return [{"role": "assistant", "content": reply.raw.content}]
@@ -741,7 +747,7 @@ class OpenAIBackend:
         extra = getattr(msg, "model_extra", None) or {}
         reasoning = extra.get("reasoning") or extra.get("reasoning_content") or ""
         return Reply((msg.content or "").strip(), calls, refused, getattr(resp, "model", self.model), resp,
-                     call_usage, reasoning if isinstance(reasoning, str) else "")
+                     call_usage, reasoning if isinstance(reasoning, str) else "", truncated=choice.finish_reason == "length")
 
     def assistant(self, reply: Reply) -> list:
         msg = reply.raw.choices[0].message
@@ -989,10 +995,15 @@ class ModelPolicy:
         self.messages += self.backend.assistant(reply)
         calls = reply.calls
         run.log(type="model", text=reply.text, calls=[{"name": c.name, "input": c.input} for c in calls],
-                served_by=reply.served_by, usage=reply.usage, reasoning=reply.reasoning[:6000])
+                served_by=reply.served_by, usage=reply.usage, reasoning=reply.reasoning[:6000],
+                **({"truncated": True} if reply.truncated else {}))
         if not calls:
-            self.messages += self.backend.user("Use the tools to act, and end_turn when done.\n\n"
-                                               + self._obs(run, include_map=False))
+            # A reply cut off by the output limit has no tool calls and its reasoning is not sent back, so without
+            # this the model is never told why nothing happened and tends to think the same way again (Gemini 4
+            # Neon did so up to 56 times in a match, December 2026; harness version 3).
+            nudge = (CUTOFF_NOTE.format(limit=getattr(self.backend, "max_tokens", "the")) if reply.truncated
+                     else "Use the tools to act, and end_turn when done.")
+            self.messages += self.backend.user(nudge + "\n\n" + self._obs(run, include_map=False))
             return "ok"
 
         results, actions, queries, failed = [], 0, 0, False

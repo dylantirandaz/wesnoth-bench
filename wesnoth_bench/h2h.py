@@ -30,7 +30,10 @@ FACTIONS = ["Loyalists", "Rebels", "Northerners", "Undead", "Knalgans", "Drakes"
 # Version 2 (2026-12-02): before it, a side whose turn ended was shown the opponent's view (both sides play
 # turn 1, and the end of a turn was detected by the turn number alone), and calls left in its reply ran on the
 # opponent's turn. Matches from version 1 are kept as a record but never rated (scripts/ratings.py).
-HARNESS_VERSION = 2
+# Version 3 (2026-12-03): a reply cut off by the output limit before any tool call tells the model so
+# (agent.CUTOFF_NOTE) instead of the plain "use the tools"; nothing else changed, and only a model that hits the
+# limit sees a difference, so versions 2 and 3 are rated together.
+HARNESS_VERSION = 3
 
 
 @dataclass

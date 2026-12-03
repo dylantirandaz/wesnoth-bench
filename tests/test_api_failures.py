@@ -62,5 +62,31 @@ fake = Empty(2); pol.backend.client = B(chat=B(completions=fake))
 d = Path(tempfile.mkdtemp())
 s = run_campaign(pol, RunConfig(campaign="Two_Brothers", difficulty=1, seed=1, max_decisions=2, trace_path=d / "t.jsonl"))
 check(s["stop_reason"] == "max_decisions" and fake.calls == 2 + 2, "an answer with no choices is retried, not taken as the end")
+
+# ---- a reply cut off by the output limit: logged, and the model is told why nothing happened
+class Cutoff:
+    """The first answer stops at the output limit with no tool call; then it ends the turn. Keeps what it was sent."""
+    def __init__(self): self.calls, self.sent = 0, []
+    def create(self, **kw):
+        self.calls += 1
+        self.sent.append(kw["messages"])
+        if self.calls == 1:
+            msg = B(content="", tool_calls=None, model_extra={"reasoning": "thinking at length " * 50})
+            return B(choices=[B(message=msg, finish_reason="length")], model="m",
+                     usage=B(prompt_tokens=10, completion_tokens=16000, prompt_tokens_details=None, model_extra={}))
+        return reply()
+pol = OpenAICompatPolicy("m", base_url="http://x", api_key="k")
+fake = Cutoff()
+pol.backend.client = B(chat=B(completions=fake))
+d = Path(tempfile.mkdtemp())
+s = run_campaign(pol, RunConfig(campaign="Two_Brothers", difficulty=1, seed=1, max_decisions=2, trace_path=d / "t.jsonl"))
+rows = [json.loads(l) for l in open(d / "t.jsonl")]
+models = [r for r in rows if r["type"] == "model"]
+check(models[0].get("truncated") is True and not models[1].get("truncated"), "a cut-off reply is logged as truncated, a normal one is not")
+last_user = fake.sent[1][-1]["content"]
+last_user = last_user if isinstance(last_user, str) else " ".join(p.get("text", "") for p in last_user)
+check("hit the output limit (16000 tokens" in last_user, "the next message tells the model it was cut off, and at what limit")
+check("thinking at length" not in json.dumps(fake.sent[1]), "the cut-off reasoning is still never sent back")
+
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)
