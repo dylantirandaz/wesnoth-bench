@@ -1,11 +1,20 @@
-"""Ratings from head-to-head matches: Bradley-Terry strengths on an Elo-like scale, with bootstrap intervals.
+"""Head-to-head standings: Bradley-Terry ratings on an Elo-like scale with bootstrap intervals, plus the plain
+numbers game tournaments report.
 
   python scripts/ratings.py STORE_DIR [--json OUT.json]
 
-Reads every finished match trace (scripts/h2h.py) under STORE_DIR. A win counts 1, a draw 1/2 to each side.
+Reads every finished match trace (scripts/h2h.py) under STORE_DIR. Reported, following other head-to-head game
+benchmarks:
+  score         points per game, a win 1 and a draw 1/2 (chess, microRTS and AIIDE StarCraft tournaments)
+  rank range    best and worst rank the 95% intervals allow; ranges that overlap are a tie (LMArena)
+  rating        Bradley-Terry strength, 400 * log10, centred on 1500, with 95% bootstrap intervals (LMArena,
+                Kaggle Game Arena); a 200-point gap means the stronger model is expected to score about 76%
+  vs average    the score the rating predicts against an average opponent
+  matrix        each pairing's score, games played, and what the ratings predict (round-robin crosstables)
+  maps          each model's score per map (microRTS reports per map)
+  game facts    first-seat score, share of decisive games, average length
 Each model also gets one virtual draw against an average opponent, so an unbeaten model has a finite rating.
-Ratings are 400 * log10(strength), centred on 1500, so a 200-point gap means the stronger model is expected to
-score about 76%. Intervals resample whole matches. Matches stopped by API trouble or caps are left out.
+Intervals resample whole matches. Matches stopped by API trouble or caps are left out.
 """
 import argparse, json, math, random, sys
 from collections import defaultdict
@@ -32,8 +41,19 @@ def load_matches(store) -> list[dict]:
             continue
         a, b = arm(start["match"]["1"]), arm(start["match"]["2"])
         w = s.get("winner_side")
+        sides = s.get("sides") or {}
+        replies, cutoffs = {1: 0, 2: 0}, {1: 0, 2: 0}
+        for r in rows:
+            if r.get("type") == "model" and r.get("side") in (1, 2):
+                replies[r["side"]] += 1
+                # harness 3 logs "truncated"; before it, a reply that used the whole 16000-token budget was cut off
+                out_tokens = (r.get("usage") or {}).get("output_tokens") or 0
+                cutoffs[r["side"]] += bool(r.get("truncated") or out_tokens >= 16000)
         out.append({"path": str(f), "side1": a, "side2": b, "map": s.get("map"), "seed": s.get("seed"),
-                    "score1": 1.0 if w == 1 else 0.0 if w == 2 else 0.5})
+                    "score1": 1.0 if w == 1 else 0.0 if w == 2 else 0.5, "harness": start.get("harness"),
+                    "turns": s.get("turns_played"),
+                    "cost1": (sides.get("1") or {}).get("cost_usd") or 0.0, "cost2": (sides.get("2") or {}).get("cost_usd") or 0.0,
+                    "replies1": replies[1], "replies2": replies[2], "cutoffs1": cutoffs[1], "cutoffs2": cutoffs[2]})
     return out
 
 
@@ -89,33 +109,78 @@ def main():
         if a.json:
             Path(a.json).write_text(json.dumps({"matches": 0, "ratings": [], "first_seat_score": None, "not_rated_old": old}, indent=1))
         return
-    rows, rng = [], random.Random(0)
+    rows, pairs, maps, rng = [], [], [], random.Random(0)
     print(f"{len(matches)} finished matches")
+    expected = lambda ra, rb: 1 / (1 + 10 ** ((rb - ra) / 400))
     for gi, group in enumerate(groups(matches), start=1):
         ratings, boot = fit(group), defaultdict(list)
         for _ in range(a.reps):
             sample = [group[rng.randrange(len(group))] for _ in group]
             for k, v in fit(sample, iters=200).items():
                 boot[k].append(v)
-        record = defaultdict(lambda: [0, 0, 0])
-        for m in group:
-            for me, score in ((m["side1"], m["score1"]), (m["side2"], 1 - m["score1"])):
-                record[me][0 if score == 1 else 1 if score == 0.5 else 2] += 1
-        print(f"\n  group {gi}: {len(group)} matches (ratings compare only within a group)")
-        print(f"  {'model':<34} {'rating':>6} {'95% interval':>14}   won-drawn-lost")
-        for k, v in sorted(ratings.items(), key=lambda t: -t[1]):
+        ci = {}
+        for k, v in ratings.items():
             b = sorted(boot[k])
-            lo, hi = (b[int(0.025 * len(b))], b[int(0.975 * len(b)) - 1]) if b else (v, v)
-            w, d, l = record[k]
-            print(f"  {k:<34} {v:>6.0f} {lo:>6.0f}-{hi:<6.0f}   {w}-{d}-{l}")
-            rows.append({"model": k, "rating": v, "ci": [lo, hi], "won": w, "drawn": d, "lost": l, "group": gi,
-                         "group_matches": len(group)})
+            ci[k] = (b[int(0.025 * len(b))], b[int(0.975 * len(b)) - 1]) if b else (v, v)
+        per = defaultdict(lambda: {"w": 0, "d": 0, "l": 0, "cost": 0.0, "replies": 0, "cutoffs": 0})
+        for m in group:
+            for side, me, score in ((1, m["side1"], m["score1"]), (2, m["side2"], 1 - m["score1"])):
+                p = per[me]
+                p["w" if score == 1 else "d" if score == 0.5 else "l"] += 1
+                p["cost"] += m.get(f"cost{side}", 0.0)
+                p["replies"] += m.get(f"replies{side}", 0)
+                p["cutoffs"] += m.get(f"cutoffs{side}", 0)
+        order = sorted(ratings, key=lambda k: -ratings[k])
+        print(f"\n  group {gi}: {len(group)} matches (ratings compare only within a group)")
+        print(f"  {'rank':>6}  {'model':<28} {'score':>6} {'W-D-L':>9} {'rating':>7} {'95% interval':>13} {'vs avg':>7} {'$/game':>7}")
+        for i, k in enumerate(order, start=1):
+            lo, hi = ci[k]
+            best = 1 + sum(1 for j in order if j != k and ci[j][0] > hi)      # LMArena's rank spread
+            worst = 1 + sum(1 for j in order if j != k and ci[j][1] > lo)
+            p = per[k]; games = p["w"] + p["d"] + p["l"]
+            score = (p["w"] + 0.5 * p["d"]) / games
+            row = {"model": k, "rank": i, "rank_range": [best, worst], "games": games, "score": score,
+                   "rating": ratings[k], "ci": [lo, hi], "vs_average": expected(ratings[k], 1500),
+                   "won": p["w"], "drawn": p["d"], "lost": p["l"], "cost_per_game": p["cost"] / games,
+                   "cutoff_share": p["cutoffs"] / p["replies"] if p["replies"] else 0.0,
+                   "group": gi, "group_matches": len(group)}
+            rows.append(row)
+            rr = f"{best}" if best == worst else f"{best}-{worst}"
+            print(f"  {i:>2} ({rr:>3})  {k:<28} {score:>6.0%} {p['w']:>3}-{p['d']}-{p['l']:<3} {ratings[k]:>7.0f} "
+                  f"{lo:>6.0f}-{hi:<6.0f} {row['vs_average']:>7.0%} {row['cost_per_game']:>7.2f}")
+        # the crosstable: every pairing, from the first-named model's side, with what the ratings predict
+        for i, x in enumerate(order):
+            for y in order[i + 1:]:
+                ms = [m for m in group if {m["side1"], m["side2"]} == {x, y}]
+                if not ms:
+                    continue
+                xs = [m["score1"] if m["side1"] == x else 1 - m["score1"] for m in ms]
+                pairs.append({"a": x, "b": y, "games": len(ms), "a_won": sum(1 for v in xs if v == 1),
+                              "drawn": sum(1 for v in xs if v == 0.5), "b_won": sum(1 for v in xs if v == 0),
+                              "a_score": sum(xs) / len(xs), "predicted_a": expected(ratings[x], ratings[y]), "group": gi})
+        for k in order:
+            for mp in sorted({m["map"] for m in group}):
+                xs = [m["score1"] if m["side1"] == k else 1 - m["score1"] for m in group if m["map"] == mp and k in (m["side1"], m["side2"])]
+                if xs:
+                    maps.append({"model": k, "map": mp, "games": len(xs), "score": sum(xs) / len(xs), "group": gi})
+    if pairs:
+        print("\n  pairings (first-named model's score, and what the ratings predict)")
+        for p in pairs:
+            print(f"    {p['a']} vs {p['b']}: {p['a_won']}-{p['drawn']}-{p['b_won']} in {p['games']}, "
+                  f"score {p['a_score']:.0%}, predicted {p['predicted_a']:.0%}")
     seat1 = sum(m["score1"] for m in matches) / len(matches)
-    print(f"\n  first seat scored {seat1:.0%} of points (50% means no first-move advantage)")
+    decisive = sum(1 for m in matches if m["score1"] != 0.5) / len(matches)
+    turns = [m["turns"] for m in matches if m.get("turns")]
+    harness = defaultdict(int)
+    for m in matches:
+        harness[str(m.get("harness"))] += 1
+    print(f"\n  first seat scored {seat1:.0%} of points (50% means no first-move advantage); "
+          f"{decisive:.0%} of games were decisive; {sum(turns) / max(1, len(turns)):.1f} turns on average")
     if a.json:
-        Path(a.json).write_text(json.dumps({"matches": len(matches), "ratings": rows, "first_seat_score": seat1,
+        Path(a.json).write_text(json.dumps({"matches": len(matches), "ratings": rows, "pairs": pairs, "maps": maps,
+                                            "first_seat_score": seat1, "decisive_share": decisive,
+                                            "average_turns": sum(turns) / max(1, len(turns)), "harness": dict(harness),
                                             "not_rated_old": old}, indent=1))
-
 
 if __name__ == "__main__":
     main()

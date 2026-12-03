@@ -104,6 +104,12 @@ dialog header b{font:400 22px var(--title);color:var(--gold)}
 .standbody details{margin-top:8px}
 .standbody summary{cursor:pointer;color:#a9b0bd;font-size:13px}
 .standbody .nodata{color:#a9b0bd;padding:18px 0;margin:0}
+.standbody h4.sub{font-size:17px;margin-top:22px}
+.standbody p.verdict{color:#e8e4da;font-size:14px;margin:4px 0 8px;max-width:76ch;line-height:1.45}
+.standbody .mute{color:#9aa0b4;font-weight:400}
+.standbody table.lb td{padding:6px 8px}
+.standbody table.xt th:first-child{color:#e8e4da;font-weight:400;border-bottom:1px solid #222842}
+.standbody ul.facts{margin:4px 0 0;padding-left:18px;color:#cfd3dc;font-size:13px;line-height:1.6;max-width:76ch}
 .vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
 dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
@@ -255,7 +261,7 @@ body.talking .tipbox,body.talking .credit{visibility:hidden}
 </footer>
 
 <dialog id="standDlg" class="stand" aria-label="Standings">
-  <header><b>Standings</b><span class="seg" role="tablist"><button data-st="battles" aria-pressed="true">Battles</button><button data-st="campaigns" aria-pressed="false">Campaigns</button><button data-st="endurance" aria-pressed="false">Endurance</button><button data-st="h2h" aria-pressed="false">Head to head</button></span><button class="saw" id="standClose">Close</button></header>
+  <header><b>Standings</b><span class="seg" role="tablist"><button data-st="h2h" aria-pressed="true">Head to head</button><button data-st="battles" aria-pressed="false">Battles</button><button data-st="campaigns" aria-pressed="false">Campaigns</button><button data-st="endurance" aria-pressed="false">Endurance</button></span><button class="saw" id="standClose">Close</button></header>
   <div class="standbody" id="standBody">Loading the standings</div>
   <div class="vtip" id="vtip" hidden></div>
 </dialog>
@@ -849,7 +855,7 @@ $('talkSkip').onclick = endTalk;
 $('mHow').onclick = () => talk(0);
 
 // ---- standings: the benchmark report (scripts/bench_report.py, scripts/degradation.py), drawn as plain SVG
-let STAND = null, standTab = 'battles';
+let STAND = null, standTab = 'h2h';
 const pc = x => `${Math.round(100 * x)}%`;
 const money = x => x >= 10 ? `$${x.toFixed(0)}` : `$${x.toFixed(2)}`;
 function vtip(ev, text){ const t = $('vtip'); if (!text) { t.hidden = true; return; } t.textContent = text; t.hidden = false;
@@ -892,7 +898,7 @@ function ratingRows(rows){
   const step = (hi - lo) > 600 ? 200 : 100;
   for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 8}" y2="${H - 6}" stroke="var(--grid)"/><text x="${x(t)}" y="${top - 12}" fill="var(--axis)" text-anchor="middle">${t}</text>`;
   rows.forEach((r, i) => { const y = top + i * rowH + rowH / 2;
-    g += `<text x="${L - 12}" y="${y + 4}" fill="#e8e4da" text-anchor="end">${esc(r.model)}</text><line x1="${x(r.ci[0])}" x2="${x(r.ci[1])}" y1="${y}" y2="${y}" stroke="var(--data)" stroke-width="2" stroke-linecap="round"/><circle cx="${x(r.rating)}" cy="${y}" r="5.5" fill="var(--data)" stroke="#0f1423" stroke-width="2"/>`;
+    g += `<text x="${L - 12}" y="${y + 4}" fill="#e8e4da" text-anchor="end">${esc(r.model.replace(/ (high|medium|low|xhigh|max)$/, ''))}</text><line x1="${x(r.ci[0])}" x2="${x(r.ci[1])}" y1="${y}" y2="${y}" stroke="var(--data)" stroke-width="2" stroke-linecap="round"/><circle cx="${x(r.rating)}" cy="${y}" r="5.5" fill="var(--data)" stroke="#0f1423" stroke-width="2"/>`;
     g += `<rect x="${L}" y="${y - rowH / 2}" width="${W - L - R}" height="${rowH}" fill="transparent" data-tip="${esc(`${r.model}\nrating ${Math.round(r.rating)} (95% interval ${Math.round(r.ci[0])}-${Math.round(r.ci[1])})\nwon ${r.won}, drawn ${r.drawn}, lost ${r.lost}`)}"/>`; });
   return g + '</svg>';
 }
@@ -905,6 +911,52 @@ function spark(segs){
   g += `<polyline points="${segs.map((s, i) => `${x(i)},${y(s.fail_rate)}`).join(' ')}" fill="none" stroke="var(--data)" stroke-width="2" stroke-linejoin="round"/>`;
   segs.forEach((s, i) => { g += `<circle cx="${x(i)}" cy="${y(s.fail_rate)}" r="3" fill="var(--data)"/><circle cx="${x(i)}" cy="${y(s.fail_rate)}" r="9" fill="transparent" data-tip="${esc(`stretch ${s.index} (battle ${s.battle}): ${s.decisions} orders\nfailed commands ${pc(s.fail_rate)} of ${s.commands}\nrepeated failing calls ${s.repeat_failures}, forced end turns ${s.forced_end_turns}\nnotes carried in: ${s.notes_chars} characters`)}"/>`; });
   return g + `<text x="${L}" y="${H - 4}" fill="var(--axis)">first stretch</text><text x="${W - R}" y="${H - 4}" fill="var(--axis)" text-anchor="end">last</text></svg>`;
+}
+// Head to head, laid out the way game tournaments and arenas report it: who leads and whether that is settled
+// (rank ranges, LMArena), points per game (chess, microRTS), ratings with intervals (LMArena, Kaggle Game Arena),
+// a crosstable of every pairing, and results per map.
+function h2hView(rt){
+  const short = m => esc(m.replace(/ (high|medium|low|xhigh|max)$/, ''));
+  const rr = r => r.rank_range ? (r.rank_range[0] === r.rank_range[1] ? `${r.rank_range[0]}` : `${r.rank_range[0]}-${r.rank_range[1]}`) : '';
+  const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
+  let h = '';
+  for (const [gid, g] of Object.entries(byGroup)) {
+    const rows = [...g].sort((a, b) => a.rank - b.rank || b.rating - a.rating);
+    const pairs = (rt.pairs || []).filter(p => (p.group || 1) == gid), maps = (rt.maps || []).filter(m => (m.group || 1) == gid);
+    const perPair = pairs.length ? Math.min(...pairs.map(p => p.games)) : 0;
+    // the verdict, in words: a model leads only when no other model can be ranked above it
+    const top = rows[0], settled = top.rank_range && top.rank_range[1] === 1;
+    const tied = rows.filter(r => r.rank_range && r.rank_range[0] === 1);
+    let verdict = settled ? `<b>${short(top.model)}</b> leads: no other model can rank above it within the 95% intervals.`
+      : `<b>Too close to call.</b> ${tied.length === rows.length ? `All ${rows.length} models` : tied.map(r => short(r.model)).join(', ')} could rank first within the 95% intervals.`;
+    verdict += ` ${rt.matches} matches so far, ${perPair} or more per pairing; telling apart models 100 rating points apart (a 64% to 36% split) takes about 40 per pairing.`;
+    h += `<h4>Head to head${Object.keys(byGroup).length > 1 ? `, group ${gid}` : ''}</h4><p class="verdict">${verdict}</p>`;
+    h += `<table class="lb"><tr><th class="num">Rank</th><th>Model</th><th class="num" title="Points per game: a win 1, a draw 1/2">Score</th><th class="num">Won-drawn-lost</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num" title="This model's own spend per game">$ per game</th></tr>`
+      + rows.map(r => `<tr><td class="num"><b>${r.rank ?? ''}</b> <span class="mute" title="Best and worst rank the 95% intervals allow; overlapping ranges are a tie">(${rr(r)})</span></td><td>${short(r.model)}</td><td class="num"><b>${pc(r.score ?? ((r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost)))}</b></td><td class="num">${r.won}-${r.drawn}-${r.lost}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.cost_per_game != null ? money(r.cost_per_game) : '-'}</td></tr>`).join('') + '</table>';
+    h += `<p class="note">Rank in brackets is the range the intervals allow; overlapping ranges are a tie. Score is points per game: a win 1, a draw 1/2, so 50% is even.</p>`;
+    h += `<h4 class="sub">Ratings</h4>` + ratingRows(rows) + `<p class="note">Whiskers are 95% intervals. A 100-point gap means the stronger model is expected to score 64%; 200 points, 76%.</p>`;
+    if (pairs.length) {
+      const cell = (x, y) => { if (x === y) return '<td class="num mute">-</td>';
+        const p = pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x)); if (!p) return '<td class="num mute">not played</td>';
+        const mine = p.a === x, sc = mine ? p.a_score : 1 - p.a_score, pr = mine ? p.predicted_a : 1 - p.predicted_a;
+        const w = mine ? p.a_won : p.b_won, l = mine ? p.b_won : p.a_won;
+        return `<td class="num" data-tip="${esc(`${x.split(' ')[0]} against ${y.split(' ')[0]}\nwon ${w}, drawn ${p.drawn}, lost ${l} in ${p.games} games\nscore ${pc(sc)}; the ratings predict ${pc(pr)}`)}">${sc > .5 ? '<b>' : ''}${pc(sc)}${sc > .5 ? '</b>' : ''} <span class="mute">${w}-${p.drawn}-${l}</span></td>`; };
+      h += `<h4 class="sub">Who beats whom</h4><p class="note">Each row's score against each column, with its won-drawn-lost record. Hover for what the ratings predict.</p>`;
+      h += `<table class="xt"><tr><th></th>${rows.map(c => `<th class="num">vs ${short(c.model).split(' ')[0]}</th>`).join('')}</tr>${rows.map(r => `<tr><th>${short(r.model)}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</table>`;
+    }
+    if (maps.length) {
+      const names = [...new Set(maps.map(m => m.map))];
+      h += `<h4 class="sub">By map</h4><p class="note">Each model's score on each map, games in brackets. Same factions everywhere (side 1 Loyalists, side 2 Northerners), seats swapped for every seed.</p>`;
+      h += `<table class="xt"><tr><th></th>${names.map(n => `<th class="num">${esc(n.replace(/^multiplayer_/, '').replace(/_/g, ' '))}</th>`).join('')}</tr>${rows.map(r => `<tr><th>${short(r.model)}</th>${names.map(n => { const m = maps.find(m => m.model === r.model && m.map === n); return m ? `<td class="num">${pc(m.score)} <span class="mute">(${m.games})</span></td>` : '<td class="num mute">-</td>'; }).join('')}</tr>`).join('')}</table>`;
+    }
+  }
+  const facts = [`The first seat scored ${pc(rt.first_seat_score)} of points (50% means moving first gives no edge).`];
+  if (rt.decisive_share != null) facts.push(`${pc(rt.decisive_share)} of games ended with a leader killed; the rest reached the turn limit as draws.`);
+  if (rt.average_turns) facts.push(`Games lasted ${rt.average_turns.toFixed(1)} turns on average.`);
+  const cut = rt.ratings.filter(r => r.cutoff_share > 0.005);
+  if (cut.length) facts.push(`Replies cut off by the 16,000-token output limit before any move: ${cut.map(r => `${short(r.model)} ${(100 * r.cutoff_share).toFixed(1)}%`).join(', ')}; every other model none.`);
+  h += `<h4 class="sub">About these games</h4><ul class="facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>`;
+  return h;
 }
 function standView(){
   document.querySelectorAll('#standDlg [data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === standTab));
@@ -935,19 +987,9 @@ function standView(){
     }
   } else if (standTab === 'h2h') {
     const rt = STAND && STAND.ratings;
-    if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="nodata">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>'
-      + (rt && rt.not_rated_old ? `<p class="note">${rt.not_rated_old} earlier matches were played before a harness bug was fixed (a side whose turn had ended was shown its opponent's view) and are not rated.</p>` : '');
-    else {
-      const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
-      const groups = Object.values(byGroup);
-      h += `<h4>Ratings</h4><p class="note">From ${rt.matches} matches; a 200-point gap means the stronger model is expected to score about 76%. Whiskers are 95% intervals. The first seat scored ${pc(rt.first_seat_score)} of points (50% means no first-move advantage).${groups.length > 1 ? ' Models are rated in groups of those that played each other; ratings compare only within a group.' : ''}</p>`;
-      groups.forEach((g, i) => {
-        const rows = [...g].sort((a, b) => b.rating - a.rating);
-        if (groups.length > 1) h += `<h4 style="font-size:16px">Group ${i + 1}: ${rows.map(r => esc(r.model.split(' ')[0])).join(', ')} (${rows[0].group_matches} matches)</h4>`;
-        h += ratingRows(rows);
-        h += `<table><tr><th>Model</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num">Won</th><th class="num">Drawn</th><th class="num">Lost</th></tr>${rows.map(r => `<tr><td>${esc(r.model)}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.won}</td><td class="num">${r.drawn}</td><td class="num">${r.lost}</td></tr>`).join('')}</table>`;
-      });
-    }
+    const old = rt && rt.not_rated_old ? `<p class="note">${rt.not_rated_old} earlier matches were played before a harness bug was fixed (a side whose turn had ended was shown its opponent's view) and are not rated.</p>` : '';
+    if (!rt || !rt.ratings || !rt.ratings.length) h = '<p class="nodata">No head-to-head matches yet. Two models play the same multiplayer map against each other, each seeing only its own side, and every pairing is played twice with the seats swapped.</p>' + old;
+    else h = h2hView(rt) + old;
   } else {
     if (!deg.length) h = '<p class="nodata">No runs to measure yet.</p>';
     else {

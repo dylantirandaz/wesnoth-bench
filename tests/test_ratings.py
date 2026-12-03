@@ -38,5 +38,15 @@ m = load_matches(store)
 check(len(m) == 2 and {m[0]["side1"], m[1]["side1"]} == {"greedy_attack", "end_turn"}, "both seatings are read, with the players swapped")
 out = subprocess.run([sys.executable, str(REPO / "scripts/ratings.py"), str(store), "--reps", "50"], capture_output=True, text=True, cwd=REPO)
 check("finished matches" in out.stdout and "first seat" in out.stdout, "scripts/ratings.py prints a table")
+js = store / "r.json"
+subprocess.run([sys.executable, str(REPO / "scripts/ratings.py"), str(store), "--reps", "50", "--json", str(js)], check=True, capture_output=True, cwd=REPO)
+d = json.loads(js.read_text())
+r0 = d["ratings"][0]
+check(all(k in r0 for k in ("rank", "rank_range", "score", "games", "vs_average", "cost_per_game", "cutoff_share")),
+      "each model has a rank, rank range, score, games, expected score vs average, cost and cut-off share")
+check(sum(r["games"] for r in d["ratings"]) == 2 * d["matches"] and abs(sum(r["score"] * r["games"] for r in d["ratings"]) - d["matches"]) < 1e-9,
+      "scores add up: every game hands out one point")
+check(len(d["pairs"]) == 1 and d["pairs"][0]["games"] == 2 and len(d["maps"]) == 2, "the crosstable and per-map scores are written")
+check({"first_seat_score", "decisive_share", "average_turns", "harness", "not_rated_old"} <= set(d), "game facts are written")
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)
