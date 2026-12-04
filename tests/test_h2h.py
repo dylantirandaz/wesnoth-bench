@@ -117,6 +117,30 @@ check(any("Skipped: your turn ended." in t for t in seen1 + seen2),
       "a call after end_turn in the same reply is skipped, not played on the opponent's turn")
 check(s["sides"]["1"]["decisions"] == s["sides"]["2"]["decisions"] > 2, "both sides still play every turn")
 
+# Every faction reaches the engine, from either seat. (An unknown id such as "Knalgans" is not an error in the
+# engine: it gives that side a random faction, and did so in the version 4 pilot.)
+from wesnoth_bench.h2h import FACTIONS
+SIGN = {"Loyalists": "Spearman", "Rebels": "Elvish Fighter", "Northerners": "Orcish Grunt", "Undead": "Skeleton",
+        "Knalgan Alliance": "Dwarvish Fighter", "Drakes": "Drake Burner"}
+class Recruits(EndTurnPolicy):
+    def __init__(self): self.types = None
+    def step(self, run):
+        if self.types is None:
+            self.types = {r["type"] for r in run.msg.state["recruits"]}
+        return super().step(run)
+got = []
+for i, f1 in enumerate(FACTIONS):
+    f2 = FACTIONS[(i + 1) % len(FACTIONS)]
+    r1, r2 = Recruits(), Recruits()
+    match({1: r1, 2: r2}, seed=1, turns=2, factions=(f1, f2))
+    got += [(f1, SIGN[f1] in (r1.types or ())), (f2, SIGN[f2] in (r2.types or ()))]
+check(all(ok for _, ok in got), f"each of the six factions is the one the side gets, on side 1 and side 2 ({[f for f, ok in got if not ok]} wrong)")
+try:
+    play_match({1: EndTurnPolicy(), 2: EndTurnPolicy()}, MatchConfig(factions=("Knalgans", "Drakes")))
+    check(False, "an unknown faction id is refused")
+except ValueError:
+    check(True, "an unknown faction id is refused, not left to the engine's random pick")
+
 # Harness version 4: what one player's units go through on the other's turn reaches that player, and only that player.
 def chooser():
     """A model player that ends every turn and picks option 2 at any in-game choice; keeps every prompt it was sent."""

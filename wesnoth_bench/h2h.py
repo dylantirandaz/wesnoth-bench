@@ -25,7 +25,9 @@ This is a one-off multiplayer battle against another player, not a campaign: the
 carryover. You win by defeating the enemy leader (or every enemy unit) before the turns run out; if both
 leaders survive the last turn, the game is a draw."""
 
-FACTIONS = ["Loyalists", "Rebels", "Northerners", "Undead", "Knalgans", "Drakes"]
+# The Default era's faction ids, exactly as the engine knows them. The engine meets an unknown id (such as
+# "Knalgans") by logging an error and quietly giving that side a random faction, so play_match refuses one.
+FACTIONS = ["Loyalists", "Rebels", "Northerners", "Undead", "Knalgan Alliance", "Drakes"]
 
 # Harness versions (HARNESS_VERSION, in agent.py): before version 2 (2026-12-02), a side whose turn ended was shown
 # the opponent's view (both sides play turn 1, and the end of a turn was detected by the turn number alone), and
@@ -96,6 +98,9 @@ def winner_of(rows: list[dict]) -> int | None:
 
 def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
     """Play one game: policies maps side number (1, 2) to a policy. Returns the match summary row."""
+    bad = [f for f in mc.factions if f not in FACTIONS]
+    if bad:
+        raise ValueError(f"unknown faction {bad}: the engine would pick one at random; use one of {FACTIONS}")
     args = ["--controller", "1:human", "--controller", "2:human", "--side", f"1:{mc.factions[0]}",
             "--side", f"2:{mc.factions[1]}", "--turns", str(mc.turns)]
     env = WesnothEnv(campaign=None, mp_scenario=mc.map, mp_args=args, seed=mc.seed, dice="keyed", debug=mc.debug)

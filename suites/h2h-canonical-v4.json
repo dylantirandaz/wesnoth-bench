@@ -50,7 +50,7 @@
    "map": "multiplayer_elensefar_courtyard",
    "seed": 1,
    "factions": [
-    "Knalgans",
+    "Knalgan Alliance",
     "Loyalists"
    ]
   },
@@ -59,7 +59,7 @@
    "seed": 1,
    "factions": [
     "Drakes",
-    "Knalgans"
+    "Knalgan Alliance"
    ]
   },
   {
@@ -106,7 +106,7 @@
    "map": "multiplayer_Ruphus_Isle",
    "seed": 1,
    "factions": [
-    "Knalgans",
+    "Knalgan Alliance",
     "Northerners"
    ]
   },
@@ -114,7 +114,7 @@
    "map": "multiplayer_Sablestone_Delta",
    "seed": 1,
    "factions": [
-    "Knalgans",
+    "Knalgan Alliance",
     "Rebels"
    ]
   },
@@ -146,15 +146,15 @@
    "map": "multiplayer_The_Freelands",
    "seed": 1,
    "factions": [
-    "Knalgans",
-    "Knalgans"
+    "Knalgan Alliance",
+    "Knalgan Alliance"
    ]
   },
   {
    "map": "multiplayer_The_Walls_of_Pyrennis",
    "seed": 1,
    "factions": [
-    "Knalgans",
+    "Knalgan Alliance",
     "Undead"
    ]
   },
