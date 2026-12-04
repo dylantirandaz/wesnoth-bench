@@ -116,5 +116,92 @@ check(v2 and all(any(o in line for line in u for o in ORC) for u in v2),
 check(any("Skipped: your turn ended." in t for t in seen1 + seen2),
       "a call after end_turn in the same reply is skipped, not played on the opponent's turn")
 check(s["sides"]["1"]["decisions"] == s["sides"]["2"]["decisions"] > 2, "both sides still play every turn")
+
+# Harness version 4: what one player's units go through on the other's turn reaches that player, and only that player.
+def chooser():
+    """A model player that ends every turn and picks option 2 at any in-game choice; keeps every prompt it was sent."""
+    B = types.SimpleNamespace; seen = []
+    class Fake:
+        def create(self, **kw):
+            msgs = json.loads(json.dumps(kw["messages"], default=str))
+            last = msgs[-1]["content"]
+            seen.append(last if isinstance(last, str) else "\n".join(str(b.get("content") or b.get("text") or "") for b in last))
+            names = {t["name"] for t in kw.get("tools") or []}
+            n = len(seen)
+            call = (B(type="tool_use", id=f"c{n}", name="choose_option", input={"option": 2}) if "choose_option" in names
+                    else B(type="tool_use", id=f"c{n}", name="end_turn", input={}))
+            usage = B(input_tokens=10, output_tokens=5, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+            return B(content=[call], stop_reason="tool_use", usage=usage, model=kw["model"])
+    return ClaudePolicy(client=B(messages=Fake(), beta=B(messages=Fake()))), seen
+
+class Striker(EndTurnPolicy):
+    """Harness self-test: on its first turn, puts a Spearman of its own next to its leader and an enemy Troll Whelp
+    one XP short of leveling next to that, and attacks the Whelp (the defender levels up on this side's turn).
+    Afterwards keeps the text it was shown and any choice it was asked to make."""
+    def __init__(self): self.done, self.later, self.asked = False, [], []
+    def choose(self, run, choice):
+        self.asked.append(choice); return 1
+    def step(self, run):
+        st = run.msg.state
+        if self.done:
+            self.later.append(run.take_story())
+            return super().step(run)
+        self.done = True
+        me = next(u for u in st["units"] if u.get("leader"))
+        foe_side = 3 - st["side"]
+        for n in hex_neighbors(me["x"], me["y"]):
+            r = send(run, {"cmd": "__debug_unit", "type": "Spearman", "side": st["side"], "x": n[0], "y": n[1]})
+            if not (r and r.get("ok")):
+                continue
+            for m in hex_neighbors(*n):
+                r2 = send(run, {"cmd": "__debug_unit", "type": "Troll Whelp", "side": foe_side, "x": m[0], "y": m[1], "xp_short": 1})
+                if r2 and r2.get("ok"):
+                    spear = next(u["id"] for u in run.msg.state["units"] if u["type"] == "Spearman")
+                    whelp = next(e["id"] for e in run.msg.state["enemies"] if e["type"] == "Troll Whelp")
+                    self.attack = send(run, {"cmd": "attack", "unit": spear, "target": whelp})
+                    run.take_story()        # its own turn's text so far
+                    return super().step(run)
+        raise AssertionError("no room for the test units")
+
+for seat in (1, 2):
+    striker, (model, seen) = Striker(), chooser()
+    s, rows = match({seat: striker, 3 - seat: model}, seed=5, turns=3, debug=True)
+    check(striker.attack and striker.attack.get("ok") is not False, f"the test attack went ahead (striker in seat {seat})")
+    choice = next((r for r in rows if r["type"] == "choice"), None)
+    check(choice and choice.get("side") == 3 - seat and choice["picked"] == 2 and not striker.asked,
+          f"a unit that levels up defending is advanced by its own player, not the attacker or option 1 (seat {seat}: {choice})")
+    prompt = next((t for t in seen if "The game is asking you to choose" in t), "")
+    check(prompt and "CURRENT STATE" not in prompt,
+          "the level-up prompt on the other player's turn does not show that player's view")
+    at = next((i for i, t in enumerate(seen) if "The game is asking you to choose" in t), len(seen))
+    first_view = next((t for t in seen[at:] if "YOUR UNITS" in t), "")     # its first look after the attack
+    check("[enemy turn]" in first_view and "Troll" in first_view.split("[enemy turn]", 1)[1],
+          f"the attacked player is told about the attack on its unit (seat {3 - seat})")
+    check("advanced into Troll Rocklobber" in first_view and any(
+              "Troll Rocklobber" in l for l in own_units(first_view) or []),
+          "and sees its own level-up, with the unit it picked")
+    check(not any("[enemy turn]" in t or "level up" in t for t in striker.later),
+          "the attacker is not sent the defender's attack report or level-up")
+
+# A turn the harness ends is reported to the player whose turn it was, not the next one to look.
+def stubborn():
+    """A model player that never ends its turn (it only saves notes)."""
+    B = types.SimpleNamespace; seen = []
+    class Fake:
+        def create(self, **kw):
+            msgs = json.loads(json.dumps(kw["messages"], default=str))
+            last = msgs[-1]["content"]
+            seen.append(last if isinstance(last, str) else "\n".join(str(b.get("content") or b.get("text") or "") for b in last))
+            usage = B(input_tokens=10, output_tokens=5, cache_read_input_tokens=0, cache_creation_input_tokens=0)
+            return B(content=[B(type="tool_use", id=f"s{len(seen)}", name="update_notes", input={"notes": "x"})],
+                     stop_reason="tool_use", usage=usage, model=kw["model"])
+    return ClaudePolicy(client=B(messages=Fake(), beta=B(messages=Fake()))), seen
+NOTE = "your previous turn was ended by the game"
+(p1, seen1), (p2, seen2) = stubborn(), watcher()
+s, rows = match({1: p1, 2: p2}, seed=4, turns=3, max_replies_per_turn=2)
+check(any(r["type"] == "forced_end_turn" and r["side"] == 1 for r in rows), "the harness ends side 1's turns")
+check(any(NOTE in t for t in seen1) and not any(NOTE in t for t in seen2),
+      "only the side whose turn was ended is told so")
+check(any("VILLAGES  yours:" in t for t in seen2), "views list the side's own villages")
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

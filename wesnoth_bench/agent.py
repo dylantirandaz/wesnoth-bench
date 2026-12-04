@@ -36,7 +36,8 @@ UNIT = {"unit": {"type": "string", "description": "unit id, as listed under YOUR
 XY = {"x": {"type": "integer"}, "y": {"type": "integer"}}
 
 GAME_TOOLS = [
-    _tool("move", "Move one of your units toward a hex. It stops early if it runs into a hidden enemy.",
+    _tool("move", "Move one of your units toward a hex. It stops early if it runs into a hidden enemy. A move that "
+          "stops short still returns ok: true; now_at says where the unit ended up and note says why.",
           {**UNIT, **XY}, ["unit", "x", "y"]),
     _tool("attack", "Attack an adjacent enemy with one of your units. weapon is the attack number (1 = first listed); "
           "omit it to let the game pick the best weapon.",
@@ -165,6 +166,8 @@ class Run:
     spectate_file: object = None         # full-state stream for the viewer, never shown to a model
     replaying: bool = False              # resuming: the recorded part is replayed and already in the trace file
     harness: int | None = None           # the harness version this run started on (None: the current one)
+    side_story: dict | None = None       # head to head: each side's own text, by side (else story_buf)
+    choosers: dict | None = None         # head to head: side -> (policy, that side's view) for in-game choices
 
     def spectate(self, record: dict):
         if self.spectate_file is not None:
@@ -247,10 +250,12 @@ def advance_events(run: Run):
     while run.msg.kind not in ("decision", "exit"):
         if run.msg.kind == "choice":
             r = run.msg.raw
-            pick = 1
-            if run.policy is not None and hasattr(run.policy, "choose"):
-                pick = run.policy.choose(run, r)
-            run.log(type="choice", speaker=r.get("speaker"), message=r.get("message"), options=r.get("options"),
+            pick, pol, who = 1, run.policy, run
+            if run.choosers and r.get("side") in run.choosers:     # head to head: the unit's owner chooses
+                pol, who = run.choosers[r["side"]]
+            if pol is not None and hasattr(pol, "choose"):
+                pick = pol.choose(who, r)
+            who.log(type="choice", speaker=r.get("speaker"), message=r.get("message"), options=r.get("options"),
                     picked=pick)
             run.msg = run.env.send({"choice": pick})
             continue
@@ -262,9 +267,12 @@ def advance_events(run: Run):
     if run.msg.kind == "decision":
         st = run.msg.state
         if st.get("story"):
-            run.story_buf.append(st["story"])
-            if sum(len(t) for t in run.story_buf) > 4 * STORY_CAP:     # policies that never read it
-                run.story_buf[:] = [run.take_story()]
+            # The engine queues each side's text separately; head to head, it goes to that side's buffer.
+            buf = run.side_story.setdefault(st.get("side"), []) if run.side_story is not None else run.story_buf
+            buf.append(st["story"])
+            if sum(len(t) for t in buf) > 4 * STORY_CAP:     # policies that never read it
+                text = "\n".join(buf).strip()
+                buf[:] = ["(earlier text cut)\n" + text[-STORY_CAP:]]
         if st.get("map"):
             run.map_info = st["map"]
             run.map_info["legend"] = st.get("terrain_legend", {})
@@ -568,7 +576,8 @@ class Call:
 
 # Harness version, written to every start row. 3 (2026-12-03): replies cut off by the output limit are reported to
 # the model (CUTOFF_NOTE). 4 (2026-12-04): the prompt defines a decision as one reply, and every view counts down
-# the replies left before the next memory reset (memory_line), so a model can plan around it. Version 4 changes
+# the replies left before the next memory reset (memory_line), so a model can plan around it; views list the side's
+# own villages; the move tool says a short stop still returns ok; head-to-head fixes are listed in h2h.py. Version 4 changes
 # what every model sees, so it is rated apart from 2 and 3 until shown to agree (scripts/ratings.py --harness).
 HARNESS_VERSION = 4
 DECISION_RULE = ("A decision is one reply from you, however many tools it calls: several commands in one reply use one "
@@ -872,7 +881,8 @@ class ModelPolicy:
             text += ["WHAT HAPPENED", strip_markup(choice["recent"]), ""]
         text += [f"{choice.get('speaker') or 'Narrator'}: {strip_markup(choice.get('message') or '')}", ""]
         text += [f"{i}. {strip_markup(o)}" for i, o in enumerate(opts, start=1)]
-        if run.msg is not None and run.msg.kind == "decision":
+        if run.msg is not None and run.msg.kind == "decision" and choice.get("side") in (None, run.msg.state.get("side")):
+            # (head to head, a unit can level up defending on the other player's turn: that view is not its own)
             text += ["", "CURRENT STATE", self._obs(run, include_map=False, story=None)]
         text += ["", "YOUR NOTES", self.notes or "(none)", "",
                  "Call choose_option with the option number. You may also call update_notes."]
@@ -920,7 +930,7 @@ class ModelPolicy:
         if run.cfg.vision == "swap":
             include_map = False             # the picture stands in for the map rows
         self.seen = render_observation(run.msg.state, run.map_info, story=story, include_map=include_map,
-                                       notes=notes)
+                                       notes=notes, own_villages=harness_of(run) >= 4)
         return self.seen
 
     def _run_code(self, run: Run, code: str, turn_before: int, scenario_before: str, side_before: int | None = None) -> str:

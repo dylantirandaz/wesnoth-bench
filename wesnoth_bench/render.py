@@ -111,9 +111,10 @@ def _side_row(r: dict) -> str:
 
 
 def render_observation(state: dict, map_info: dict | None, notes: list[str] | None = None,
-                       include_map: bool = True, story: str | None = None) -> str:
+                       include_map: bool = True, story: str | None = None, own_villages: bool = False) -> str:
     """story: text shown since the agent last looked (the harness collects it across decisions).
-    If not given, the state's own story field is used."""
+    If not given, the state's own story field is used. own_villages: list the side's own villages too
+    (harness version 4 on; before, they were only counted)."""
     s = state
     if story is None:
         story = s.get("story") or ""
@@ -150,7 +151,9 @@ def render_observation(state: dict, map_info: dict | None, notes: list[str] | No
         theirs = [f"{v['x']},{v['y']}" for v in villages if v["owner"] not in (0, -1, s["side"])]
         free = [f"{v['x']},{v['y']}" for v in villages if v["owner"] == 0]
         unknown = [f"{v['x']},{v['y']}" for v in villages if v["owner"] == -1]
-        out += ["", "VILLAGES  unowned: " + (" ".join(free) or "none") + "   enemy/other: " + (" ".join(theirs) or "none")
+        ours = [f"{v['x']},{v['y']}" for v in villages if v["owner"] == s["side"]]
+        out += ["", "VILLAGES  " + (f"yours: {' '.join(ours) or 'none'}   " if own_villages else "")
+                + "unowned: " + (" ".join(free) or "none") + "   enemy/other: " + (" ".join(theirs) or "none")
                 + (f"   owner unknown (fogged): {' '.join(unknown)}" if unknown else "")]
     if s.get("sides"):
         out += ["", "SIDES"] + [_side_row(r) for r in s["sides"]]

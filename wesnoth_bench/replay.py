@@ -100,7 +100,8 @@ class ReplayPolicy:
                 notes.append(line)
         include_map = new_segment or st["turn"] != self.prev_turn
         self.prev_turn = st["turn"]
-        parts.append(render_observation(st, run.map_info, story=run.take_story(), include_map=include_map, notes=notes))
+        parts.append(render_observation(st, run.map_info, story=run.take_story(), include_map=include_map, notes=notes,
+                                        own_villages=self.harness >= 4))
         return "\n\n".join(parts)
 
     def choose(self, run, choice):

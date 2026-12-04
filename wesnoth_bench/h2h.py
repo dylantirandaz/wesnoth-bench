@@ -30,6 +30,9 @@ FACTIONS = ["Loyalists", "Rebels", "Northerners", "Undead", "Knalgans", "Drakes"
 # Harness versions (HARNESS_VERSION, in agent.py): before version 2 (2026-12-02), a side whose turn ended was shown
 # the opponent's view (both sides play turn 1, and the end of a turn was detected by the turn number alone), and
 # calls left in its reply ran on the opponent's turn. Matches from version 1 are kept as a record but never rated.
+# Version 4 (2026-12-04) also fixed, for head to head: each side now gets the [enemy turn] report of attacks on
+# its units (none were sent), its own text queue (one side's leftover text could reach the other), its own
+# level-up choices (all took option 1), and its own forced-end-turn note (it went to whichever side looked next).
 
 
 @dataclass
@@ -48,22 +51,34 @@ class MatchConfig:
 
 
 class SideView:
-    """One side's view of the shared game: everything is the shared Run, except the decision counter (each
-    model's memory schedule runs on its own decisions) and the rows it logs, which carry its side."""
+    """One side's view of the shared game: everything is the shared Run, except what belongs to one player:
+    the decision counter (each model's memory schedule runs on its own decisions), the text the game showed
+    that side, the note that the harness ended its last turn, and the rows it logs, which carry its side."""
+    OWN = ("decision", "side", "forced_end_turn")
 
     def __init__(self, run: Run, side: int):
         object.__setattr__(self, "_run", run)
         object.__setattr__(self, "side", side)
         object.__setattr__(self, "decision", 0)
+        object.__setattr__(self, "forced_end_turn", False)
+        if run.side_story is None:
+            run.side_story = {}
 
     def __getattr__(self, name):
         return getattr(self._run, name)
 
     def __setattr__(self, name, value):
-        if name in ("decision", "side"):
+        if name in self.OWN:
             object.__setattr__(self, name, value)
         else:
             setattr(self._run, name, value)
+
+    @property
+    def story_buf(self) -> list[str]:
+        return self._run.side_story.setdefault(self.side, [])
+
+    def take_story(self) -> str:
+        return Run.take_story(self)
 
     def log(self, **record):
         record.setdefault("decision", self.decision)
@@ -92,6 +107,7 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
         Path(mc.trace_path).write_text("")
     run = Run(rcfg, env)
     views = {side: SideView(run, side) for side in policies}
+    run.choosers = {side: (pol, views[side]) for side, pol in policies.items()}
     replies = {side: {"key": None, "n": 0} for side in policies}
     for side, pol in policies.items():
         if hasattr(pol, "prepare"):
@@ -122,7 +138,7 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
                 rep["key"], rep["n"] = key, 0
             if rep["n"] >= mc.max_replies_per_turn:
                 view.log(type="forced_end_turn", turn=key[1])
-                run.forced_end_turn = True
+                view.forced_end_turn = True
                 send(view, {"cmd": "end_turn"})
                 continue
             rep["n"] += 1
