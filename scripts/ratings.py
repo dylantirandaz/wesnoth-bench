@@ -28,7 +28,15 @@ def arm(desc: dict) -> str:
                                 desc.get("reasoning_effort") or desc.get("effort")] if b)
 
 
-def load_matches(store) -> list[dict]:
+def versions(spec: str) -> set[int]:
+    """"2-3" -> {2, 3}; "4" -> {4}."""
+    lo, _, hi = spec.partition("-")
+    return set(range(int(lo), int(hi or lo) + 1))
+
+
+def load_matches(store, harness: set[int] | None = None, skipped: list | None = None) -> list[dict]:
+    """Finished matches played with a harness version in `harness` (default: 2 and later). Version 1 had the
+    view-leak bug and is never rated. Matches of other versions are counted into `skipped` if given."""
     out = []
     for f in sorted(Path(store).rglob("*.jsonl")):
         try:
@@ -39,7 +47,12 @@ def load_matches(store) -> list[dict]:
         s = rows[-1] if rows and rows[-1].get("type") == "summary" else None
         if not start or not s or s.get("stop_reason") != "exit":
             continue
-        if (start.get("harness") or 1) < 2:      # played with the view-leak bug (wesnoth_bench/h2h.py): not rated
+        version = start.get("harness") or 1
+        if version < 2:                         # played with the view-leak bug (wesnoth_bench/h2h.py): not rated
+            continue
+        if harness is not None and version not in harness:
+            if skipped is not None:
+                skipped.append(version)
             continue
         a, b = arm(start["match"]["1"]), arm(start["match"]["2"])
         w = s.get("winner_side")
@@ -101,15 +114,20 @@ def main():
     ap.add_argument("store")
     ap.add_argument("--json")
     ap.add_argument("--reps", type=int, default=1000)
+    ap.add_argument("--harness", default="2-3", help="harness versions to rate together, e.g. 2-3 or 4 (agent.HARNESS_VERSION)")
     a = ap.parse_args()
-    matches = load_matches(a.store)
+    other = []
+    matches = load_matches(a.store, versions(a.harness), other)
+    if other:
+        print(f"({len(other)} finished matches from harness versions {sorted(set(other))} are rated separately: --harness)")
     old = sum(1 for f in Path(a.store).rglob("*.jsonl") if '"match"' in f.read_text()[:4000] and '"harness"' not in f.read_text()[:4000])
     if old:
         print(f"({old} matches from before the view-leak fix are not rated)")
     if not matches:
         print("no finished matches")
         if a.json:
-            Path(a.json).write_text(json.dumps({"matches": 0, "ratings": [], "first_seat_score": None, "not_rated_old": old}, indent=1))
+            Path(a.json).write_text(json.dumps({"matches": 0, "ratings": [], "first_seat_score": None, "not_rated_old": old,
+                                                "harness_pool": a.harness, "other_versions": len(other)}, indent=1))
         return
     rows, pairs, maps, rng = [], [], [], random.Random(0)
     print(f"{len(matches)} finished matches")
@@ -184,6 +202,7 @@ def main():
         Path(a.json).write_text(json.dumps({"matches": len(matches), "ratings": rows, "pairs": pairs, "maps": maps,
                                             "first_seat_score": seat1, "decisive_share": decisive,
                                             "average_turns": sum(turns) / max(1, len(turns)), "harness": dict(harness),
+                                            "harness_pool": a.harness, "other_versions": len(other),
                                             "not_rated_old": old}, indent=1))
 
 if __name__ == "__main__":

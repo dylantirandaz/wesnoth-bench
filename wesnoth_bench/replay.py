@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from .agent import GAME_TOOL_NAMES, QUERY_TOOL_NAMES, build_command, send
+from .agent import GAME_TOOL_NAMES, QUERY_TOOL_NAMES, build_command, memory_line, send
 from .render import render_observation
 
 
@@ -68,6 +68,7 @@ class ReplayPolicy:
         self.seg_start, self.seg_scn, self.prev_turn = None, None, None
         start = next((r for r in rows if r["type"] == "start"), {})
         self.model = (start.get("policy") or {}).get("model", "replay")
+        self.harness = start.get("harness") or 1           # views are rebuilt with the rules the run was played under
 
     def describe(self): return {"name": "replay", "of": self.model}
     def cost_usd(self): return 0.0
@@ -93,6 +94,10 @@ class ReplayPolicy:
         if run.forced_end_turn:
             notes.append("NOTE: your previous turn was ended by the game because you used too many replies in it.")
             run.forced_end_turn = False
+        if self.harness >= 4:
+            line = memory_line(self.seg_start + run.cfg.segment - run.decision)
+            if line:
+                notes.append(line)
         include_map = new_segment or st["turn"] != self.prev_turn
         self.prev_turn = st["turn"]
         parts.append(render_observation(st, run.map_info, story=run.take_story(), include_map=include_map, notes=notes))

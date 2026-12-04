@@ -105,7 +105,7 @@ Map labels, items drawn on the map, and the scenario's own right-click menu item
 Units in a campaign carry over: surviving units, their experience and part of your gold go into the next scenario, and units that gain enough experience level up. Losing veterans now makes later scenarios harder.
 
 YOUR MEMORY
-Your conversation is cleared every {segment} decisions and at the start of each new scenario. After a reset you see only the notes you saved with update_notes and the current state. Keep your notes current.
+Your conversation is cleared every {segment} decisions and at the start of each new scenario. {decision_rule}After a reset you see only the notes you saved with update_notes and the current state. Keep your notes current.
 """
 
 PRICES = {
@@ -164,6 +164,7 @@ class Run:
     capped: bool = False                 # a scenario without a turn limit passed the benchmark's turn cap
     spectate_file: object = None         # full-state stream for the viewer, never shown to a model
     replaying: bool = False              # resuming: the recorded part is replayed and already in the trace file
+    harness: int | None = None           # the harness version this run started on (None: the current one)
 
     def spectate(self, record: dict):
         if self.spectate_file is not None:
@@ -399,6 +400,8 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
     run = Run(cfg, env)
     run.policy = policy
     run.replaying = bool(cfg.resume_rows)
+    if cfg.resume_rows:                  # a run keeps the rules it started with, across resumes
+        run.harness = next((r.get("harness") or 1 for r in cfg.resume_rows if r.get("type") == "start"), None)
     if cfg.spectate_path:
         Path(cfg.spectate_path).parent.mkdir(parents=True, exist_ok=True)
         run.spectate_file = open(cfg.spectate_path, "w", buffering=1)    # line-buffered: a publisher reads it while we play
@@ -411,7 +414,7 @@ def run_campaign(policy, cfg: RunConfig) -> dict:
         advance_events(run)
         run.log(type="start", campaign=cfg.campaign, difficulty=cfg.difficulty, seed=cfg.seed, addons_dir=cfg.addons_dir,
                 policy=policy.describe(), dice=cfg.dice, max_scenarios=cfg.max_scenarios, vision=cfg.vision,
-                start_scenario=cfg.scenario, actions=cfg.actions)
+                start_scenario=cfg.scenario, actions=cfg.actions, harness=HARNESS_VERSION)
         if run.msg.kind != "decision":
             stop = "exit_before_first_decision"
         else:
@@ -561,6 +564,27 @@ class Call:
     name: str
     input: dict
     error: str | None = None        # set when the provider returned arguments that are not valid JSON
+
+
+# Harness version, written to every start row. 3 (2026-12-03): replies cut off by the output limit are reported to
+# the model (CUTOFF_NOTE). 4 (2026-12-04): the prompt defines a decision as one reply, and every view counts down
+# the replies left before the next memory reset (memory_line), so a model can plan around it. Version 4 changes
+# what every model sees, so it is rated apart from 2 and 3 until shown to agree (scripts/ratings.py --harness).
+HARNESS_VERSION = 4
+DECISION_RULE = ("A decision is one reply from you, however many tools it calls: several commands in one reply use one "
+                 "decision. Every view of the game says how many replies you have left before the next clear. ")
+
+
+def harness_of(run) -> int:
+    return getattr(run, "harness", None) or HARNESS_VERSION
+
+
+def memory_line(left: int) -> str | None:
+    """The countdown shown with every view: replies the model still gets, this one included, before the clear."""
+    if left < 1:
+        return None
+    line = f"MEMORY: {left} more {'reply' if left == 1 else 'replies'} before your conversation is cleared (your notes survive)."
+    return line + " Save what you need with update_notes now." if left <= 5 else line
 
 
 CUTOFF_NOTE = ("Your last reply hit the output limit ({limit} tokens, thinking included) before it called any tool, so "
@@ -809,7 +833,8 @@ class ModelPolicy:
         return self.backend.cost_usd()
 
     def prepare(self, run: Run):
-        self.system = SYSTEM_PROMPT.format(segment=run.cfg.segment)
+        self.system = SYSTEM_PROMPT.format(segment=run.cfg.segment,
+                                           decision_rule=DECISION_RULE if harness_of(run) >= 4 else "")
         if run.cfg.vision in ("add", "swap"):
             self.system += VISION_NOTE + (VISION_SWAP_NOTE if run.cfg.vision == "swap" else "")
         if run.cfg.actions == "code":
@@ -879,14 +904,19 @@ class ModelPolicy:
                 messages += self.backend.user("Call choose_option with the option number.")
         return 1
 
-    def _obs(self, run: Run, include_map: bool, story: str | None = "take") -> str:
-        """The current observation. story="take" moves all text shown since the last look into it."""
+    def _obs(self, run: Run, include_map: bool, story: str | None = "take", upcoming: int | None = None) -> str:
+        """The current observation. story="take" moves all text shown since the last look into it. upcoming: the
+        decision number of the model's next reply, for the memory countdown (None shows no countdown)."""
         if story == "take":
             story = run.take_story()
         notes = []
         if run.forced_end_turn and story is not None:
             notes.append("NOTE: your previous turn was ended by the game because you used too many replies in it.")
             run.forced_end_turn = False
+        if upcoming is not None and harness_of(run) >= 4:
+            line = memory_line(self.segment_start + run.cfg.segment - upcoming)
+            if line:
+                notes.append(line)
         if run.cfg.vision == "swap":
             include_map = False             # the picture stands in for the map rows
         self.seen = render_observation(run.msg.state, run.map_info, story=story, include_map=include_map,
@@ -947,7 +977,7 @@ class ModelPolicy:
             parts.append("MEMORY RESET. Your earlier conversation is gone.")
             parts.append("YOUR NOTES\n" + (self.notes or "(you saved no notes)"))
             run.log(type="memory_reset", notes=self.notes)
-        parts.append(self._obs(run, include_map=True))
+        parts.append(self._obs(run, include_map=True, upcoming=run.decision))
         self.seen = "\n\n".join(parts)
         self.messages = self.backend.user(self.seen, image=self._picture(run))
 
@@ -979,7 +1009,7 @@ class ModelPolicy:
                 or run.msg.state["scenario"] != self.segment_scenario):
             self._new_segment(run)
         elif self.pending_results:          # our last reply ended our turn in a two-model game: now our view
-            self._send_results(run, self.pending_results, new_turn=True)
+            self._send_results(run, self.pending_results, new_turn=True, upcoming=run.decision)
         self.pending_results = None
         run.ended.clear()       # ends already shown at a reset or before this reply
         if run.spectate_file is not None and not run.replaying:
@@ -1003,7 +1033,7 @@ class ModelPolicy:
             # Neon did so up to 56 times in a match, December 2026; harness version 3).
             nudge = (CUTOFF_NOTE.format(limit=getattr(self.backend, "max_tokens", "the")) if reply.truncated
                      else "Use the tools to act, and end_turn when done.")
-            self.messages += self.backend.user(nudge + "\n\n" + self._obs(run, include_map=False))
+            self.messages += self.backend.user(nudge + "\n\n" + self._obs(run, include_map=False, upcoming=run.decision + 1))
             return "ok"
 
         results, actions, queries, failed = [], 0, 0, False
@@ -1066,16 +1096,17 @@ class ModelPolicy:
             self.pending_results = results
             return "ok"
         new_turn = run.msg.state["turn"] != turn_before
-        self._send_results(run, results, new_turn)
+        self._send_results(run, results, new_turn, upcoming=run.decision + 1)
         return "ok"
 
-    def _send_results(self, run: Run, results: list, new_turn: bool):
-        """Answer the reply's tool calls, with the current view attached to the last result."""
-        obs = self._obs(run, include_map=new_turn)
+    def _send_results(self, run: Run, results: list, new_turn: bool, upcoming: int):
+        """Answer the reply's tool calls, with the current view attached to the last result. upcoming: the decision
+        number of the model's next reply (this reply's + 1, or this one's when results were held back for its turn)."""
+        obs = self._obs(run, include_map=new_turn, upcoming=upcoming)
         last_id, last_out = results[-1]
         results[-1] = (last_id, last_out + "\n\n" + obs)
         # No picture when the next decision starts with a memory reset: that conversation is dropped unseen.
-        resetting = run.decision + 1 - self.segment_start >= run.cfg.segment
+        resetting = upcoming - self.segment_start >= run.cfg.segment
         self.messages += self.backend.tool_results(results, image=self._picture(run) if new_turn and not resetting else None)
 
 

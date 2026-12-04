@@ -88,5 +88,30 @@ last_user = last_user if isinstance(last_user, str) else " ".join(p.get("text", 
 check("hit the output limit (16000 tokens" in last_user, "the next message tells the model it was cut off, and at what limit")
 check("thinking at length" not in json.dumps(fake.sent[1]), "the cut-off reasoning is still never sent back")
 
+
+# ---- the memory countdown (harness 4): every view says how many replies are left before the clear
+class Recorder:
+    """Always ends the turn; keeps every request it was sent."""
+    def __init__(self): self.sent = []
+    def create(self, **kw):
+        self.sent.append(kw["messages"]); return reply()
+def text_of(m):
+    c = m.get("content") or ""
+    return c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
+pol = OpenAICompatPolicy("m", base_url="http://x", api_key="k")
+fake = Recorder(); pol.backend.client = B(chat=B(completions=fake))
+d = Path(tempfile.mkdtemp())
+run_campaign(pol, RunConfig(campaign="Two_Brothers", difficulty=1, seed=1, segment=3, max_decisions=5, trace_path=d / "t.jsonl"))
+import re as _re
+seen = []
+for req in fake.sent:                    # the countdown in the newest message of each request
+    m = _re.search(r"MEMORY: (\d+) more repl", text_of(req[-1]))
+    seen.append(int(m.group(1)) if m else None)
+check(seen[:5] == [3, 2, 1, 3, 2], f"the countdown counts this reply in, says nothing on the last one, and restarts after the reset ({seen[:5]})")
+check("Save what you need with update_notes now." in text_of(fake.sent[2][-1]), "five or fewer replies left: the view says to save notes now")
+check("A decision is one reply from you" in fake.sent[0][0]["content"], "the prompt says a decision is one reply, however many tools it calls")
+rows = [json.loads(l) for l in open(d / "t.jsonl")]
+check(next(r for r in rows if r["type"] == "start").get("harness") == agent.HARNESS_VERSION, "campaign start rows record the harness version")
+
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

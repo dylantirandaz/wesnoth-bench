@@ -955,6 +955,7 @@ function h2hView(rt){
   if (rt.average_turns) facts.push(`Games lasted ${rt.average_turns.toFixed(1)} turns on average.`);
   const cut = rt.ratings.filter(r => r.cutoff_share > 0.005);
   if (cut.length) facts.push(`Replies cut off by the 16,000-token output limit before any move: ${cut.map(r => `${short(r.model)} ${(100 * r.cutoff_share).toFixed(1)}%`).join(', ')}; every other model none.`);
+  if (rt.harness_pool) facts.push(`Rated together: matches played on harness version${rt.harness_pool.includes('-') ? 's' : ''} ${esc(rt.harness_pool)}.${rt.other_versions ? ` ${rt.other_versions} matches from other versions are rated separately until they are shown to agree.` : ''}`);
   h += `<h4 class="sub">About these games</h4><ul class="facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>`;
   return h;
 }

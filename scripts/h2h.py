@@ -48,7 +48,7 @@ def main():
     if trace.exists():          # re-running a map and seed plays both seats; keep a seat that already finished
         text = trace.read_text().rstrip()
         last = text.rsplit("\n", 1)[-1]
-        fixed = '"harness": ' in text[:4000]      # played with the current harness (see HARNESS_VERSION in h2h.py)
+        fixed = '"harness": ' in text[:4000]      # played with the current harness (see HARNESS_VERSION in agent.py)
         if fixed and '"type": "summary"' in last and json.loads(last).get("stop_reason") == "exit":
             print(f"{trace} already finished; skipped")
             return

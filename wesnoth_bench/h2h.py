@@ -15,7 +15,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .agent import Run, RunConfig, advance_events, send
+from .agent import HARNESS_VERSION, Run, RunConfig, advance_events, send
 from .env import WesnothEnv
 
 MATCH_NOTE = """
@@ -27,13 +27,9 @@ leaders survive the last turn, the game is a draw."""
 
 FACTIONS = ["Loyalists", "Rebels", "Northerners", "Undead", "Knalgans", "Drakes"]
 
-# Version 2 (2026-12-02): before it, a side whose turn ended was shown the opponent's view (both sides play
-# turn 1, and the end of a turn was detected by the turn number alone), and calls left in its reply ran on the
-# opponent's turn. Matches from version 1 are kept as a record but never rated (scripts/ratings.py).
-# Version 3 (2026-12-03): a reply cut off by the output limit before any tool call tells the model so
-# (agent.CUTOFF_NOTE) instead of the plain "use the tools"; nothing else changed, and only a model that hits the
-# limit sees a difference, so versions 2 and 3 are rated together.
-HARNESS_VERSION = 3
+# Harness versions (HARNESS_VERSION, in agent.py): before version 2 (2026-12-02), a side whose turn ended was shown
+# the opponent's view (both sides play turn 1, and the end of a turn was detected by the turn number alone), and
+# calls left in its reply ran on the opponent's turn. Matches from version 1 are kept as a record but never rated.
 
 
 @dataclass

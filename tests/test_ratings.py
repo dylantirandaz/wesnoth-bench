@@ -36,10 +36,13 @@ files = sorted(store.rglob("*.jsonl"))
 check(len(files) == 2 and all("multiplayer_Hamlets" in str(f) for f in files), "scripts/h2h.py files both seatings under the map")
 m = load_matches(store)
 check(len(m) == 2 and {m[0]["side1"], m[1]["side1"]} == {"greedy_attack", "end_turn"}, "both seatings are read, with the players swapped")
-out = subprocess.run([sys.executable, str(REPO / "scripts/ratings.py"), str(store), "--reps", "50"], capture_output=True, text=True, cwd=REPO)
+sys.path.insert(0, str(REPO))
+from wesnoth_bench.agent import HARNESS_VERSION
+CUR = ["--harness", str(HARNESS_VERSION)]            # rate the matches just played, whatever the default pool is
+out = subprocess.run([sys.executable, str(REPO / "scripts/ratings.py"), str(store), "--reps", "50"] + CUR, capture_output=True, text=True, cwd=REPO)
 check("finished matches" in out.stdout and "first seat" in out.stdout, "scripts/ratings.py prints a table")
 js = store / "r.json"
-subprocess.run([sys.executable, str(REPO / "scripts/ratings.py"), str(store), "--reps", "50", "--json", str(js)], check=True, capture_output=True, cwd=REPO)
+subprocess.run([sys.executable, str(REPO / "scripts/ratings.py"), str(store), "--reps", "50", "--json", str(js)] + CUR, check=True, capture_output=True, cwd=REPO)
 d = json.loads(js.read_text())
 r0 = d["ratings"][0]
 check(all(k in r0 for k in ("rank", "rank_range", "score", "games", "vs_average", "cost_per_game", "cutoff_share")),
@@ -48,5 +51,8 @@ check(sum(r["games"] for r in d["ratings"]) == 2 * d["matches"] and abs(sum(r["s
       "scores add up: every game hands out one point")
 check(len(d["pairs"]) == 1 and d["pairs"][0]["games"] == 2 and len(d["maps"]) == 2, "the crosstable and per-map scores are written")
 check({"first_seat_score", "decisive_share", "average_turns", "harness", "not_rated_old"} <= set(d), "game facts are written")
+d2 = json.loads(subprocess.run([sys.executable, str(REPO / "scripts/ratings.py"), str(store), "--reps", "20", "--harness", "2-3", "--json", str(js)],
+                               check=True, capture_output=True, text=True, cwd=REPO) and js.read_text())
+check(d2["matches"] == 0 and d2["other_versions"] == 2, "matches from another harness version are left out of a pool and counted as such")
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)
