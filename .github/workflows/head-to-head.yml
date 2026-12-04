@@ -11,7 +11,8 @@ on:
       b: {description: "Model B", default: "anthropic/claude-sonnet-5.5"}
       maps: {description: "Maps, comma separated", default: "multiplayer_Hamlets,multiplayer_Den_of_Onis,multiplayer_Fallenstar_Lake"}
       seeds: {description: "Seeds, like 1-3", default: "1-2"}
-      factions: {description: "Side 1 faction, side 2 faction", default: "Loyalists,Northerners"}
+      factions: {description: "Side 1 faction, side 2 faction; random (drawn from map and seed); or schedule:FILE", default: "Loyalists,Northerners"}
+      dir: {description: "Folder on the runs branch for this set of games (pilot, canonical run)", default: "matches"}
       turns: {description: "Turn limit", default: "30"}
       effort: {description: "Reasoning effort (both)", default: "high"}
       max_cost: {description: "Dollar cap per match (both sides)", default: "60"}
@@ -81,7 +82,8 @@ jobs:
           SYNC=$!
           .venv/bin/python scripts/h2h.py --a "${{ inputs.a }}" --b "${{ inputs.b }}" --map "${{ matrix.map }}" \
             --seed "${{ matrix.seed }}" --seat "${{ matrix.seat }}" --factions "${{ inputs.factions }}" \
-            --turns "${{ inputs.turns }}" --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --out ../runs
+            --turns "${{ inputs.turns }}" --effort "${{ inputs.effort }}" --max-cost "${{ inputs.max_cost }}" --out ../runs \
+            --dir "${{ inputs.dir }}"
           kill $SYNC || true
           wait $SYNC || true      # let a save in progress finish before the final one
 

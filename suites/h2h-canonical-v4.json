@@ -1,0 +1,178 @@
+{
+ "name": "h2h-canonical-v4",
+ "harness": 4,
+ "about": "The canonical head-to-head schedule for harness version 4. 21 two-player maps: every default-era 2p map except Aethermaw, Dark Forecast, Isle of Mists and Thousand Stings Garrison, which are scripted. One seed each. Each of the 21 possible default-era faction matchups (15 between different factions, 6 mirrors) is played on exactly one map, assigned by a fixed shuffle, so every faction fills 7 of the 42 slots. Every pairing of models plays every game here from both seats.",
+ "turns": 30,
+ "effort": "high",
+ "max_cost_usd": 60,
+ "games": [
+  {
+   "map": "multiplayer_Arcanclave_Citadel",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_Basilisk",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Clearing_Gushes",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Loyalists"
+   ]
+  },
+  {
+   "map": "multiplayer_Cynsaun_Battlefield",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Den_of_Onis",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_elensefar_courtyard",
+   "seed": 1,
+   "factions": [
+    "Knalgans",
+    "Loyalists"
+   ]
+  },
+  {
+   "map": "multiplayer_Fallenstar_Lake",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Knalgans"
+   ]
+  },
+  {
+   "map": "multiplayer_Hamlets",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_Hellhole",
+   "seed": 1,
+   "factions": [
+    "Northerners",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Hornshark_Island",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Howling_Ghost_Badlands",
+   "seed": 1,
+   "factions": [
+    "Rebels",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Ruined_Passage",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Ruphus_Isle",
+   "seed": 1,
+   "factions": [
+    "Knalgans",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Sablestone_Delta",
+   "seed": 1,
+   "factions": [
+    "Knalgans",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Silverhead_Crossing",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Sullas_Ruins",
+   "seed": 1,
+   "factions": [
+    "Northerners",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Swamp_of_Dread",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_The_Freelands",
+   "seed": 1,
+   "factions": [
+    "Knalgans",
+    "Knalgans"
+   ]
+  },
+  {
+   "map": "multiplayer_The_Walls_of_Pyrennis",
+   "seed": 1,
+   "factions": [
+    "Knalgans",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_Tombs_of_Kesorak",
+   "seed": 1,
+   "factions": [
+    "Rebels",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_Weldyn_Channel",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Loyalists"
+   ]
+  }
+ ]
+}
