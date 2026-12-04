@@ -5,6 +5,21 @@
  "turns": 30,
  "effort": "high",
  "max_cost_usd": 60,
+ "frozen": "2026-12-04, approved before any canonical game was played; harness code as of commit e0e547d",
+ "models": [
+  "anthropic/claude-opus-5.5",
+  "google/gemini-4-neon",
+  "openai/gpt-6.2-astra"
+ ],
+ "seats": "every pairing of models plays every game below twice, once from each seat: 21 x 2 x 3 = 126 games",
+ "memory_reset_every_replies": 40,
+ "dir": "canon-v4",
+ "rules": [
+  "No early stopping: all 126 games are played, and results are reported once, at the end.",
+  "A game lost to an API or runner failure is replayed with the same settings; a game stopped by the cost cap is reported as unfinished and not rated.",
+  "Ratings: scripts/ratings.py <runs store>/canon-v4 --harness 4 (Bradley-Terry, bootstrapped rank ranges). The v4 pilot (pilot-v4/) is never rated.",
+  "Known limitation, accepted: an in-game choice (a level-up) is asked without the board view, as in every earlier harness version, since it always arrives in the middle of a command."
+ ],
  "games": [
   {
    "map": "multiplayer_Arcanclave_Citadel",
