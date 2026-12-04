@@ -6,7 +6,9 @@ numbers game tournaments report.
 Reads every finished match trace (scripts/h2h.py) under STORE_DIR. Reported, following other head-to-head game
 benchmarks:
   score         points per game, a win 1 and a draw 1/2 (chess, microRTS and AIIDE StarCraft tournaments)
-  rank range    best and worst rank the 95% intervals allow; ranges that overlap are a tie (LMArena)
+  rank range    the ranks a model holds in the middle 95% of bootstrap resamples; ranges that overlap are a tie.
+                (LMArena's spread compares intervals instead, which is more conservative: a model that lost two
+                games in three to every rival could still show 1-3.)
   rating        Bradley-Terry strength, 400 * log10, centred on 1500, with 95% bootstrap intervals (LMArena,
                 Kaggle Game Arena); a 200-point gap means the stronger model is expected to score about 76%
   vs average    the score the rating predicts against an average opponent
@@ -113,11 +115,13 @@ def main():
     print(f"{len(matches)} finished matches")
     expected = lambda ra, rb: 1 / (1 + 10 ** ((rb - ra) / 400))
     for gi, group in enumerate(groups(matches), start=1):
-        ratings, boot = fit(group), defaultdict(list)
+        ratings, boot, ranks = fit(group), defaultdict(list), defaultdict(list)
         for _ in range(a.reps):
             sample = [group[rng.randrange(len(group))] for _ in group]
-            for k, v in fit(sample, iters=200).items():
+            fitted = fit(sample, iters=200)
+            for k, v in fitted.items():
                 boot[k].append(v)
+                ranks[k].append(1 + sum(1 for j, w in fitted.items() if j != k and w > v))
         ci = {}
         for k, v in ratings.items():
             b = sorted(boot[k])
@@ -135,8 +139,8 @@ def main():
         print(f"  {'rank':>6}  {'model':<28} {'score':>6} {'W-D-L':>9} {'rating':>7} {'95% interval':>13} {'vs avg':>7} {'$/game':>7}")
         for i, k in enumerate(order, start=1):
             lo, hi = ci[k]
-            best = 1 + sum(1 for j in order if j != k and ci[j][0] > hi)      # LMArena's rank spread
-            worst = 1 + sum(1 for j in order if j != k and ci[j][1] > lo)
+            rk = sorted(ranks[k]) or [i]                    # ranks across the resamples
+            best, worst = rk[int(0.025 * len(rk))], rk[int(0.975 * len(rk)) - 1] if len(rk) > 1 else rk[0]
             p = per[k]; games = p["w"] + p["d"] + p["l"]
             score = (p["w"] + 0.5 * p["d"]) / games
             row = {"model": k, "rank": i, "rank_range": [best, worst], "games": games, "score": score,

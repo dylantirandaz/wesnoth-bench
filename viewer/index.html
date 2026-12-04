@@ -913,7 +913,7 @@ function spark(segs){
   return g + `<text x="${L}" y="${H - 4}" fill="var(--axis)">first stretch</text><text x="${W - R}" y="${H - 4}" fill="var(--axis)" text-anchor="end">last</text></svg>`;
 }
 // Head to head, laid out the way game tournaments and arenas report it: who leads and whether that is settled
-// (rank ranges, LMArena), points per game (chess, microRTS), ratings with intervals (LMArena, Kaggle Game Arena),
+// (rank ranges from resampling), points per game (chess, microRTS), ratings with intervals (LMArena, Kaggle Game Arena),
 // a crosstable of every pairing, and results per map.
 function h2hView(rt){
   const short = m => esc(m.replace(/ (high|medium|low|xhigh|max)$/, ''));
@@ -927,13 +927,13 @@ function h2hView(rt){
     // the verdict, in words: a model leads only when no other model can be ranked above it
     const top = rows[0], settled = top.rank_range && top.rank_range[1] === 1;
     const tied = rows.filter(r => r.rank_range && r.rank_range[0] === 1);
-    let verdict = settled ? `<b>${short(top.model)}</b> leads: no other model can rank above it within the 95% intervals.`
-      : `<b>Too close to call.</b> ${tied.length === rows.length ? `All ${rows.length} models` : tied.map(r => short(r.model)).join(', ')} could rank first within the 95% intervals.`;
+    let verdict = settled ? `<b>${short(top.model)}</b> leads: it ranks first in 95% of resamples of the matches.`
+      : `<b>Too close to call.</b> ${tied.length === rows.length ? `All ${rows.length} models` : tied.map(r => short(r.model)).join(', ')} could rank first: each does in at least 2.5% of resamples of the matches.`;
     verdict += ` ${rt.matches} matches so far, ${perPair} or more per pairing; telling apart models 100 rating points apart (a 64% to 36% split) takes about 40 per pairing.`;
     h += `<h4>Head to head${Object.keys(byGroup).length > 1 ? `, group ${gid}` : ''}</h4><p class="verdict">${verdict}</p>`;
     h += `<table class="lb"><tr><th class="num">Rank</th><th>Model</th><th class="num" title="Points per game: a win 1, a draw 1/2">Score</th><th class="num">Won-drawn-lost</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num" title="This model's own spend per game">$ per game</th></tr>`
-      + rows.map(r => `<tr><td class="num"><b>${r.rank ?? ''}</b> <span class="mute" title="Best and worst rank the 95% intervals allow; overlapping ranges are a tie">(${rr(r)})</span></td><td>${short(r.model)}</td><td class="num"><b>${pc(r.score ?? ((r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost)))}</b></td><td class="num">${r.won}-${r.drawn}-${r.lost}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.cost_per_game != null ? money(r.cost_per_game) : '-'}</td></tr>`).join('') + '</table>';
-    h += `<p class="note">Rank in brackets is the range the intervals allow; overlapping ranges are a tie. Score is points per game: a win 1, a draw 1/2, so 50% is even.</p>`;
+      + rows.map(r => `<tr><td class="num"><b>${r.rank ?? ''}</b> <span class="mute" title="The ranks this model holds in 95% of resamples of the matches; overlapping ranges are a tie">(${rr(r)})</span></td><td>${short(r.model)}</td><td class="num"><b>${pc(r.score ?? ((r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost)))}</b></td><td class="num">${r.won}-${r.drawn}-${r.lost}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.cost_per_game != null ? money(r.cost_per_game) : '-'}</td></tr>`).join('') + '</table>';
+    h += `<p class="note">Rank in brackets is the range it holds in 95% of resamples of the matches; overlapping ranges are a tie. Score is points per game: a win 1, a draw 1/2, so 50% is even.</p>`;
     h += `<h4 class="sub">Ratings</h4>` + ratingRows(rows) + `<p class="note">Whiskers are 95% intervals. A 100-point gap means the stronger model is expected to score 64%; 200 points, 76%.</p>`;
     if (pairs.length) {
       const cell = (x, y) => { if (x === y) return '<td class="num mute">-</td>';
