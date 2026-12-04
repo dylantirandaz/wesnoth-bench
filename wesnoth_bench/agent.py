@@ -895,6 +895,10 @@ class ModelPolicy:
                 return 1
             if reply is None:
                 return 1
+            # The side conversation's replies are kept apart from the main one's "model" rows (which count decisions):
+            # the trace then holds the reasoning, tokens and notes behind every pick, and a replay can reproduce it.
+            run.log(type="choice_reply", text=reply.text, calls=[{"name": c.name, "input": c.input} for c in reply.calls],
+                    served_by=reply.served_by, usage=reply.usage, reasoning=reply.reasoning[:6000])
             pick = None
             for c in reply.calls:
                 if c.name == "update_notes" and not c.error:

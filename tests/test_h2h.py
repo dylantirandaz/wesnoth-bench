@@ -194,6 +194,8 @@ for seat in (1, 2):
     choice = next((r for r in rows if r["type"] == "choice"), None)
     check(choice and choice.get("side") == 3 - seat and choice["picked"] == 2 and not striker.asked,
           f"a unit that levels up defending is advanced by its own player, not the attacker or option 1 (seat {seat}: {choice})")
+    check(any(r["type"] == "choice_reply" and r.get("side") == 3 - seat and r["calls"][0]["name"] == "choose_option" for r in rows),
+          "the choice conversation's reply is in the trace, on the chooser's side")
     prompt = next((t for t in seen if "The game is asking you to choose" in t), "")
     check(prompt and "CURRENT STATE" not in prompt,
           "the level-up prompt on the other player's turn does not show that player's view")
