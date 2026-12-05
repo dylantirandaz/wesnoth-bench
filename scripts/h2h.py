@@ -22,6 +22,12 @@ from wesnoth_bench.agent import HARNESS_VERSION
 from wesnoth_bench.h2h import FACTIONS, MatchConfig, play_match
 
 
+def finished(summary: dict | None) -> bool:
+    """A game with a result: it ended in the game, or a side forfeited it (harness 5 on). A game stopped by an API or
+    harness failure is played again; a forfeited one never is, or the side that forfeited would get another try."""
+    return bool(summary) and (summary.get("stop_reason") == "exit" or summary.get("forfeit_side") is not None)
+
+
 def random_factions(map_id: str, seed: int) -> tuple[str, str]:
     h = hashlib.sha256(f"{map_id}:{seed}".encode()).digest()
     return FACTIONS[h[0] % len(FACTIONS)], FACTIONS[h[1] % len(FACTIONS)]
@@ -58,7 +64,8 @@ def main():
     ap.add_argument("--factions", default="Loyalists,Northerners", help="side 1's faction, side 2's faction, or random")
     ap.add_argument("--turns", type=int, default=30)
     ap.add_argument("--effort", default="high")
-    ap.add_argument("--max-cost", type=float, default=60.0, help="USD cap for both sides together")
+    ap.add_argument("--max-cost", type=float, default=30.0,
+                    help="USD cap for each side on its own; a side that passes it loses the game")
     ap.add_argument("--vision", choices=["off", "add", "swap"], default="off")
     ap.add_argument("--out", default="runs")
     ap.add_argument("--dir", default="matches", help="folder under --out for this set of games")
@@ -72,7 +79,7 @@ def main():
         if start.get("harness") != HARNESS_VERSION:
             sys.exit(f"{trace} holds a game from harness version {start.get('harness')}; "
                      f"not overwriting it (use another --dir or seed)")
-        if rows and rows[-1].get("type") == "summary" and rows[-1].get("stop_reason") == "exit":
+        if rows and rows[-1].get("type") == "summary" and finished(rows[-1]):
             print(f"{trace} already finished; skipped")
             return
     if a.factions == "random":
@@ -82,9 +89,9 @@ def main():
     else:
         factions = tuple(a.factions.split(","))
     mc = MatchConfig(map=a.map, factions=factions, seed=a.seed, turns=a.turns,
-                     max_cost_usd=a.max_cost, vision=a.vision, trace_path=trace)
+                     max_cost_usd_per_side=a.max_cost, vision=a.vision, trace_path=trace)
     s = play_match({1: policy(first, a.effort), 2: policy(second, a.effort)}, mc)
-    print(json.dumps({k: s[k] for k in ("stop_reason", "winner_side", "draw", "turns_played")}), "->", trace)
+    print(json.dumps({k: s.get(k) for k in ("stop_reason", "winner_side", "draw", "forfeit_side", "turns_played")}), "->", trace)
 
 
 if __name__ == "__main__":

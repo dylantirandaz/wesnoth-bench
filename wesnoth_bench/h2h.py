@@ -35,6 +35,20 @@ FACTIONS = ["Loyalists", "Rebels", "Northerners", "Undead", "Knalgan Alliance", 
 # Version 4 (2026-12-04) also fixed, for head to head: each side now gets the [enemy turn] report of attacks on
 # its units (none were sent), its own text queue (one side's leftover text could reach the other), its own
 # level-up choices (all took option 1), and its own forced-end-turn note (it went to whichever side looked next).
+# Version 5 (2026-12-05), found by an audit of version 4:
+#   * Unit names. Every unit's name ("Spearman#7") came from one sequence for the whole game, assigned when either side
+#     first saw the unit, so the gap between a side's own new numbers counted the units the other side had been shown,
+#     mostly its recruits out of sight. Each side now names units in its own sequence, with its own mark
+#     ("Spearman#a7" for side 1, "Spearman#b7" for side 2), so a name never stands for two units, even in a mirror.
+#     Keying one shared name per unit by its owner or by whoever saw it first would not do: the number on an enemy unit
+#     would then count the enemy's own units. A game keeps the names of the version it was played under (replays).
+#   * Losing on purpose to void a game. The cost cap was shared, and a game stopped by it or by a refusal was not
+#     rated, so a side that was losing could spend its way to the cap, or refuse, and its loss disappeared. Each side
+#     now has its own cap (max_cost_usd_per_side), and a side that passes it or refuses loses the game (forfeit_side).
+#     A failure that is not the side's doing (the API unavailable, a harness error) still leaves the game unrated, to
+#     be played again. None of the version 4 games (canon-v4) stopped early: all 126 ended in the game.
+FORFEITS = ("cost_cap", "refusal")       # stop reasons that are the stopping side's own doing: it loses (version 5 on)
+PER_SIDE = 5                             # the first harness version with per-side names, caps and forfeits
 
 
 @dataclass
@@ -45,7 +59,8 @@ class MatchConfig:
     turns: int = 30
     segment: int = 40
     max_decisions: int = 4000            # both sides together
-    max_cost_usd: float = 60.0            # both sides together
+    max_cost_usd: float = 60.0            # both sides together; games played under harness versions before 5
+    max_cost_usd_per_side: float = 30.0   # each side on its own, harness version 5 on: a side that passes it loses
     max_replies_per_turn: int = 40
     vision: str = "off"
     trace_path: Path | None = None
@@ -100,15 +115,20 @@ def winner_of(rows: list[dict]) -> int | None:
     return alive[0] if len(alive) == 1 else None
 
 
-def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
-    """Play one game: policies maps side number (1, 2) to a policy. Returns the match summary row."""
+def play_match(policies: dict[int, object], mc: MatchConfig, harness: int | None = None) -> dict:
+    """Play one game: policies maps side number (1, 2) to a policy. Returns the match summary row.
+
+    harness: the version whose rules the game is played under; the current one for a new game. A replay passes the
+    recorded game's (its start row's), since its commands name units as that version did."""
     bad = [f for f in mc.factions if f not in FACTIONS]
     if bad:
         raise ValueError(f"unknown faction {bad}: the engine would pick one at random; use one of {FACTIONS}")
+    version = harness or HARNESS_VERSION
+    per_side = version >= PER_SIDE
     args = ["--controller", "1:human", "--controller", "2:human", "--side", f"1:{mc.factions[0]}",
             "--side", f"2:{mc.factions[1]}", "--turns", str(mc.turns)]
     env = WesnothEnv(campaign=None, mp_scenario=mc.map, mp_args=args, seed=mc.seed, dice="keyed", debug=mc.debug,
-                     spectate=mc.spectate_path is not None)
+                     spectate=mc.spectate_path is not None, aliases="per_side" if per_side else "shared")
     rcfg = RunConfig(campaign=f"mp:{mc.map}", seed=mc.seed, segment=mc.segment, max_decisions=mc.max_decisions,
                      max_replies_per_turn=mc.max_replies_per_turn, trace_path=mc.trace_path, dice="keyed",
                      vision=mc.vision, debug=mc.debug)
@@ -116,6 +136,7 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
         Path(mc.trace_path).parent.mkdir(parents=True, exist_ok=True)
         Path(mc.trace_path).write_text("")
     run = Run(rcfg, env)
+    run.harness = version
     if mc.spectate_path:
         Path(mc.spectate_path).parent.mkdir(parents=True, exist_ok=True)
         run.spectate_file = open(mc.spectate_path, "w", buffering=1)
@@ -132,9 +153,14 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
     try:
         run.msg = env.start()
         advance_events(run)
+        if per_side and run.aliases != "per_side":
+            # An engine built from an older patch names units in one shared sequence: the game would carry the leak.
+            raise RuntimeError(f"the engine does not give each side its own unit names (it reports {run.aliases!r}); "
+                               "rebuild it from the current patches/ (scripts/setup.sh)")
         run.log(type="start", campaign=rcfg.campaign, map=mc.map, factions=list(mc.factions), seed=mc.seed, turns=mc.turns,
-                harness=HARNESS_VERSION,
-                dice="keyed", vision=mc.vision, match={str(s): p.describe() for s, p in policies.items()})
+                harness=version,
+                dice="keyed", vision=mc.vision, match={str(s): p.describe() for s, p in policies.items()},
+                **({"max_cost_usd_per_side": mc.max_cost_usd_per_side} if per_side else {}))
         while run.msg.kind == "decision":
             side = run.msg.state["side"]
             if side not in policies:
@@ -143,7 +169,14 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
             view, pol = views[side], policies[side]
             if sum(v.decision for v in views.values()) >= mc.max_decisions:
                 stop = "max_decisions"; break
-            if cost() > mc.max_cost_usd:
+            if per_side:
+                # Checked for both sides before every decision, so a side is stopped at the first decision after its
+                # spending passed its cap (an in-game choice it was asked on the other's turn costs too).
+                over = [s for s, p in policies.items() if p.cost_usd() > mc.max_cost_usd_per_side]
+                if over:
+                    stop, failed_side = "cost_cap", (over[0] if len(over) == 1 else None)
+                    break
+            elif cost() > mc.max_cost_usd:
                 stop = "cost_cap"; break
             rep = replies[side]
             key = (run.msg.state["scenario"], run.msg.state["turn"])
@@ -177,8 +210,14 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
         if run.spectate_file is not None:
             run.spectate_file.close()
     winner = winner_of(run.trace)
+    # Version 5 on, a side that stopped the game by its own doing (FORFEITS) loses it. Both sides over the cap at
+    # once (possible only through an in-game choice) is no one's forfeit, and the game is not rated.
+    forfeit = failed_side if per_side and stop in FORFEITS and failed_side in policies else None
+    if forfeit is not None:
+        winner = next(s for s in policies if s != forfeit)
     summary = {"type": "summary", "stop_reason": stop, "map": mc.map, "factions": list(mc.factions), "seed": mc.seed,
                "winner_side": winner, "draw": stop == "exit" and winner is None, "failed_side": failed_side,
+               **({"forfeit_side": forfeit} if per_side else {}),
                "sides": {str(s): {"policy": p.describe(), "decisions": views[s].decision, "cost_usd": round(p.cost_usd(), 4),
                                   "units_lost": sum(1 for r in run.trace if r.get("type") == "unit_died" and r.get("unit_side") == s)}
                          for s, p in policies.items()},

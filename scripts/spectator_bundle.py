@@ -210,6 +210,7 @@ def match_meta(rid, label, start, summary):
             "has_obs": False, "resumes": 0}
     if summary:
         meta.update({"winner_side": summary.get("winner_side"), "draw": summary.get("draw"),
+                     "forfeit_side": summary.get("forfeit_side"),
                      "stop_reason": summary.get("stop_reason"), "turns_played": summary.get("turns_played"),
                      "cost_usd": round(sum(v["cost_usd"] or 0 for v in sides.values()), 4)})
     return meta

@@ -51,7 +51,7 @@ class WesnothEnv:
                  seed: int | None = None, load_save: str | None = None, extra_args: list[str] | None = None,
                  timeout: float = 120.0, baseline_ai: str | None = None, addons_dir: str | Path | None = None,
                  debug: bool = False, spectate: bool = False, data_dir: str | Path | None = None,
-                 dice: str = "stream"):
+                 dice: str = "stream", aliases: str = "shared"):
         self.campaign = campaign
         self.difficulty = difficulty
         self.scenario = scenario
@@ -69,6 +69,11 @@ class WesnothEnv:
         if dice not in ("stream", "keyed"):
             raise ValueError(f"dice must be 'stream' or 'keyed', not {dice!r}")
         self.dice = dice
+        # Unit names the agent sees: "shared", one sequence for the whole game (campaigns, and head-to-head games from
+        # before harness version 5); "per_side", each agent side its own (wesnoth_bench_alias.lua).
+        if aliases not in ("shared", "per_side"):
+            raise ValueError(f"aliases must be 'shared' or 'per_side', not {aliases!r}")
+        self.aliases = aliases
         self.data_dir = Path(data_dir) if data_dir else WESNOTH_SRC
         self.tmp = Path(tempfile.mkdtemp(prefix="wesnoth-bench-"))
         self.userdata = self.tmp / "userdata"
@@ -124,6 +129,8 @@ class WesnothEnv:
             env["WESNOTH_BENCH_DEBUG"] = "1"
         if self.spectate:
             env["WESNOTH_BENCH_SPECTATE"] = "1"
+        if self.aliases == "per_side":
+            env["WESNOTH_BENCH_ALIAS"] = "per_side"
         if self.seed is not None:
             # Seeds the engine's other random sources (unit traits, names) so a seed replays the same game.
             env["WESNOTH_BENCH_SEED"] = str(self.seed)

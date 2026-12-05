@@ -11,9 +11,9 @@ def check(c, label):
     print(("PASS " if c else "FAIL ") + label)
     if not c: fails.append(label)
 
-def match(policies, **kw):
+def match(policies, harness=None, **kw):
     t = Path(tempfile.mkdtemp()) / "m.jsonl"
-    s = play_match(policies, MatchConfig(trace_path=t, **kw))
+    s = play_match(policies, MatchConfig(trace_path=t, **kw), harness=harness)
     return s, [json.loads(l) for l in open(t)]
 
 class Seen(EndTurnPolicy):
@@ -229,5 +229,201 @@ check(any(r["type"] == "forced_end_turn" and r["side"] == 1 for r in rows), "the
 check(any(NOTE in t for t in seen1) and not any(NOTE in t for t in seen2),
       "only the side whose turn was ended is told so")
 check(any("VILLAGES  yours:" in t for t in seen2), "views list the side's own villages")
+# ---- Harness version 5: each side names units in its own sequence (no count of the other's units leaks through) ----
+import re
+from wesnoth_bench.agent import HARNESS_VERSION, build_command
+from wesnoth_bench import h2h as h2h_mod
+from wesnoth_bench import replay as replay_mod
+from wesnoth_bench.replay import ReplayPolicy
+check(HARNESS_VERSION >= 5, "new head-to-head games are played under harness version 5 or later")
+
+class Script(EndTurnPolicy):
+    """A scripted player whose commands name units, logged as a model's are (model and action rows) so the game can
+    be replayed: recruits two of its cheapest units on its first turn, then moves each recruit a hex, by its name.
+    Keeps every unit name it was shown, its own and enemies'."""
+    def __init__(self): self.turns, self.names, self.results = 0, [], []
+    def describe(self): return {"name": "script"}
+    def look(self, view):
+        st = view.msg.state
+        self.names += [u["id"] for u in st["units"] + st["enemies"]]
+    def act(self, view, tool, args):
+        res = send(view, build_command(tool, args))
+        view.log(type="action", tool=tool, input=args, result=json.dumps(res))
+        self.results.append((tool, args, bool(res) and res.get("ok") is not False))
+        return res or {}
+    def step(self, view):
+        st = view.msg.state
+        self.look(view)
+        view.log(type="model", calls=[])
+        if self.turns == 0:
+            me = next(u for u in st["units"] if u.get("leader"))
+            kind = min(st["recruits"], key=lambda r: r["cost"])["type"]
+            made = 0
+            for x, y in hex_neighbors(me["x"], me["y"]):
+                if made < 2 and self.act(view, "recruit", {"type": kind, "x": x, "y": y}).get("ok"):
+                    made += 1
+                    self.look(view)
+        else:
+            for u in [u for u in st["units"] if not u.get("leader")]:
+                for x, y in hex_neighbors(u["x"], u["y"]):
+                    if self.act(view, "move", {"unit": u["id"], "x": x, "y": y}).get("ok"):
+                        break
+        self.turns += 1
+        self.act(view, "end_turn", {})
+        return "ok"
+
+def numbers(names, side=None):
+    """The numbers in generic units' names (named units such as leaders keep their own ids), and the marks."""
+    out, marks = [], set()
+    for n in dict.fromkeys(names):              # each unit once, in the order first shown
+        m = re.match(r"^[A-Z][A-Za-z ]*#([a-z]?)(\d+)$", n)
+        if m:
+            marks.add(m.group(1)); out.append(int(m.group(2)))
+    return out, marks
+
+for factions in (("Loyalists", "Northerners"), ("Loyalists", "Loyalists")):
+    p1, p2 = Script(), Script()
+    s5, rows5 = match({1: p1, 2: p2}, seed=3, turns=3, factions=factions)
+    start5 = next(r for r in rows5 if r["type"] == "start")
+    (n1, m1), (n2, m2) = numbers(p1.names), numbers(p2.names)
+    mirror = " (mirror)" if factions[0] == factions[1] else ""
+    check(start5["harness"] == HARNESS_VERSION and n1 and n2, f"a version {HARNESS_VERSION} game was played and units were named{mirror}")
+    check(n1 == list(range(1, len(n1) + 1)) and n2 == list(range(1, len(n2) + 1)),
+          f"each side's numbers count only the units it has seen, 1, 2, 3... with no gaps{mirror} ({n1}, {n2})")
+    check(m1 == {"a"} and m2 == {"b"} and not set(p1.names) & {n for n in p2.names if "#" in n},
+          f"each side's names carry its own mark, so no name stands for two units{mirror} ({m1}, {m2})")
+    check(all(ok for tool, _, ok in p1.results + p2.results if tool == "move") and any(t == "move" for t, _, _ in p1.results),
+          f"units are moved by the names their own side was shown{mirror}")
+
+# The same game under version 4's rules: one shared sequence, and the gaps show the other side's recruits.
+q1, q2 = Script(), Script()
+s4, rows4 = match({1: q1, 2: q2}, seed=3, turns=3, harness=4)
+(o1, mk1), (o2, mk2) = numbers(q1.names), numbers(q2.names)
+check(next(r for r in rows4 if r["type"] == "start")["harness"] == 4 and mk1 | mk2 == {""},
+      "a game played under version 4 keeps its old names (Type#N, one sequence)")
+check(o1 != list(range(1, len(o1) + 1)) or o2 != list(range(1, len(o2) + 1)),
+      f"(and under version 4 a side's numbers skip the other's units: the leak this version closes; {o1}, {o2})")
+check("max_cost_usd_per_side" not in next(r for r in rows4 if r["type"] == "start") and "forfeit_side" not in s4,
+      "version 4 games keep version 4's summary: no per-side cap, no forfeits")
+
+# A replay feeds back the recorded commands, which name units: it must use the recorded game's numbering.
+def replayed_ok(rows, harness):
+    got, orig = [], replay_mod.send
+    def spy(run, cmd):
+        res = orig(run, cmd)
+        got.append(bool(res) and res.get("ok") is not False)
+        return res
+    replay_mod.send = spy
+    try:
+        start = next(r for r in rows if r["type"] == "start")
+        pols = {side: ReplayPolicy([start] + [r for r in rows if r.get("side") == side]) for side in (1, 2)}
+        t = Path(tempfile.mkdtemp()) / "replay.jsonl"
+        play_match(pols, MatchConfig(seed=start["seed"], turns=start["turns"], factions=tuple(start["factions"]),
+                                     trace_path=t, max_cost_usd=float("inf")), harness=harness)
+    finally:
+        replay_mod.send = orig
+    did = lambda res: bool(res) and res.get("ok") is not False       # (an end_turn that hands over returns no result)
+    want = [did(json.loads(r["result"])) for r in rows if r["type"] == "action"]
+    return got == want, sum(1 for g, w in zip(got, want) if g != w)
+same4, _ = replayed_ok(rows4, 4)
+check(same4, "a version 4 game replayed under version 4's numbering: every recorded command does what it did")
+same_wrong, bad = replayed_ok(rows4, 5)
+check(not same_wrong and bad > 0, f"(replayed under the new numbering, its commands name units that do not exist: {bad} differ)")
+same5, _ = replayed_ok(rows5, HARNESS_VERSION)
+check(same5, "a version 5 game replays under its own numbering")
+import subprocess
+REPO = Path(__file__).resolve().parent.parent
+for label, rows in (("4", rows4), ("5", rows5)):
+    f = Path(tempfile.mkdtemp()) / f"v{label}.jsonl"
+    f.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    out = subprocess.run([sys.executable, str(REPO / "scripts/replay_match.py"), str(f), "--spectate", str(f.with_suffix(".spec"))],
+                         capture_output=True, text=True, cwd=REPO)
+    check(out.returncode == 0 and '"replay_matches_original": true' in out.stdout,
+          f"scripts/replay_match.py replays a version {label} game with the version it was played under"
+          + ("" if out.returncode == 0 else f" ({(out.stdout + out.stderr)[-600:]})"))
+
+# An engine that does not give per-side names (built from an older patch) is refused, not played with the leak.
+real_env = h2h_mod.WesnothEnv
+h2h_mod.WesnothEnv = lambda *a, **kw: real_env(*a, **{**kw, "aliases": "shared"})
+try:
+    play_match({1: EndTurnPolicy(), 2: EndTurnPolicy()}, MatchConfig(turns=2))
+    check(False, "a version 5 game on an engine with shared names is refused")
+except RuntimeError as e:
+    check("own unit names" in str(e), "a version 5 game on an engine with shared names is refused")
+finally:
+    h2h_mod.WesnothEnv = real_env
+
+# What one side is told about units names them as that side knows them: a unit it was never shown goes by its type,
+# where version 4 gave the name the other side had numbered it with.
+for harness in (HARNESS_VERSION, 4):
+    for seat in (1, 2):
+        striker, (model, seen) = Striker(), chooser()
+        match({seat: striker, 3 - seat: model}, seed=5, turns=3, debug=True, harness=harness)
+        report = next((l for t in seen for l in t.splitlines() if "[enemy turn]" in l), "")
+        if harness == 4:
+            check(re.search(r"\(Spearman#\d+\)", report),
+                  f"(under version 4 the attacked player read the attacker's number for a unit it never saw: {report[:70]!r})")
+            continue
+        check("(Spearman)" in report and "(Troll Whelp)" in report and "#" not in report,
+              f"the [enemy turn] report names units only as the attacked player knows them (seat {3 - seat}: {report[:70]!r})")
+
+# ---- Harness version 5: each side has its own cost cap; passing it or refusing loses the game ----
+class Spender(EndTurnPolicy):
+    """Ends every turn, spending `per_turn` dollars each time (or failing in the way given, on its second turn)."""
+    def __init__(self, per_turn=0.0, fail=None, wallet=None):
+        self.per_turn, self.fail, self.n, self.wallet = per_turn, fail, 0, wallet if wallet is not None else [0.0]
+    def describe(self): return {"name": "spender"}
+    def cost_usd(self): return self.wallet[0]
+    def step(self, run):
+        self.n += 1
+        if self.fail and self.n == 2:
+            if self.fail == "crash":
+                raise RuntimeError("API error 400")
+            if self.fail in ("refusal", "stalled"):
+                return self.fail
+        self.wallet[0] += self.per_turn
+        return super().step(run)
+
+for seat in (1, 2):
+    s, rows = match({seat: Spender(12.0), 3 - seat: Spender(1.0)}, seed=2, turns=8, max_cost_usd_per_side=30.0)
+    check(s["stop_reason"] == "cost_cap" and s["failed_side"] == seat and s["forfeit_side"] == seat
+          and s["winner_side"] == 3 - seat and not s["draw"],
+          f"a side that passes its own cap loses the game (spender in seat {seat}: {s['stop_reason']}, forfeit {s.get('forfeit_side')}, winner {s['winner_side']})")
+    check(s["sides"][str(seat)]["cost_usd"] > 30.0 >= s["sides"][str(3 - seat)]["cost_usd"],
+          "it is stopped at its first decision after passing it")
+s, _ = match({1: Spender(7.0), 2: Spender(7.0)}, seed=2, turns=4, max_cost_usd_per_side=30.0, max_cost_usd=30.0)
+check(s["stop_reason"] == "exit" and s["forfeit_side"] is None and s["sides"]["1"]["cost_usd"] + s["sides"]["2"]["cost_usd"] > 30,
+      "the cap is per side: two sides together past the old shared cap play on")
+s, _ = match({1: Spender(7.0), 2: Spender(7.0)}, seed=2, turns=4, max_cost_usd=30.0, harness=4)
+check(s["stop_reason"] == "cost_cap" and s["failed_side"] is None and "forfeit_side" not in s,
+      "under version 4 the cap stays shared and stopping on it forfeits nothing")
+for seat in (1, 2):
+    s, _ = match({seat: Spender(fail="refusal"), 3 - seat: Spender()}, seed=2, turns=4)
+    check(s["stop_reason"] == "refusal" and s["forfeit_side"] == seat and s["winner_side"] == 3 - seat,
+          f"a side that refuses loses the game (seat {seat})")
+for fail in ("crash", "stalled"):
+    s, _ = match({1: Spender(fail=fail), 2: Spender()}, seed=2, turns=4)
+    check(s["stop_reason"] in ("crashed", "stalled") and s["failed_side"] == 1 and s["forfeit_side"] is None
+          and s["winner_side"] is None and not s["draw"],
+          f"an API or harness failure ({s['stop_reason']}) is no one's forfeit: the game is played again")
+s, _ = match({1: Spender(fail="refusal"), 2: Spender()}, seed=2, turns=4, harness=4)
+check(s["stop_reason"] == "refusal" and "forfeit_side" not in s and s["winner_side"] is None,
+      "under version 4 a refusal forfeits nothing (that game was never rated)")
+wallet = [0.0]          # both sides' spending passes the cap at once (as an in-game choice on the other's turn can)
+s, _ = match({1: Spender(20.0, wallet=wallet), 2: Spender(0.0, wallet=wallet)}, seed=2, turns=4, max_cost_usd_per_side=30.0)
+check(s["stop_reason"] == "cost_cap" and s["failed_side"] is None and s["forfeit_side"] is None,
+      "both sides over the cap at once is no one's forfeit")
+
+# scripts/h2h.py keeps a forfeited game (playing it again would give the side that forfeited another try).
+sys.path.insert(0, str(REPO / "scripts"))
+import importlib.util
+spec = importlib.util.spec_from_file_location("h2h_script", REPO / "scripts/h2h.py")
+h2h_script = importlib.util.module_from_spec(spec); spec.loader.exec_module(h2h_script)
+check(h2h_script.finished({"stop_reason": "exit"}) and h2h_script.finished({"stop_reason": "refusal", "forfeit_side": 2})
+      and h2h_script.finished({"stop_reason": "cost_cap", "forfeit_side": 1}),
+      "scripts/h2h.py counts a game that ended, or that a side forfeited, as finished")
+check(not h2h_script.finished({"stop_reason": "crashed", "forfeit_side": None}) and not h2h_script.finished(None)
+      and not h2h_script.finished({"stop_reason": "cost_cap"}),
+      "and plays again one stopped by a failure, or (version 4) by the shared cap")
 print(f"\n{len(fails)} failure(s)")
 sys.exit(1 if fails else 0)

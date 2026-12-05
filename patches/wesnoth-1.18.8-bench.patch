@@ -1,6 +1,6 @@
 diff --git a/data/ai/lua/wesnoth_bench_stage.lua b/data/ai/lua/wesnoth_bench_stage.lua
 new file mode 100644
-index 00000000..29d50516
+index 00000000..c01d55bd
 --- /dev/null
 +++ b/data/ai/lua/wesnoth_bench_stage.lua
 @@ -0,0 +1,657 @@
@@ -46,9 +46,9 @@ index 00000000..29d50516
 +end
 +
 +local function own_units() return wesnoth.units.find_on_map{ side = side_number } end
-+local function find_own_unit(name) return alias.find(own_units(), name) end
-+local function find_visible_unit(name) return alias.find(visible_units(), name) end
-+local function find_recall_unit(name) return alias.find(wesnoth.units.find_on_recall{ side = side_number }, name) end
++local function find_own_unit(name) return alias.find(own_units(), name, side_number) end
++local function find_visible_unit(name) return alias.find(visible_units(), name, side_number) end
++local function find_recall_unit(name) return alias.find(wesnoth.units.find_on_recall{ side = side_number }, name, side_number) end
 +
 +local function attack_list(u)
 +	local out = {}
@@ -103,7 +103,7 @@ index 00000000..29d50516
 +	local cfg = u.__cfg
 +	local here = wesnoth.schedule.get_time_of_day({u.x, u.y}, wesnoth.current.turn)
 +	local r = {
-+		id = alias.of(u), type = u.type, name = tostring(u.name or ""), side = u.side, x = u.x, y = u.y,
++		id = alias.of(u, side_number), type = u.type, name = tostring(u.name or ""), side = u.side, x = u.x, y = u.y,
 +		hp = u.hitpoints, max_hp = u.max_hitpoints, level = u.level,
 +		xp = u.experience, max_xp = u.max_experience, leader = u.canrecruit,
 +		attacks = attack_list(u), traits = trait_names(u), abilities = named_children(cfg, "abilities"),
@@ -237,7 +237,7 @@ index 00000000..29d50516
 +
 +	s.recall_list = {}
 +	for _, u in ipairs(wesnoth.units.find_on_recall{ side = side_number }) do
-+		s.recall_list[#s.recall_list + 1] = { id = alias.of(u), type = u.type, name = tostring(u.name or ""),
++		s.recall_list[#s.recall_list + 1] = { id = alias.of(u, side_number), type = u.type, name = tostring(u.name or ""),
 +			level = u.level, xp = u.experience, max_xp = u.max_experience, traits = trait_names(u),
 +			cost = (u.recall_cost and u.recall_cost >= 0) and u.recall_cost or side.recall_cost }
 +	end
@@ -337,7 +337,7 @@ index 00000000..29d50516
 +	local options = {}
 +	for _, adj in ipairs({ wesnoth.map.get_adjacent_hexes(att.x, att.y) }) do
 +		local enemy = wesnoth.units.get(adj.x or adj[1], adj.y or adj[2])
-+		if enemy and is_enemy_of_agent(enemy.side) and find_visible_unit(alias.peek(enemy) or "") then
++		if enemy and is_enemy_of_agent(enemy.side) and find_visible_unit(alias.peek(enemy, side_number) or "") then
 +			for i in ipairs(att.attacks) do
 +				local a, d = sim(att, i, enemy)
 +				if a then
@@ -575,7 +575,7 @@ index 00000000..29d50516
 +			-- Harness self-test only: ground truth for the fog tests.
 +			local out = {}
 +			for _, u in ipairs(wesnoth.units.find_on_map{}) do
-+				out[#out + 1] = { id = u.id, alias = alias.peek(u), side = u.side, x = u.x, y = u.y,
++				out[#out + 1] = { id = u.id, alias = alias.peek(u, side_number), side = u.side, x = u.x, y = u.y,
 +					visible = #visible_units{ id = u.id } > 0, fogged = is_fogged(u.x, u.y) }
 +			end
 +			local villages = {}
@@ -596,11 +596,11 @@ index 00000000..29d50516
 +			wesnoth.wml_actions.message{ speaker = cmd.speaker or "narrator", message = tostring(cmd.text or "") }
 +			return { ok = true }
 +		elseif kind == "__debug_set_hp" then
-+			local u = wesnoth.units.find_on_map{ id = cmd.id }[1] or alias.find(wesnoth.units.find_on_map{}, cmd.id)
++			local u = wesnoth.units.find_on_map{ id = cmd.id }[1] or alias.find(wesnoth.units.find_on_map{}, cmd.id, side_number)
 +			if u then u.hitpoints = tonumber(cmd.hp) or u.hitpoints end
 +			return { ok = u ~= nil }
 +		elseif kind == "__debug_place" then
-+			local u = wesnoth.units.find_on_map{ id = cmd.id }[1] or alias.find(wesnoth.units.find_on_map{}, cmd.id)
++			local u = wesnoth.units.find_on_map{ id = cmd.id }[1] or alias.find(wesnoth.units.find_on_map{}, cmd.id, side_number)
 +			local x, y = tonumber(cmd.x), tonumber(cmd.y)
 +			if not u or not x or not y or wesnoth.units.get(x, y) then return { ok = false } end
 +			u:to_map(x, y)
@@ -692,10 +692,10 @@ index b5bfd270..32752506 100644
  
 diff --git a/data/lua/wesnoth_bench.lua b/data/lua/wesnoth_bench.lua
 new file mode 100644
-index 00000000..57857ed2
+index 00000000..54591cfa
 --- /dev/null
 +++ b/data/lua/wesnoth_bench.lua
-@@ -0,0 +1,692 @@
+@@ -0,0 +1,699 @@
 +-- Wesnoth Bench hook. Loaded for every scenario from data/core/_main.cfg.
 +-- Does nothing unless the engine was started by the harness (WESNOTH_AGENT_IN/OUT set).
 +--
@@ -770,14 +770,16 @@ index 00000000..57857ed2
 +end
 +
 +-- to: the agent sides whose player sees this line (nil: all of them). With one agent side (a campaign)
-+-- everything goes to the one queue, as before.
++-- everything goes to the one queue, as before. line is the text, or a function giving it for one side
++-- (text that names units: head to head, each side has its own names for them, wesnoth_bench_alias.lua).
 +local function queue_text(line, to)
 +	if baseline() then return end
-+	if spectate_say then spectate_say(line) end
++	local text_for = type(line) == "function" and line or function() return line end
 +	local agents = agent_sides()
-+	if #agents < 2 then return append_queue("wesnoth_bench_msgs", line) end
++	if spectate_say then spectate_say(text_for((to or agents)[1])) end
++	if #agents < 2 then return append_queue("wesnoth_bench_msgs", text_for(agents[1])) end
 +	for _, s in ipairs(to or agents) do
-+		if is_agent_side(s) then append_queue("wesnoth_bench_msgs_" .. s, line) end
++		if is_agent_side(s) then append_queue("wesnoth_bench_msgs_" .. s, text_for(s)) end
 +	end
 +end
 +
@@ -787,9 +789,10 @@ index 00000000..57857ed2
 +	return wml.variables["wesnoth_bench_msgs_" .. side] or ""
 +end
 +
-+local function unit_label(u)
++-- How the player of side `viewer` knows a unit.
++local function unit_label(u, viewer)
 +	local name = tostring(u.name or "")
-+	local a = alias.peek(u) or u.type
++	local a = alias.peek(u, viewer) or u.type
 +	if name ~= "" and name ~= a then return name .. " (" .. a .. ")" end
 +	return a
 +end
@@ -901,31 +904,32 @@ index 00000000..57857ed2
 +		-- The game skips a message whose speaker is not found (it never reaches the player).
 +		return original_message(cfg)
 +	end
-+	local speaker_name
-+	if cfg.caption then
-+		speaker_name = clean(cfg.caption)
-+	elseif speaker == "narrator" then
-+		speaker_name = "Narrator"
-+	else
-+		speaker_name = unit_label(speaker)
++	local function speaker_name(viewer)
++		if cfg.caption then
++			return clean(cfg.caption)
++		elseif speaker == "narrator" then
++			return "Narrator"
++		end
++		return unit_label(speaker, viewer)
 +	end
 +	local text = clean(cfg.message)
++	local function said(viewer) return speaker_name(viewer) .. ": " .. text end
 +
 +	if visible_to_agent and text ~= "" and #labels == 0 then
-+		queue_text(speaker_name .. ": " .. text, to)
++		queue_text(said, to)
 +	end
 +
 +	if #labels > 0 and visible_to_agent and #agent_sides() > 0 then
 +		-- The player whose turn it is answers (in a campaign, the agent; no side: the harness decides).
 +		local chooser = is_agent_side(wesnoth.current.side) and wesnoth.current.side or nil
-+		local reply = notify("choice", { speaker = speaker_name, message = text, options = labels,
++		local reply = notify("choice", { speaker = speaker_name(chooser), message = text, options = labels,
 +			recent = queued_for(chooser), side = chooser or json.null })
 +		local decoded = reply and json.decode(reply) or nil
 +		local idx = decoded and tonumber(decoded.choice) or 1
 +		if idx < 1 or idx > #labels then idx = 1 end
 +		-- The question and the answer stay in the main record.
 +		local told = chooser and { chooser } or to
-+		queue_text(speaker_name .. ": " .. text, told)
++		queue_text(said, told)
 +		queue_text("(choices: " .. table.concat(labels, " / ") .. "; you chose: " .. labels[idx] .. ")", told)
 +		local saved = wesnoth.sync.evaluate_single
 +		wesnoth.sync.evaluate_single = function(...) return { value = idx } end
@@ -1101,10 +1105,12 @@ index 00000000..57857ed2
 +		if not u then return "killed" end
 +		return string.format("HP %d -> %d", before, u.hitpoints)
 +	end
-+	local att_name = att and unit_label(att) or "an enemy"
-+	local def_name = def and unit_label(def) or "your unit"
-+	queue_text(string.format("[enemy turn] %s attacked %s: defender %s, attacker %s.", att_name, def_name,
-+		hp(def, p.def_hp), hp(att, p.att_hp)), p.to)
++	queue_text(function(viewer)
++		local att_name = att and unit_label(att, viewer) or "an enemy"
++		local def_name = def and unit_label(def, viewer) or "your unit"
++		return string.format("[enemy turn] %s attacked %s: defender %s, attacker %s.", att_name, def_name,
++			hp(def, p.def_hp), hp(att, p.att_hp))
++	end, p.to)
 +end }
 +
 +wesnoth.game_events.add{ name = "prestart", priority = 1000, first_time_only = false,
@@ -1132,7 +1138,8 @@ index 00000000..57857ed2
 +		local armies = {}
 +		for _, n in ipairs(agent_sides()) do armies[#armies + 1] = army_snapshot(n) end
 +		notify("scenario_start", { armies = armies, max_turns = wesnoth.scenario.turns,
-+			difficulty = tostring(wesnoth.scenario.difficulty or ""), baseline = wesnoth.agent_baseline() or json.null })
++			difficulty = tostring(wesnoth.scenario.difficulty or ""), baseline = wesnoth.agent_baseline() or json.null,
++			alias = alias.mode() })
 +	end }
 +wesnoth.game_events.add{ name = "preload", priority = 1000, first_time_only = false,
 +	action = take_over_sides }
@@ -1147,7 +1154,7 @@ index 00000000..57857ed2
 +			notify("unit_died", { unit = dead.id, unit_type = dead.type, unit_side = dead.side, level = dead.level,
 +				own = is_agent_side(dead.side), killer_side = killer and killer.side or json.null,
 +				cost = ut and ut.cost or json.null, xp = dead.experience, loyal = has_trait(dead, "loyal"),
-+				named = alias.peek(dead) == dead.id, leader = dead.canrecruit })
++				named = alias.peek(dead, dead.side) == dead.id, leader = dead.canrecruit })
 +		end
 +	end }
 +-- Level-up choices. A human picks what a unit advances into; for an AI side the engine picks at random
@@ -1189,7 +1196,7 @@ index 00000000..57857ed2
 +		if #opts < 2 then return end
 +		local labels = {}
 +		for i, t in ipairs(opts) do labels[i] = advancement_label(u, t) end
-+		local who = unit_label(u)
++		local who = unit_label(u, u.side)       -- told only to the unit's own player
 +		-- The unit's owner chooses, even when it levels up defending on the other player's turn.
 +		local reply = notify("choice", { speaker = "Level up",
 +			message = who .. " has enough experience to advance. Choose what it becomes.",
@@ -1254,7 +1261,7 @@ index 00000000..57857ed2
 +		return set
 +	end
 +	local function record(u, vis)
-+		return { id = u.id, a = alias.peek(u) or json.null, type = u.type, name = tostring(u.name or ""),
++		return { id = u.id, a = alias.peek(u, u.side) or json.null, type = u.type, name = tostring(u.name or ""),
 +			side = u.side, x = u.x, y = u.y, hp = u.hitpoints, mhp = u.max_hitpoints, xp = u.experience,
 +			mxp = u.max_experience, lvl = u.level, leader = u.canrecruit, img = unit_image(u),
 +			cost = (wesnoth.unit_types[u.type] or {}).cost or 0,
@@ -1390,10 +1397,10 @@ index 00000000..57857ed2
 +end
 diff --git a/data/lua/wesnoth_bench_alias.lua b/data/lua/wesnoth_bench_alias.lua
 new file mode 100644
-index 00000000..586622f2
+index 00000000..7bb783dd
 --- /dev/null
 +++ b/data/lua/wesnoth_bench_alias.lua
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,78 @@
 +-- Wesnoth Bench: names the agent sees for units.
 +--
 +-- The engine names generic units "<type>-<N>", where N is a counter shared by every side. A human
@@ -1401,48 +1408,74 @@ index 00000000..586622f2
 +-- sees an alias instead: "<type>#<k>", where k counts units the agent's side has seen, assigned the
 +-- first time the unit is shown and stored on the unit (so it survives saves and carryover). Units
 +-- whose id was set explicitly by the scenario (named heroes) keep that id.
++--
++-- With several agent sides (head to head, WESNOTH_BENCH_ALIAS=per_side, harness version 5 on) each
++-- side has its own sequence and its own name for every unit: "<type>#<letter><k>", where k counts
++-- the units that side has seen and the letter is the side's own (a for side 1, b for side 2), so a
++-- name never stands for two units, even in a mirror matchup. A single shared sequence would leak:
++-- the gap between a side's own new numbers would count the units the other side was shown, which
++-- are mostly its own recruits. Without the switch (campaigns, and replays of earlier head-to-head
++-- games, whose recorded commands use the old names) there is one sequence and the viewer is ignored.
 +
 +local alias = {}
++
++local function per_side() return wesnoth.agent_alias_per_side ~= nil and wesnoth.agent_alias_per_side() end
 +
 +local function is_generic_id(u)
 +	local prefix = u.type .. "-"
 +	return u.id:sub(1, #prefix) == prefix and u.id:sub(#prefix + 1):match("^%d+$") ~= nil
 +end
 +
-+function alias.of(u)
++-- Where a viewer's alias and counter are stored (nil viewer: the agent side whose turn it is).
++local function slot(viewer)
++	if not per_side() then return "wesnoth_bench_alias", "wesnoth_bench_alias_n", "" end
++	viewer = tonumber(viewer) or wesnoth.current.side
++	local mark = (viewer >= 1 and viewer <= 26) and string.char(96 + viewer) or (tostring(viewer) .. "-")
++	return "wesnoth_bench_alias_" .. viewer, "wesnoth_bench_alias_n_" .. viewer, mark
++end
++
++-- The alias `viewer` sees for a unit, assigning one if that side has none for it yet.
++function alias.of(u, viewer)
 +	if not is_generic_id(u) then
 +		return u.id
 +	end
-+	local a = u.variables.wesnoth_bench_alias
++	local key, counter, mark = slot(viewer)
++	local a = u.variables[key]
 +	if a and a ~= "" then
 +		return a
 +	end
-+	local n = (tonumber(wml.variables.wesnoth_bench_alias_n) or 0) + 1
-+	wml.variables.wesnoth_bench_alias_n = n
-+	a = u.type .. "#" .. n
-+	u.variables.wesnoth_bench_alias = a
++	local n = (tonumber(wml.variables[counter]) or 0) + 1
++	wml.variables[counter] = n
++	a = u.type .. "#" .. mark .. n
++	u.variables[key] = a
 +	return a
 +end
 +
-+-- The alias of a unit only if it already has one (never assigns): for text about units the agent
-+-- may not have seen yet.
-+function alias.peek(u)
++-- The alias of a unit only if `viewer` already has one for it (never assigns): for text about units
++-- the agent may not have seen yet.
++function alias.peek(u, viewer)
 +	if not is_generic_id(u) then
 +		return u.id
 +	end
-+	local a = u.variables.wesnoth_bench_alias
++	local a = u.variables[(slot(viewer))]
 +	return (a and a ~= "") and a or nil
 +end
 +
-+-- Find a unit in a list by the name the agent used.
-+function alias.find(units, name)
++-- Find a unit in a list by the name `viewer` used.
++function alias.find(units, name, viewer)
 +	if type(name) ~= "string" then return nil end
 +	for _, u in ipairs(units) do
-+		if alias.peek(u) == name then
++		if alias.peek(u, viewer) == name then
 +			return u
 +		end
 +	end
 +	return nil
++end
++
++-- "per_side" or "shared": reported to the harness, which refuses to play a game whose rules need per-side
++-- names on an engine that does not give them.
++function alias.mode()
++	return per_side() and "per_side" or "shared"
 +end
 +
 +return alias
@@ -1960,7 +1993,7 @@ index 7848964e..9bb34096 100644
  	int intf_select_unit(lua_State *L);
  	int intf_deselect_hex(lua_State *L);
 diff --git a/src/scripting/lua_kernel_base.cpp b/src/scripting/lua_kernel_base.cpp
-index 477fdd4e..db740da8 100644
+index 477fdd4e..bd05c34a 100644
 --- a/src/scripting/lua_kernel_base.cpp
 +++ b/src/scripting/lua_kernel_base.cpp
 @@ -15,6 +15,9 @@
@@ -1973,7 +2006,7 @@ index 477fdd4e..db740da8 100644
  #include "game_config.hpp"
  #include "game_errors.hpp"
  #include "gui/core/gui_definition.hpp" // for remove_single_widget_definition
-@@ -521,6 +524,101 @@ static int intf_ms_since_init(lua_State *L) {
+@@ -521,6 +524,111 @@ static int intf_ms_since_init(lua_State *L) {
  	return 1;
  }
  
@@ -2060,6 +2093,16 @@ index 477fdd4e..db740da8 100644
 +	return 1;
 +}
 +
++static int intf_agent_alias_per_side(lua_State* L)
++{
++	// Head to head (harness version 5 on): each agent side names units in its own sequence, so one player's
++	// numbers say nothing about units only the other has seen. Unset: one shared sequence (campaigns, and
++	// replays of games played before version 5, whose recorded commands use those names).
++	const char* v = std::getenv("WESNOTH_BENCH_ALIAS");
++	lua_pushboolean(L, v && std::string(v) == "per_side");
++	return 1;
++}
++
 +static int intf_agent_baseline(lua_State* L)
 +{
 +	// Name of a built-in AI config to run instead of the external agent (e.g. "ai/ais/ai_default_rca.cfg"), or nil.
@@ -2075,7 +2118,7 @@ index 477fdd4e..db740da8 100644
  static int intf_get_language(lua_State* L)
  {
  	lua_push(L, get_language().localename);
-@@ -815,6 +913,13 @@ lua_kernel_base::lua_kernel_base()
+@@ -815,6 +923,14 @@ lua_kernel_base::lua_kernel_base()
  		{ "version",                  &intf_make_version       },
  		{ "current_version",          &intf_current_version    },
  		{ "print_attributes",         &intf_object_dir         },
@@ -2084,6 +2127,7 @@ index 477fdd4e..db740da8 100644
 +		{ "agent_debug",              &intf_agent_debug        },
 +		{ "agent_baseline",           &intf_agent_baseline     },
 +		{ "agent_spectate",           &intf_agent_spectate     },
++		{ "agent_alias_per_side",     &intf_agent_alias_per_side },
 +		{ "agent_take_story",         &intf_agent_take_story   },
 +		{ "agent_take_labels",        &intf_agent_take_labels  },
  		{ nullptr, nullptr }

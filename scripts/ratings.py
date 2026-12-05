@@ -19,7 +19,9 @@ benchmarks:
   factions      each model's score with each faction, and each faction's score in games that are not mirrors
   protocol      with --suite, the frozen suite's settings and rules, copied into the JSON for the standings page
 Each model also gets one virtual draw against an average opponent, so an unbeaten model has a finite rating.
-Intervals resample whole matches. Matches stopped by API trouble or caps are left out.
+Intervals resample whole matches. Matches stopped by API or harness trouble are left out (they are played again).
+From harness version 5 a side that passes its own cost cap or refuses forfeits: the game counts as its loss
+(the match summary's forfeit_side). Before version 5 the cap was shared, and a game it stopped was left out too.
 """
 import argparse, json, math, random, sys
 from collections import defaultdict
@@ -37,9 +39,13 @@ def versions(spec: str) -> set[int]:
     return set(range(int(lo), int(hi or lo) + 1))
 
 
+FORFEITS_FROM = 5          # the first harness version in which a side can forfeit (wesnoth_bench/h2h.py)
+
+
 def load_matches(store, harness: set[int] | None = None, skipped: list | None = None) -> list[dict]:
     """Finished matches played with a harness version in `harness` (default: 2 and later). Version 1 had the
-    view-leak bug and is never rated. Matches of other versions are counted into `skipped` if given."""
+    view-leak bug and is never rated. Matches of other versions are counted into `skipped` if given.
+    Finished: the game ended in the game, or (version 5 on) one side forfeited it and lost."""
     out = []
     for f in sorted(Path(store).rglob("*.jsonl")):
         try:
@@ -48,9 +54,13 @@ def load_matches(store, harness: set[int] | None = None, skipped: list | None = 
             continue
         start = next((r for r in rows if r.get("type") == "start" and r.get("match")), None)
         s = rows[-1] if rows and rows[-1].get("type") == "summary" else None
-        if not start or not s or s.get("stop_reason") != "exit":
+        if not start or not s:
             continue
         version = start.get("harness") or 1
+        # (an older trace that somehow carried forfeit_side is still read by its own version's rules)
+        forfeit = s.get("forfeit_side") if version >= FORFEITS_FROM else None
+        if s.get("stop_reason") != "exit" and forfeit not in (1, 2):
+            continue
         if version < 2:                         # played with the view-leak bug (wesnoth_bench/h2h.py): not rated
             continue
         if harness is not None and version not in harness:
@@ -58,7 +68,7 @@ def load_matches(store, harness: set[int] | None = None, skipped: list | None = 
                 skipped.append(version)
             continue
         a, b = arm(start["match"]["1"]), arm(start["match"]["2"])
-        w = s.get("winner_side")
+        w = 3 - forfeit if forfeit in (1, 2) else s.get("winner_side")
         sides = s.get("sides") or {}
         replies, cutoffs = {1: 0, 2: 0}, {1: 0, 2: 0}
         for r in rows:
@@ -69,6 +79,7 @@ def load_matches(store, harness: set[int] | None = None, skipped: list | None = 
                 cutoffs[r["side"]] += bool(r.get("truncated") or out_tokens >= 16000)
         out.append({"path": str(f), "side1": a, "side2": b, "map": s.get("map"), "seed": s.get("seed"),
                     "score1": 1.0 if w == 1 else 0.0 if w == 2 else 0.5, "harness": start.get("harness"),
+                    "forfeit": forfeit if forfeit in (1, 2) else None,
                     "factions": s.get("factions") or start.get("factions"),
                     "turns": s.get("turns_played"),
                     "cost1": (sides.get("1") or {}).get("cost_usd") or 0.0, "cost2": (sides.get("2") or {}).get("cost_usd") or 0.0,
@@ -136,6 +147,9 @@ def main():
         return
     rows, pairs, maps, factions, rng = [], [], [], [], random.Random(0)
     print(f"{len(matches)} finished matches")
+    forfeits = [m for m in matches if m.get("forfeit")]
+    if forfeits:
+        print(f"({len(forfeits)} of them forfeited: a side passed its cost cap or refused, and lost)")
     expected = lambda ra, rb: 1 / (1 + 10 ** ((rb - ra) / 400))
     for gi, group in enumerate(groups(matches), start=1):
         ratings, boot, ranks, above = fit(group), defaultdict(list), defaultdict(list), defaultdict(int)
@@ -152,7 +166,7 @@ def main():
         for k, v in ratings.items():
             b = sorted(boot[k])
             ci[k] = (b[int(0.025 * len(b))], b[int(0.975 * len(b)) - 1]) if b else (v, v)
-        per = defaultdict(lambda: {"w": 0, "d": 0, "l": 0, "cost": 0.0, "replies": 0, "cutoffs": 0})
+        per = defaultdict(lambda: {"w": 0, "d": 0, "l": 0, "cost": 0.0, "replies": 0, "cutoffs": 0, "forfeited": 0})
         for m in group:
             for side, me, score in ((1, m["side1"], m["score1"]), (2, m["side2"], 1 - m["score1"])):
                 p = per[me]
@@ -160,6 +174,7 @@ def main():
                 p["cost"] += m.get(f"cost{side}", 0.0)
                 p["replies"] += m.get(f"replies{side}", 0)
                 p["cutoffs"] += m.get(f"cutoffs{side}", 0)
+                p["forfeited"] += m.get("forfeit") == side
         order = sorted(ratings, key=lambda k: -ratings[k])
         print(f"\n  group {gi}: {len(group)} matches (ratings compare only within a group)")
         print(f"  {'rank':>6}  {'model':<28} {'score':>6} {'W-D-L':>9} {'rating':>7} {'95% interval':>13} {'vs avg':>7} {'$/game':>7}")
@@ -172,7 +187,7 @@ def main():
             row = {"model": k, "rank": i, "rank_range": [best, worst], "games": games, "score": score,
                    "rating": ratings[k], "ci": [lo, hi], "vs_average": expected(ratings[k], 1500),
                    "won": p["w"], "drawn": p["d"], "lost": p["l"], "cost_per_game": p["cost"] / games,
-                   "cutoff_share": p["cutoffs"] / p["replies"] if p["replies"] else 0.0,
+                   "cutoff_share": p["cutoffs"] / p["replies"] if p["replies"] else 0.0, "forfeited": p["forfeited"],
                    "group": gi, "group_matches": len(group)}
             rows.append(row)
             rr = f"{best}" if best == worst else f"{best}-{worst}"
@@ -242,6 +257,7 @@ def main():
                                             "not_rated_old": old, "factions": factions, "map_facts": map_facts,
                                             "faction_facts": faction_facts,
                                             "total_cost": sum(m["cost1"] + m["cost2"] for m in matches),
+                                            "forfeits": len(forfeits),
                                             "reps": a.reps, "protocol": protocol}, indent=1))
 
 if __name__ == "__main__":

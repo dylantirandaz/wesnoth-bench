@@ -15,7 +15,7 @@ on:
       dir: {description: "Folder on the runs branch for this set of games (pilot, canonical run)", default: "matches"}
       turns: {description: "Turn limit", default: "30"}
       effort: {description: "Reasoning effort (both)", default: "high"}
-      max_cost: {description: "Dollar cap per match (both sides)", default: "60"}
+      max_cost: {description: "Dollar cap for each side (a side that passes it loses)", default: "30"}
       max_parallel: {description: "Matches played at once", default: "6"}
 
 permissions:

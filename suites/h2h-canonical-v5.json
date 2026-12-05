@@ -1,0 +1,195 @@
+{
+ "name": "h2h-canonical-v5",
+ "harness": 5,
+ "about": "The canonical head-to-head schedule for harness version 5: the same 21 games as h2h-canonical-v4 (every default-era 2p map except Aethermaw, Dark Forecast, Isle of Mists and Thousand Stings Garrison, which are scripted; one seed each; each of the 21 default-era faction matchups on exactly one map, by a fixed shuffle, so every faction fills 7 of the 42 slots). Every pairing of models plays every game here from both seats. Version 5 changes head to head only: each side names units in its own sequence (version 4's shared numbering let a side count the other's recruits out of sight), and each side has its own cost cap, a side that passes it or refuses losing the game. Version 4 results (canon-v4) are a separate pool and are not re-rated.",
+ "turns": 30,
+ "effort": "high",
+ "max_cost_usd_per_side": 30,
+ "frozen": null,
+ "draft": "Not frozen: review, set frozen to the date and harness commit, and approve before any canonical game is played.",
+ "models": [
+  "anthropic/claude-opus-5.5",
+  "google/gemini-4-neon",
+  "openai/gpt-6.2-astra"
+ ],
+ "seats": "every pairing of models plays every game below twice, once from each seat: 21 x 2 x 3 = 126 games",
+ "memory_reset_every_replies": 40,
+ "dir": "canon-v5",
+ "rules": [
+  "No early stopping: all 126 games are played, and results are reported once, at the end.",
+  "Each side has its own cost cap of $30 (scripts/h2h.py --max-cost 30; the most one side spent in a canon-v4 game was $12.23). A side whose spending passes its cap, or that refuses (a provider refusal or content filter), forfeits: the game is recorded as finished and counts as that side's loss (forfeit_side in the match summary). Forfeits are reported with the results.",
+  "A game stopped by a failure that is not a side's own doing (the API unavailable after retries, an API or harness error, a runner failure) is replayed with the same settings and is not rated. A forfeited game is never replayed.",
+  "Ratings: scripts/ratings.py <runs store>/canon-v5 --harness 5 (Bradley-Terry, bootstrapped rank ranges). canon-v4 is rated only with --harness 4 and is not merged with this pool.",
+  "Known limitation, accepted: an in-game choice (a level-up) is asked without the board view, as in every earlier harness version, since it always arrives in the middle of a command."
+ ],
+ "games": [
+  {
+   "map": "multiplayer_Arcanclave_Citadel",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_Basilisk",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Clearing_Gushes",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Loyalists"
+   ]
+  },
+  {
+   "map": "multiplayer_Cynsaun_Battlefield",
+   "seed": 1,
+   "factions": [
+    "Loyalists",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Den_of_Onis",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_elensefar_courtyard",
+   "seed": 1,
+   "factions": [
+    "Knalgan Alliance",
+    "Loyalists"
+   ]
+  },
+  {
+   "map": "multiplayer_Fallenstar_Lake",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Knalgan Alliance"
+   ]
+  },
+  {
+   "map": "multiplayer_Hamlets",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_Hellhole",
+   "seed": 1,
+   "factions": [
+    "Northerners",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Hornshark_Island",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Howling_Ghost_Badlands",
+   "seed": 1,
+   "factions": [
+    "Rebels",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Ruined_Passage",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Ruphus_Isle",
+   "seed": 1,
+   "factions": [
+    "Knalgan Alliance",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Sablestone_Delta",
+   "seed": 1,
+   "factions": [
+    "Knalgan Alliance",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Silverhead_Crossing",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Sullas_Ruins",
+   "seed": 1,
+   "factions": [
+    "Northerners",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Swamp_of_Dread",
+   "seed": 1,
+   "factions": [
+    "Drakes",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_The_Freelands",
+   "seed": 1,
+   "factions": [
+    "Knalgan Alliance",
+    "Knalgan Alliance"
+   ]
+  },
+  {
+   "map": "multiplayer_The_Walls_of_Pyrennis",
+   "seed": 1,
+   "factions": [
+    "Knalgan Alliance",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_Tombs_of_Kesorak",
+   "seed": 1,
+   "factions": [
+    "Rebels",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_Weldyn_Channel",
+   "seed": 1,
+   "factions": [
+    "Undead",
+    "Loyalists"
+   ]
+  }
+ ]
+}

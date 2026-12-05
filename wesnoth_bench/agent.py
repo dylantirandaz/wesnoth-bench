@@ -168,6 +168,7 @@ class Run:
     harness: int | None = None           # the harness version this run started on (None: the current one)
     side_story: dict | None = None       # head to head: each side's own text, by side (else story_buf)
     choosers: dict | None = None         # head to head: side -> (policy, that side's view) for in-game choices
+    aliases: str | None = None           # how the engine says it names units ("shared", "per_side"; None: too old to say)
 
     def spectate(self, record: dict):
         if self.spectate_file is not None:
@@ -215,6 +216,7 @@ def _handle_event(run: Run, m: Message):
                "army_xp": sum(u.get("xp") or 0 for u in army["units"]),
                "own_deaths": 0, "kills": 0, "result": None, "end_turn": None, "report": None}
         run.scenarios.append(rec)
+        run.aliases = r.get("alias")
         run.map_info = None
         run.log(type="scenario_start", **rec)
     elif m.kind == "unit_died":
@@ -579,7 +581,9 @@ class Call:
 # the replies left before the next memory reset (memory_line), so a model can plan around it; views list the side's
 # own villages; the move tool says a short stop still returns ok; head-to-head fixes are listed in h2h.py. Version 4 changes
 # what every model sees, so it is rated apart from 2 and 3 until shown to agree (scripts/ratings.py --harness).
-HARNESS_VERSION = 4
+# 5 (2026-12-05) changes head to head only (listed in h2h.py): each side names units in its own sequence, and each side
+# has its own cost cap, a side that passes it or refuses losing the game. A campaign plays exactly as under version 4.
+HARNESS_VERSION = 5
 DECISION_RULE = ("A decision is one reply from you, however many tools it calls: several commands in one reply use one "
                  "decision. Every view of the game says how many replies you have left before the next clear. ")
 

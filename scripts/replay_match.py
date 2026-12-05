@@ -32,7 +32,9 @@ def main(path, spectate):
         mc = MatchConfig(map=start["map"], factions=tuple(start["factions"]), seed=start["seed"], turns=start["turns"],
                          vision=start.get("vision", "off"), trace_path=out, spectate_path=spectate,
                          max_cost_usd=float("inf"))
-        play_match({1: ReplayPolicy(side_rows(rows, 1)), 2: ReplayPolicy(side_rows(rows, 2))}, mc)
+        # under the rules the game was played with: its commands name units as that harness version did
+        play_match({1: ReplayPolicy(side_rows(rows, 1)), 2: ReplayPolicy(side_rows(rows, 2))}, mc,
+                   harness=start.get("harness") or 1)
         replayed = [json.loads(l) for l in open(out) if l.strip()]
     a, b = events(rows), events(replayed)
     same = a == b
