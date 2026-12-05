@@ -15,6 +15,9 @@ benchmarks:
   matrix        each pairing's score, games played, and what the ratings predict (round-robin crosstables)
   maps          each model's score per map (microRTS reports per map)
   game facts    first-seat score, share of decisive games, average length
+  ahead         per pairing, the share of bootstrap resamples in which the first-named model is rated higher
+  factions      each model's score with each faction, and each faction's score in games that are not mirrors
+  protocol      with --suite, the frozen suite's settings and rules, copied into the JSON for the standings page
 Each model also gets one virtual draw against an average opponent, so an unbeaten model has a finite rating.
 Intervals resample whole matches. Matches stopped by API trouble or caps are left out.
 """
@@ -66,6 +69,7 @@ def load_matches(store, harness: set[int] | None = None, skipped: list | None = 
                 cutoffs[r["side"]] += bool(r.get("truncated") or out_tokens >= 16000)
         out.append({"path": str(f), "side1": a, "side2": b, "map": s.get("map"), "seed": s.get("seed"),
                     "score1": 1.0 if w == 1 else 0.0 if w == 2 else 0.5, "harness": start.get("harness"),
+                    "factions": s.get("factions") or start.get("factions"),
                     "turns": s.get("turns_played"),
                     "cost1": (sides.get("1") or {}).get("cost_usd") or 0.0, "cost2": (sides.get("2") or {}).get("cost_usd") or 0.0,
                     "replies1": replies[1], "replies2": replies[2], "cutoffs1": cutoffs[1], "cutoffs2": cutoffs[2]})
@@ -115,6 +119,7 @@ def main():
     ap.add_argument("--json")
     ap.add_argument("--reps", type=int, default=1000)
     ap.add_argument("--harness", default="2-3", help="harness versions to rate together, e.g. 2-3 or 4 (agent.HARNESS_VERSION)")
+    ap.add_argument("--suite", help="the frozen suite these matches were played under (suites/*.json), for the JSON")
     a = ap.parse_args()
     other = []
     matches = load_matches(a.store, versions(a.harness), other)
@@ -129,14 +134,17 @@ def main():
             Path(a.json).write_text(json.dumps({"matches": 0, "ratings": [], "first_seat_score": None, "not_rated_old": old,
                                                 "harness_pool": a.harness, "other_versions": len(other)}, indent=1))
         return
-    rows, pairs, maps, rng = [], [], [], random.Random(0)
+    rows, pairs, maps, factions, rng = [], [], [], [], random.Random(0)
     print(f"{len(matches)} finished matches")
     expected = lambda ra, rb: 1 / (1 + 10 ** ((rb - ra) / 400))
     for gi, group in enumerate(groups(matches), start=1):
-        ratings, boot, ranks = fit(group), defaultdict(list), defaultdict(list)
+        ratings, boot, ranks, above = fit(group), defaultdict(list), defaultdict(list), defaultdict(int)
         for _ in range(a.reps):
             sample = [group[rng.randrange(len(group))] for _ in group]
             fitted = fit(sample, iters=200)
+            for x, vx in fitted.items():
+                for y, vy in fitted.items():
+                    above[(x, y)] += vx > vy
             for k, v in fitted.items():
                 boot[k].append(v)
                 ranks[k].append(1 + sum(1 for j, w in fitted.items() if j != k and w > v))
@@ -179,12 +187,21 @@ def main():
                 xs = [m["score1"] if m["side1"] == x else 1 - m["score1"] for m in ms]
                 pairs.append({"a": x, "b": y, "games": len(ms), "a_won": sum(1 for v in xs if v == 1),
                               "drawn": sum(1 for v in xs if v == 0.5), "b_won": sum(1 for v in xs if v == 0),
-                              "a_score": sum(xs) / len(xs), "predicted_a": expected(ratings[x], ratings[y]), "group": gi})
+                              "a_score": sum(xs) / len(xs), "predicted_a": expected(ratings[x], ratings[y]),
+                              "a_ahead": above[(x, y)] / a.reps, "group": gi})
         for k in order:
             for mp in sorted({m["map"] for m in group}):
                 xs = [m["score1"] if m["side1"] == k else 1 - m["score1"] for m in group if m["map"] == mp and k in (m["side1"], m["side2"])]
                 if xs:
                     maps.append({"model": k, "map": mp, "games": len(xs), "score": sum(xs) / len(xs), "group": gi})
+            # each model's score with each faction it played
+            per = defaultdict(list)
+            for m in group:
+                for side, me, sc in ((1, m["side1"], m["score1"]), (2, m["side2"], 1 - m["score1"])):
+                    if me == k and m.get("factions"):
+                        per[m["factions"][side - 1]].append(sc)
+            for fac, xs in sorted(per.items()):
+                factions.append({"model": k, "faction": fac, "games": len(xs), "score": sum(xs) / len(xs), "group": gi})
     if pairs:
         print("\n  pairings (first-named model's score, and what the ratings predict)")
         for p in pairs:
@@ -193,6 +210,25 @@ def main():
     seat1 = sum(m["score1"] for m in matches) / len(matches)
     decisive = sum(1 for m in matches if m["score1"] != 0.5) / len(matches)
     turns = [m["turns"] for m in matches if m.get("turns")]
+    # per map: its factions (when one matchup was played there) and the first seat's score
+    map_facts = []
+    for mp in sorted({m["map"] for m in matches}):
+        ms = [m for m in matches if m["map"] == mp]
+        fs = {tuple(m["factions"]) for m in ms if m.get("factions")}
+        map_facts.append({"map": mp, "games": len(ms), "first_seat_score": sum(m["score1"] for m in ms) / len(ms),
+                          "factions": list(fs.pop()) if len(fs) == 1 else None})
+    # each faction's score in games between different factions (a mirror says nothing about the faction)
+    fac_score = defaultdict(list)
+    for m in matches:
+        f = m.get("factions")
+        if f and f[0] != f[1]:
+            fac_score[f[0]].append(m["score1"]); fac_score[f[1]].append(1 - m["score1"])
+    faction_facts = [{"faction": k, "games": len(v), "score": sum(v) / len(v)} for k, v in sorted(fac_score.items())]
+    protocol = None
+    if a.suite:
+        suite = json.loads(Path(a.suite).read_text())
+        protocol = {k: v for k, v in suite.items() if k != "games"}
+        protocol["maps"] = len({g["map"] for g in suite.get("games", [])})
     harness = defaultdict(int)
     for m in matches:
         harness[str(m.get("harness"))] += 1
@@ -203,7 +239,10 @@ def main():
                                             "first_seat_score": seat1, "decisive_share": decisive,
                                             "average_turns": sum(turns) / max(1, len(turns)), "harness": dict(harness),
                                             "harness_pool": a.harness, "other_versions": len(other),
-                                            "not_rated_old": old}, indent=1))
+                                            "not_rated_old": old, "factions": factions, "map_facts": map_facts,
+                                            "faction_facts": faction_facts,
+                                            "total_cost": sum(m["cost1"] + m["cost2"] for m in matches),
+                                            "reps": a.reps, "protocol": protocol}, indent=1))
 
 if __name__ == "__main__":
     main()

@@ -85,31 +85,75 @@ dialog{color:var(--ink);border-radius:0;padding:0;width:min(920px,94vw);max-heig
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #3a3f55}
 dialog header b{font:400 22px var(--title);color:var(--gold)}
-/* standings: one data colour (validated on the dialog navy), identity by label, text in text inks */
-.stand{--data:#d28e05;--grid:#2a3047;--axis:#a9b0bd;--muted:#6b7088;width:min(980px,96vw)}
-.stand header{gap:14px}
+.stand{--data:#d28e05;--grid:#262c42;--axis:#9aa3b5;--muted:#6b7088;--rule:#2b3149;--rule2:#1e2338;--ink2:#c9cdd8;--ink3:#8f97ab;width:min(1180px,97vw);max-height:93vh}
+.stand header{gap:14px;padding:10px 18px}
 .stand header .seg{margin-right:auto}
-.standbody{padding:14px 18px 22px;max-height:calc(86vh - 64px);overflow:auto}
+.standbody{padding:22px 30px 34px;max-height:calc(93vh - 62px);overflow:auto;font-variant-numeric:tabular-nums}
 .standbody h4{font:400 20px var(--title);color:var(--gold);margin:18px 0 4px}
 .standbody h4:first-child{margin-top:0}
-.standbody p.note{color:#a9b0bd;font-size:13px;margin:2px 0 10px;max-width:70ch}
+.standbody p.note{color:var(--ink2);font-size:13px;margin:2px 0 10px;max-width:72ch}
 .standbody svg{display:block;width:100%;height:auto;font:12px Lato,sans-serif}
 .standbody .key{display:flex;gap:18px;color:#cfd3dc;font-size:13px;margin:4px 0 6px;flex-wrap:wrap}
 .standbody .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--data)}
 .standbody .key i.ring{background:none;border:2px solid var(--data);width:8px;height:8px}
-.standbody table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
-.standbody th{color:var(--gold);font-weight:700;text-align:left;border-bottom:1px solid #3a3f55;padding:5px 8px}
-.standbody td{padding:4px 8px;border-bottom:1px solid #222842;color:#dde0e6}
+.standbody table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+.standbody th{color:var(--gold);font-weight:700;text-align:left;border-bottom:1px solid var(--rule);padding:5px 8px}
+.standbody td{padding:4px 8px;border-bottom:1px solid var(--rule2);color:#dde0e6}
 .standbody td.num,.standbody th.num{text-align:right}
 .standbody details{margin-top:8px}
-.standbody summary{cursor:pointer;color:#a9b0bd;font-size:13px}
-.standbody .nodata{color:#a9b0bd;padding:18px 0;margin:0}
+.standbody summary{cursor:pointer;color:var(--ink2);font-size:13px}
+.standbody .nodata{color:var(--ink2);padding:18px 0;margin:0}
 .standbody h4.sub{font-size:17px;margin-top:22px}
-.standbody p.verdict{color:#e8e4da;font-size:14px;margin:4px 0 8px;max-width:76ch;line-height:1.45}
-.standbody .mute{color:#9aa0b4;font-weight:400}
-.standbody table.lb td{padding:6px 8px}
-.standbody table.xt th:first-child{color:#e8e4da;font-weight:400;border-bottom:1px solid #222842}
-.standbody ul.facts{margin:4px 0 0;padding-left:18px;color:#cfd3dc;font-size:13px;line-height:1.6;max-width:76ch}
+.standbody .mute{color:var(--ink3);font-weight:400}
+.standbody a{color:var(--gold);text-decoration:underline;text-decoration-color:rgba(186,172,125,.4);text-underline-offset:3px}
+.standbody a:hover{text-decoration-color:var(--gold)}
+/* the head-to-head report */
+.rep{border-bottom:1px solid var(--rule);padding-bottom:16px;margin-bottom:18px}
+.rep .eyebrow{margin:0 0 6px;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--gilt)}
+.rep h3{margin:0;font:400 34px/1.1 var(--title);color:#efe6c8;text-wrap:balance}
+.rep .lede{margin:8px 0 0;color:#e2e0d8;font-size:15px;line-height:1.5;max-width:80ch}
+.rep .meta{margin:10px 0 0;color:var(--ink3);font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 8px}
+.rep .meta span{color:#4b5270}
+.standbody h4.sec{font:700 11.5px Lato,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--gilt);margin:30px 0 8px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+.standbody p.cap{color:var(--ink3);font-size:12.5px;line-height:1.5;margin:8px 0 0;max-width:86ch}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.standbody table.lb2{margin:0;font-size:14px}
+.lb2 th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:700;border-bottom:1px solid var(--rule);padding:8px 10px;white-space:nowrap;vertical-align:bottom}
+.lb2 td{padding:11px 10px;border-bottom:1px solid var(--rule2);vertical-align:middle;white-space:nowrap}
+.lb2 tbody tr:hover td{background:rgba(255,255,255,.025)}
+.lb2 .rk b{font:900 20px Lato,sans-serif;color:#f3eedf}
+.lb2 .rk small{display:block;font-size:11px;color:var(--ink3);margin-top:1px}
+.lb2 .mdl b{font-weight:700;color:#f3eedf;font-size:15px}
+.lb2 .mdl small{display:block;font-size:11.5px;color:var(--ink3);margin-top:1px}
+.lb2 th.ci,.lb2 td.ci{width:34%;min-width:230px;padding-left:18px;padding-right:18px}
+.lb2 .axis{position:relative;height:14px}
+.lb2 .axis span{position:absolute;transform:translateX(-50%);font-size:11px;letter-spacing:0;text-transform:none;font-weight:400;color:var(--axis)}
+.lb2 .cit{position:relative;height:22px;margin-top:10px}
+.lb2 .cit i{position:absolute;top:-11px;bottom:-11px;width:1px;background:var(--grid)}
+.lb2 .wh{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--data);border-radius:1px}
+.lb2 .wh::before,.lb2 .wh::after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:var(--data);border-radius:1px}
+.lb2 .wh::before{left:-1px}.lb2 .wh::after{right:-1px}
+.lb2 .cit em{position:absolute;top:-13px;transform:translateX(-50%);font-style:normal;font-size:11.5px;font-weight:700;color:#f3eedf}
+.lb2 .pt{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--data);box-shadow:0 0 0 2px #0f1423}
+.standbody table.hmt{margin:0;width:auto;border-collapse:separate;border-spacing:2px}
+.standbody table.hmt.maps{min-width:100%}
+.hmt td.hm{min-width:120px}
+.hmt th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);font-weight:700;border:0;padding:6px 8px;white-space:nowrap;text-align:center}
+.hmt tbody th{text-transform:none;letter-spacing:0;font-size:13px;color:#e2e0d8;font-weight:400;text-align:left;padding-right:14px}
+.hmt td{border:0;text-align:center;padding:7px 8px;color:#f6f2e6;min-width:74px;white-space:nowrap;background:#111729}
+.hmt td b{font-weight:700}
+.hmt td small{color:rgba(246,242,230,.72);margin-left:5px;font-size:11.5px}
+.hmt td.self{background:transparent;color:var(--ink3)}
+.hmt td.fac{background:transparent;text-align:left;color:var(--ink2);font-size:12.5px;min-width:0}
+.hmt.maps td.hm{min-width:64px}
+details.more{margin-top:26px;border-top:1px solid var(--rule)}
+details.more summary{cursor:pointer;list-style:none;padding:12px 0 4px;font:700 11.5px Lato,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--gilt)}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"+";display:inline-block;width:16px;color:var(--ink3)}
+details.more[open] summary::before{content:"\2212"}
+ul.method{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:13.5px;line-height:1.65;max-width:88ch}
+ul.method li{margin-bottom:4px}
+@media(max-width:700px){.stand header{flex-wrap:wrap;padding:8px 10px;gap:8px}.stand header .seg{order:3;flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px}.stand header .seg button{padding:2px 8px;font-size:13px}.standbody{padding:16px 14px 26px;max-height:calc(93vh - 96px)}.rep h3{font-size:26px}}
 .vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
 dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
@@ -890,18 +934,6 @@ function scatter(points, yLabel){
   for (const p of points) g += `<circle cx="${x(p.cost)}" cy="${y(p.y)}" r="6" fill="var(--data)" stroke="#0f1423" stroke-width="2"/><text x="${x(p.cost) + 10}" y="${y(p.y) + 4}" fill="#e8e4da">${esc(p.label)}</text><circle cx="${x(p.cost)}" cy="${y(p.y)}" r="14" fill="transparent" data-tip="${esc(p.tip)}"/>`;
   return g + '</svg>';
 }
-// Ratings with 95% intervals, one row per model (head-to-head).
-function ratingRows(rows){
-  const W = 760, L = 230, R = 24, top = 26, rowH = 32, H = top + rows.length * rowH + 10;
-  const lo = Math.min(...rows.map(r => r.ci[0])) - 40, hi = Math.max(...rows.map(r => r.ci[1])) + 40, x = v => L + (v - lo) / (hi - lo) * (W - L - R);
-  let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Head-to-head ratings with 95% intervals">`;
-  const step = (hi - lo) > 600 ? 200 : 100;
-  for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 8}" y2="${H - 6}" stroke="var(--grid)"/><text x="${x(t)}" y="${top - 12}" fill="var(--axis)" text-anchor="middle">${t}</text>`;
-  rows.forEach((r, i) => { const y = top + i * rowH + rowH / 2;
-    g += `<text x="${L - 12}" y="${y + 4}" fill="#e8e4da" text-anchor="end">${esc(r.model.replace(/ (high|medium|low|xhigh|max)$/, ''))}</text><line x1="${x(r.ci[0])}" x2="${x(r.ci[1])}" y1="${y}" y2="${y}" stroke="var(--data)" stroke-width="2" stroke-linecap="round"/><circle cx="${x(r.rating)}" cy="${y}" r="5.5" fill="var(--data)" stroke="#0f1423" stroke-width="2"/>`;
-    g += `<rect x="${L}" y="${y - rowH / 2}" width="${W - L - R}" height="${rowH}" fill="transparent" data-tip="${esc(`${r.model}\nrating ${Math.round(r.rating)} (95% interval ${Math.round(r.ci[0])}-${Math.round(r.ci[1])})\nwon ${r.won}, drawn ${r.drawn}, lost ${r.lost}`)}"/>`; });
-  return g + '</svg>';
-}
 // One run's failed-command rate across its memory stretches (single series: the title names it).
 function spark(segs){
   const W = 760, H = 120, L = 44, R = 12, T = 10, B = 22, n = Math.max(1, segs.length - 1), top = Math.max(.1, ...segs.map(s => s.fail_rate));
@@ -912,51 +944,76 @@ function spark(segs){
   segs.forEach((s, i) => { g += `<circle cx="${x(i)}" cy="${y(s.fail_rate)}" r="3" fill="var(--data)"/><circle cx="${x(i)}" cy="${y(s.fail_rate)}" r="9" fill="transparent" data-tip="${esc(`stretch ${s.index} (battle ${s.battle}): ${s.decisions} orders\nfailed commands ${pc(s.fail_rate)} of ${s.commands}\nrepeated failing calls ${s.repeat_failures}, forced end turns ${s.forced_end_turns}\nnotes carried in: ${s.notes_chars} characters`)}"/>`; });
   return g + `<text x="${L}" y="${H - 4}" fill="var(--axis)">first stretch</text><text x="${W - R}" y="${H - 4}" fill="var(--axis)" text-anchor="end">last</text></svg>`;
 }
-// Head to head, laid out the way game tournaments and arenas report it: who leads and whether that is settled
-// (rank ranges from resampling), points per game (chess, microRTS), ratings with intervals (LMArena, Kaggle Game Arena),
-// a crosstable of every pairing, and results per map.
+// Head to head, kept to what a reader needs: the verdict and how settled it is, the leaderboard (points per game,
+// Bradley-Terry ratings with 95% intervals, as LMArena and Kaggle Game Arena report them), and who beats whom.
+// Per-map results and the method are folded away; ratings.json carries the rest (factions, seats, odds, cost).
+const LAB = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? 'Anthropic' : /gemini/i.test(m) ? 'Google' : /gpt|openai|o\d/i.test(m) ? 'OpenAI' : /qwen/i.test(m) ? 'Qwen' : '';
+const bare = m => m.replace(/ (high|medium|low|xhigh|max)$/, '');
+const mapName = m => m.replace(/^multiplayer_/, '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+// diverging fill around an even score: gold above 50%, steel blue below, the table's own navy at 50%
+function heat(score){
+  const d = Math.max(-1, Math.min(1, (score - .5) * 2)), a = (0.1 + 0.52 * Math.abs(d)).toFixed(3);
+  return Math.abs(d) < 0.01 ? '' : d > 0 ? `background:rgba(206,146,28,${a})` : `background:rgba(74,112,196,${a})`;
+}
 function h2hView(rt){
-  const short = m => esc(m.replace(/ (high|medium|low|xhigh|max)$/, ''));
-  const rr = r => r.rank_range ? (r.rank_range[0] === r.rank_range[1] ? `${r.rank_range[0]}` : `${r.rank_range[0]}-${r.rank_range[1]}`) : '';
   const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
+  const P = rt.protocol || null, reps = rt.reps || 1000;
   let h = '';
   for (const [gid, g] of Object.entries(byGroup)) {
     const rows = [...g].sort((a, b) => a.rank - b.rank || b.rating - a.rating);
     const pairs = (rt.pairs || []).filter(p => (p.group || 1) == gid), maps = (rt.maps || []).filter(m => (m.group || 1) == gid);
-    const perPair = pairs.length ? Math.min(...pairs.map(p => p.games)) : 0;
-    // the verdict, in words: a model leads only when no other model can be ranked above it
-    const top = rows[0], settled = top.rank_range && top.rank_range[1] === 1;
-    const tied = rows.filter(r => r.rank_range && r.rank_range[0] === 1);
-    let verdict = settled ? `<b>${short(top.model)}</b> leads: it ranks first in 95% of resamples of the matches.`
-      : `<b>Too close to call.</b> ${tied.length === rows.length ? `All ${rows.length} models` : tied.map(r => short(r.model)).join(', ')} could rank first: each does in at least 2.5% of resamples of the matches.`;
-    verdict += ` ${rt.matches} matches so far, ${perPair} or more per pairing; telling apart models 100 rating points apart (a 64% to 36% split) takes about 40 per pairing.`;
-    h += `<h4>Head to head${Object.keys(byGroup).length > 1 ? `, group ${gid}` : ''}</h4><p class="verdict">${verdict}</p>`;
-    h += `<table class="lb"><tr><th class="num">Rank</th><th>Model</th><th class="num" title="Points per game: a win 1, a draw 1/2">Score</th><th class="num">Won-drawn-lost</th><th class="num">Rating</th><th class="num">95% interval</th><th class="num" title="This model's own spend per game">$ per game</th></tr>`
-      + rows.map(r => `<tr><td class="num"><b>${r.rank ?? ''}</b> <span class="mute" title="The ranks this model holds in 95% of resamples of the matches; overlapping ranges are a tie">(${rr(r)})</span></td><td>${short(r.model)}</td><td class="num"><b>${pc(r.score ?? ((r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost)))}</b></td><td class="num">${r.won}-${r.drawn}-${r.lost}</td><td class="num">${Math.round(r.rating)}</td><td class="num">${Math.round(r.ci[0])}-${Math.round(r.ci[1])}</td><td class="num">${r.cost_per_game != null ? money(r.cost_per_game) : '-'}</td></tr>`).join('') + '</table>';
-    h += `<p class="note">Rank in brackets is the range it holds in 95% of resamples of the matches; overlapping ranges are a tie. Score is points per game: a win 1, a draw 1/2, so 50% is even.</p>`;
-    h += `<h4 class="sub">Ratings</h4>` + ratingRows(rows) + `<p class="note">Whiskers are 95% intervals. A 100-point gap means the stronger model is expected to score 64%; 200 points, 76%.</p>`;
-    if (pairs.length) {
-      const cell = (x, y) => { if (x === y) return '<td class="num mute">-</td>';
-        const p = pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x)); if (!p) return '<td class="num mute">not played</td>';
-        const mine = p.a === x, sc = mine ? p.a_score : 1 - p.a_score, pr = mine ? p.predicted_a : 1 - p.predicted_a;
-        const w = mine ? p.a_won : p.b_won, l = mine ? p.b_won : p.a_won;
-        return `<td class="num" data-tip="${esc(`${x.split(' ')[0]} against ${y.split(' ')[0]}\nwon ${w}, drawn ${p.drawn}, lost ${l} in ${p.games} games\nscore ${pc(sc)}; the ratings predict ${pc(pr)}`)}">${sc > .5 ? '<b>' : ''}${pc(sc)}${sc > .5 ? '</b>' : ''} <span class="mute">${w}-${p.drawn}-${l}</span></td>`; };
-      h += `<h4 class="sub">Who beats whom</h4><p class="note">Each row's score against each column, with its won-drawn-lost record. Hover for what the ratings predict.</p>`;
-      h += `<table class="xt"><tr><th></th>${rows.map(c => `<th class="num">vs ${short(c.model).split(' ')[0]}</th>`).join('')}</tr>${rows.map(r => `<tr><th>${short(r.model)}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</table>`;
+    const pair = (x, y) => pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x));
+    const ahead = (x, y) => { const p = pair(x, y); return !p || p.a_ahead == null ? null : p.a === x ? p.a_ahead : 1 - p.a_ahead; };
+    // the verdict, in one line
+    const top = rows[0], second = rows[1], p12 = second ? ahead(top.model, second.model) : null;
+    let title, lede;
+    if (top.rank_range && top.rank_range[1] === 1) { title = `${esc(bare(top.model))} leads`; lede = `First in at least 95% of ${reps.toLocaleString()} resamples of the games.`; }
+    else if (p12 != null) { title = `${esc(bare(top.model))} leads, narrowly`; lede = `Ahead of ${esc(bare(second.model))} in ${pc(p12)} of ${reps.toLocaleString()} resamples of the games, just short of the 95% that would settle it.`; }
+    else { title = 'Too close to call'; lede = 'More than one model ranks first in at least 2.5% of resamples of the games.'; }
+    const meta = [`${rt.matches} games`, rt.map_facts ? `${rt.map_facts.length} maps` : null, rt.harness_pool ? `harness v${esc(rt.harness_pool)}` : null,
+      P && P.frozen ? `protocol frozen ${esc(P.frozen.slice(0, 10))}` : null].filter(Boolean);
+    h += `<div class="rep"><p class="eyebrow">Head to head${P ? ' · canonical run' : ''}${Object.keys(byGroup).length > 1 ? ` · group ${gid}` : ''}</p><h3>${title}</h3><p class="lede">${lede}</p><p class="meta">${meta.join('<span>·</span>')}</p></div>`;
+    // the leaderboard, ratings drawn on one shared scale inside the table
+    const lo = Math.floor((Math.min(...rows.map(r => r.ci[0])) - 30) / 50) * 50, hi = Math.ceil((Math.max(...rows.map(r => r.ci[1])) + 30) / 50) * 50;
+    const X = v => `${((v - lo) / (hi - lo) * 100).toFixed(2)}%`, step = hi - lo > 400 ? 100 : 50;
+    let ticks = '', grid = ''; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) { ticks += `<span style="left:${X(t)}">${t}</span>`; grid += `<i style="left:${X(t)}"></i>`; }
+    const rr = r => !r.rank_range || r.rank_range[0] === r.rank_range[1] ? '' : `${r.rank_range[0]}&ndash;${r.rank_range[1]}`;
+    h += `<div class="tw"><table class="lb2"><thead><tr><th class="num">Rank</th><th>Model</th><th class="num">Score</th><th class="num">W&ndash;D&ndash;L</th><th class="ci"><div class="axis">${ticks}</div></th><th class="num">$ / game</th></tr></thead><tbody>`
+      + rows.map(r => { const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost);
+        return `<tr><td class="num rk"><b>${r.rank}</b>${rr(r) ? `<small title="ranks held in 95% of resamples">${rr(r)}</small>` : ''}</td>`
+          + `<td class="mdl"><b>${esc(bare(r.model))}</b><small>${esc(LAB(r.model))}</small></td>`
+          + `<td class="num"><b>${pc(score)}</b></td><td class="num mute">${r.won}&ndash;${r.drawn}&ndash;${r.lost}</td>`
+          + `<td class="ci" data-tip="${esc(`${bare(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span><em style="left:${X(r.rating)}">${Math.round(r.rating)}</em></div></td>`
+          + `<td class="num mute">${r.cost_per_game != null ? money(r.cost_per_game) : '&ndash;'}</td></tr>`; }).join('')
+      + `</tbody></table></div><p class="cap">Score is points per game: a win 1, a draw &frac12;. The rating bar is a 95% interval; ranges under a rank mean the order is not settled.</p>`;
+    // who beats whom
+    if (pairs.length > 1) {
+      const cell = (x, y) => { if (x === y) return '<td class="hm self"></td>';
+        const p = pair(x, y); if (!p) return '<td class="hm self">&ndash;</td>';
+        const mine = p.a === x, sc = mine ? p.a_score : 1 - p.a_score, w = mine ? p.a_won : p.b_won, l = mine ? p.b_won : p.a_won, ah = ahead(x, y);
+        return `<td class="hm" style="${heat(sc)}" data-tip="${esc(`${bare(x)} against ${bare(y)}: won ${w}, drawn ${p.drawn}, lost ${l}${ah != null ? `\nrated higher in ${pc(ah)} of resamples` : ''}`)}"><b>${pc(sc)}</b><small>${w}&ndash;${p.drawn}&ndash;${l}</small></td>`; };
+      h += `<h4 class="sec">Who beats whom</h4><div class="tw"><table class="hmt"><thead><tr><th></th>${rows.map(c => `<th>vs ${esc(bare(c.model))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${esc(bare(r.model))}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
+    // by map, folded away
     if (maps.length) {
-      const names = [...new Set(maps.map(m => m.map))];
-      h += `<h4 class="sub">By map</h4><p class="note">Each model's score on each map, games in brackets. Same factions everywhere (side 1 Loyalists, side 2 Northerners), seats swapped for every seed.</p>`;
-      h += `<table class="xt"><tr><th></th>${names.map(n => `<th class="num">${esc(n.replace(/^multiplayer_/, '').replace(/_/g, ' '))}</th>`).join('')}</tr>${rows.map(r => `<tr><th>${short(r.model)}</th>${names.map(n => { const m = maps.find(m => m.model === r.model && m.map === n); return m ? `<td class="num">${pc(m.score)} <span class="mute">(${m.games})</span></td>` : '<td class="num mute">-</td>'; }).join('')}</tr>`).join('')}</table>`;
+      const names = [...new Set(maps.map(m => m.map))].sort((a, b) => mapName(a).localeCompare(mapName(b)));
+      const mf = Object.fromEntries((rt.map_facts || []).map(m => [m.map, m])), showF = names.some(nm => mf[nm] && mf[nm].factions);
+      h += `<details class="more"><summary>By map</summary><div class="tw"><table class="hmt maps"><thead><tr><th>Map</th>${showF ? '<th>Factions</th>' : ''}${rows.map(c => `<th>${esc(bare(c.model))}</th>`).join('')}</tr></thead><tbody>`
+        + names.map(nm => `<tr><th>${esc(mapName(nm))}</th>${showF ? `<td class="fac">${mf[nm] && mf[nm].factions ? mf[nm].factions.map(f => esc(f.replace(' Alliance', ''))).join(' v ') : ''}</td>` : ''}`
+          + rows.map(r => { const m = maps.find(m => m.model === r.model && m.map === nm); if (!m) return '<td class="hm self">&ndash;</td>';
+            const pts = m.score * m.games; return `<td class="hm" style="${heat(m.score)}">${pts % 1 ? pts.toFixed(1) : pts}<small>/${m.games}</small></td>`; }).join('') + '</tr>').join('')
+        + `</tbody></table></div><p class="cap">Points out of the games each model played on that map.</p></details>`;
     }
   }
-  const facts = [`The first seat scored ${pc(rt.first_seat_score)} of points (50% means moving first gives no edge).`];
-  if (rt.decisive_share != null) facts.push(`${pc(rt.decisive_share)} of games ended with a leader killed; the rest reached the turn limit as draws.`);
-  if (rt.average_turns) facts.push(`Games lasted ${rt.average_turns.toFixed(1)} turns on average.`);
-  const cut = rt.ratings.filter(r => r.cutoff_share > 0.005);
-  if (cut.length) facts.push(`Replies cut off by the 16,000-token output limit before any move: ${cut.map(r => `${short(r.model)} ${(100 * r.cutoff_share).toFixed(1)}%`).join(', ')}; every other model none.`);
-  if (rt.harness_pool) facts.push(`Rated together: matches played on harness version${rt.harness_pool.includes('-') ? 's' : ''} ${esc(rt.harness_pool)}.${rt.other_versions ? ` ${rt.other_versions} matches from other versions are rated separately until they are shown to agree.` : ''}`);
-  h += `<h4 class="sub">About these games</h4><ul class="facts">${facts.map(f => `<li>${f}</li>`).join('')}</ul>`;
+  // method, folded away
+  const items = [];
+  if (P) items.push(`${P.maps || ''} two-player maps, each with its own faction matchup. Every pair of models plays every map twice, once from each seat. ${P.turns}-turn limit; reasoning effort ${esc(P.effort)}; each side sees only what its units see.`);
+  items.push(`Ratings are Bradley-Terry on the Elo scale. Intervals and rank ranges come from ${reps.toLocaleString()} resamples of whole games.`);
+  const lim = P ? (P.rules || []).find(r => /^Known limitation/i.test(r)) : null;
+  if (lim) items.push(`Known limitation: ${esc(lim.replace(/^Known limitation,? (accepted)?:?\s*/i, ''))}`);
+  const repo = GH ? `https://github.com/${GH[1]}/${GH[2]}` : null;
+  if (repo) items.push(`<a href="${repo}/tree/runs/${P && P.dir ? esc(P.dir) : ''}" target="_blank" rel="noopener">Every game's trace</a> · ${P ? `<a href="${repo}/blob/main/suites/${esc(P.name)}.json" target="_blank" rel="noopener">protocol</a> · ` : ''}<a href="${dataBase()}data/ratings.json" target="_blank" rel="noopener">ratings.json</a>`);
+  h += `<details class="more"><summary>Method</summary><ul class="method">${items.map(i => `<li>${i}</li>`).join('')}</ul></details>`;
   return h;
 }
 function standView(){

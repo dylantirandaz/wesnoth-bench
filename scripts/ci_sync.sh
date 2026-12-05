@@ -57,7 +57,13 @@ standings() {
   mkdir -p runs/spectate/standings
   "$PY" scripts/bench_report.py "$STORE" --json runs/spectate/standings/standings.json >/dev/null 2>&1 || true
   "$PY" scripts/degradation.py "$STORE" --json runs/spectate/standings/degradation.json >/dev/null 2>&1 || true
-  "$PY" scripts/ratings.py "$STORE" --json runs/spectate/standings/ratings.json >/dev/null 2>&1 || true
+  # The published head-to-head standings are the canonical run's (suites/h2h-canonical-v4.json) once it exists.
+  if [ -d "$STORE/canon-v4" ] && [ -f suites/h2h-canonical-v4.json ]; then
+    "$PY" scripts/ratings.py "$STORE/canon-v4" --harness 4 --suite suites/h2h-canonical-v4.json \
+      --json runs/spectate/standings/ratings.json >/dev/null 2>&1 || true
+  else
+    "$PY" scripts/ratings.py "$STORE" --json runs/spectate/standings/ratings.json >/dev/null 2>&1 || true
+  fi
 }
 
 publish() {
