@@ -11,6 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from wesnoth_bench.results import load_store
+from list_runs import difficulty_name
 from wesnoth_bench.stats import (explained, luck_adjusted, paired, power_paired_binary, power_paired_mean, summary,
                                  wilson)
 
@@ -91,7 +92,8 @@ def campaign_section(runs, out):
         won = [r.scenarios_won for r in rs]
         print(f"  {camp.replace('_', ' ')} d{diff}, {arm}: {len(rs)} run(s), battles won mean {st.fmean(won):.1f} "
               f"(worst {min(won)}, best {max(won)}), completed {sum(r.won for r in rs)}, ${st.fmean(r.cost for r in rs):.2f} per run")
-        arms[arm] += [{"campaign": r.campaign, "difficulty": r.difficulty, "seed": r.seed, "battles_won": r.scenarios_won,
+        arms[arm] += [{"campaign": r.campaign, "difficulty": r.difficulty,
+                       "difficulty_name": difficulty_name(r.campaign, r.difficulty), "seed": r.seed, "battles_won": r.scenarios_won,
                        "battles_played": r.scenarios_played, "completed": bool(r.won), "cost": r.cost} for r in rs]
     out["campaign"] = {arm: {"track": "campaign", "runs": rs} for arm, rs in arms.items()}
 
