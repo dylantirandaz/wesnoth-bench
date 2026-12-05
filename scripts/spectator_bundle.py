@@ -72,6 +72,7 @@ UI_COPY = {
     "OldaniaADFStd-Regular.otf": "fonts/OldaniaADFStd-Regular.otf",
     "OldaniaADFStd-Bold.otf": "fonts/OldaniaADFStd-Bold.otf",
 }
+BOARD_CACHE = REPO / "runs" / "spectate" / "boards"     # terrain drawn by the engine, kept between publishes
 TOD_IMAGES = ["dawn", "morning", "afternoon", "dusk", "firstwatch", "secondwatch"]
 
 
@@ -116,6 +117,39 @@ def ui_assets(dst: Path):
             shutil.copyfile(f, dst / f"tod-{t}.png")
     for name in ("frame.png", "frame-thin.png"):       # stitched once by frame(), kept in the repository
         shutil.copyfile(REPO / "viewer" / "ui" / name, dst / name)
+
+
+def render_board(rows, out_dir: Path, cache: Path) -> str | None:
+    """The map's terrain drawn by the game itself (`wesnoth --screenshot`): its transitions, castle walls and
+    multi-hex art, which the per-hex tiles cannot show. Returns the image's name (a hash of the map), or None
+    when the engine cannot draw it, in which case the viewer falls back to tiles. Cached, since a draw takes
+    about 15 seconds."""
+    import hashlib, subprocess, tempfile
+    key = hashlib.sha1("\n".join(rows).encode()).hexdigest()[:16]
+    name = f"{key}.webp"
+    cached = cache / name
+    if not cached.exists():
+        grid = [r.split(" ") for r in rows]
+        bordered = [grid[0]] + grid + [grid[-1]]                   # the border repeats the edge, so edges blend naturally
+        bordered = [[r[0]] + r + [r[-1]] for r in bordered]
+        try:
+            from PIL import Image
+            with tempfile.TemporaryDirectory() as tmp:
+                mp, png = Path(tmp) / "board.map", Path(tmp) / "board.png"
+                mp.write_text("\n".join(", ".join(c.split(" ", 1)[-1] for c in r) for r in bordered) + "\n")
+                binary = next(b for b in (REPO / "wesnoth" / "wesnoth", REPO / "wesnoth" / "build" / "wesnoth") if b.exists())
+                subprocess.run([str(binary), "--data-dir", str(REPO / "wesnoth"), "--userdata-dir", str(Path(tmp) / "ud"),
+                                "--screenshot", str(mp), str(png)], capture_output=True, timeout=180)
+                im = Image.open(png).convert("RGB")
+                w, h = len(grid[0]) * 54 + 18, len(grid) * 72 + 36
+                im = im.crop((27, 36, 27 + w, 36 + h))             # the screenshot shows half the border on each side
+                cache.mkdir(parents=True, exist_ok=True)
+                im.save(cached, "WEBP", quality=82, method=5)
+        except Exception:
+            return None
+    (out_dir / "images" / "boards").mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(cached, out_dir / "images" / "boards" / name)
+    return name
 
 
 def load(path):
@@ -185,7 +219,7 @@ def main(out, specs):
     out = Path(out)
     (out / "data").mkdir(parents=True, exist_ok=True)
     terrain = terrain_table()
-    runs, used_terrain, used_units = [], {}, set()
+    runs, used_terrain, used_units, boards = [], {}, set(), {}
     for spec in specs:
         label, paths = spec.split("=", 1)
         spect, trace = paths.split(":", 1)
@@ -201,6 +235,12 @@ def main(out, specs):
                 summary = {**summary, "metrics": rs["metrics"]}
         start = next(r for r in rows if r["type"] == "start")
         for e in events:
+            if e["ev"] == "turn" and e.get("map"):
+                board = boards.get(tuple(e["map"]))
+                if board is None:
+                    board = boards[tuple(e["map"])] = render_board(e["map"], out, BOARD_CACHE) or ""
+                if board:
+                    e["board"] = f"images/boards/{board}"
             if e["ev"] == "turn":
                 for row in e.get("map", []):
                     for code in row.split(" "):

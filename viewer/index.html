@@ -179,10 +179,17 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 .st .marks{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;color:var(--mute);margin-top:6px}
 .st .marks i{display:inline-block;width:3px;height:12px;vertical-align:-1px}
 /* Title screen: the game's art full-bleed, a text menu in the manner of the big strategy games, the standings on a plaque */
-.title{position:fixed;inset:0;z-index:50;background:#0b0a08;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:20px 40px;padding:max(5vh,24px) max(5vw,18px) max(4vh,16px);color:#ece4d2;overflow:hidden}
-.title .art{position:absolute;inset:-2%;background:center/cover no-repeat;animation:drift 60s ease-in-out infinite alternate}
+.title{position:fixed;inset:0;z-index:50;background:#0b0a08;transition:background-color 1.2s;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:20px 40px;padding:max(5vh,24px) max(5vw,18px) max(4vh,16px);color:#ece4d2;overflow:hidden}
+.title .art{position:absolute;inset:-2%;background:center/cover no-repeat;animation:drift 60s ease-in-out infinite alternate;transition:opacity 1.2s}
+/* the war table: on the title screen the featured game plays on the real board behind the menu */
+body.attract{grid-template-rows:minmax(0,1fr)}
+body.attract .bar,body.attract .side,body.attract .foot,body.attract .score,body.attract .legend,body.attract .tip,body.attract .empty,body.attract .banner{display:none!important}
+body.attract .stage{grid-template-columns:1fr}
+body.attract .map{height:100svh}
+.title.live{background:transparent}
+.title.live .art{opacity:0}
 @keyframes drift{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
-.title::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(5,6,10,.88) 0%,rgba(5,6,10,.6) 30%,rgba(5,6,10,.08) 62%,rgba(5,6,10,.25) 100%),linear-gradient(0deg,rgba(5,6,10,.8) 0%,rgba(5,6,10,0) 40%),radial-gradient(ellipse at 70% 40%,rgba(0,0,0,0) 40%,rgba(0,0,0,.45) 100%);pointer-events:none}
+.title::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(5,6,10,.9) 0%,rgba(5,6,10,.66) 30%,rgba(5,6,10,.1) 62%,rgba(5,6,10,.3) 100%),linear-gradient(0deg,rgba(5,6,10,.8) 0%,rgba(5,6,10,0) 40%),radial-gradient(ellipse at 70% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.55) 100%);pointer-events:none}
 .title>*:not(.art){position:relative;z-index:2}
 .title h1{grid-column:1/-1;margin:0;font:400 clamp(42px,6vw,80px)/1 var(--title);letter-spacing:.01em;color:#e7d6a4;text-shadow:0 3px 3px #000,0 0 30px rgba(0,0,0,.9)}
 .title h1 small{display:block;font:400 clamp(15px,1.3vw,18px)/1.5 Lato,sans-serif;letter-spacing:0;color:#ddd5c4;margin-top:14px;max-width:34em;text-shadow:0 1px 4px #000}
@@ -280,6 +287,7 @@ body.talking .plaque,body.talking .credit{visibility:hidden}
 .end b{font:400 20px var(--title)}.end.victory b{color:var(--good)}.end.defeat b{color:var(--bad)}
 .now{box-shadow:inset 3px 0 0 var(--gilt);padding-left:10px;margin-left:-12px;padding-right:0}
 @media(max-width:760px){.talk .who span{display:block;margin:2px 0 0}.talk img{width:90px}.title{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto;gap:18px}.mi{font-size:25px;padding-left:24px}.mi.first{font-size:34px}.mi.quiet{font-size:19px}.plaque{grid-column:1;grid-row:3;justify-self:stretch;width:auto}.credit{grid-row:4}.talk{grid-template-columns:110px minmax(0,1fr);padding-inline:10px}.talk p{font-size:15px}.talk .box{min-height:170px}.mrow{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);padding:8px 4px;gap:6px}.mrow .ms .crest{display:none}.mrow .ms .lw{width:16px;height:16px}.picklist{padding:4px 8px 14px}}
+@media(max-width:760px){.title::before{background:linear-gradient(0deg,rgba(5,6,10,.85),rgba(5,6,10,.55) 60%,rgba(5,6,10,.7))}}
 @media(max-width:620px){.score .ct{display:none}.score .nm b{font-size:15px;max-width:110px}.score .sd{padding:5px 10px}}
 @media(max-width:900px){.bar{gap:6px 10px;padding-block:6px}.bar .sel{flex-basis:calc(100% - 80px);max-width:none}.where{order:1;flex-basis:100%;gap:4px 12px}.seg,.chk{order:2}.where b{font-size:19px}.seg button{padding:2px 10px}body{overflow:auto;display:block}.stage{grid-template-columns:1fr}.map{height:62svh}.side{border-left:0;border-top:3px solid var(--edge)}.feed,.pane{max-height:none;overflow:visible}.foot{position:sticky;bottom:0;flex-wrap:wrap;z-index:5}.clock{min-width:0;text-align:left}.track{flex-basis:100%;order:5}}
 </style>
@@ -469,6 +477,9 @@ function buildTerrain(){
   scale = W > 2600 || H > 2600 ? 0.5 : 1;
   const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
   const g = c.getContext('2d'); g.scale(scale, scale);
+  // The board as the game draws it (rendered by the engine when the replay was bundled); tiles until it loads
+  const bd = S.board && img(S.board);
+  if (bd && bd.ok) { g.drawImage(bd, 0, 0); terrainCache = c; dirtyFog = true; return; }
   for (let y = 1; y <= h; y++) for (const par of [1, 0]) for (let x = 1; x <= w; x++) {
     if (x % 2 !== par) continue;
     const [px, py] = hexXY(x, y);
@@ -491,7 +502,7 @@ function buildFog(){
 }
 
 // ---- events -> state
-function blank(){ return {units: new Map(), villages: [], tod: null, turn: 0, side: 0, map: null, fog: null, sides: [], scn: null, maxTurns: null, index: 0, result: null, gold: []}; }
+function blank(){ return {units: new Map(), board: null, villages: [], tod: null, turn: 0, side: 0, map: null, fog: null, sides: [], scn: null, maxTurns: null, index: 0, result: null, gold: []}; }
 function apply(e, animate){
   switch (e.ev) {
     case 'scenario':
@@ -502,7 +513,7 @@ function apply(e, animate){
     case 'turn':
       S.units = new Map(e.units.map(u => [u.id, u])); S.villages = e.villages; S.tod = e.tod; S.turn = e.turn; S.side = e.side;
       if (e.gold) S.gold = e.gold;
-      if (e.map) { S.map = e.map.map(r => r.split(' ')); dirtyTerrain = true; }
+      if (e.map) { S.map = e.map.map(r => r.split(' ')); S.board = e.board || null; dirtyTerrain = true; }
       if (e.fog) { S.fog = e.fog; dirtyFog = true; }
       break;
     case 'move': {
@@ -728,13 +739,14 @@ function fit(){
 // Open close in on the model's army, the way a broadcast camera would.
 function frameArmy(){
   if (!S || !S.map) return;
-  const mine = [...S.units.values()].filter(u => (S.sides.find(t => t.side === u.side) || {}).agent);
+  // in a match both sides are models: frame the side to move
+  const mine = [...S.units.values()].filter(u => isMatch() ? u.side === (S.side || 1) : (S.sides.find(t => t.side === u.side) || {}).agent);
   fit();
   if (!mine.length) return;
   const r = cv.getBoundingClientRect();
   const cs = mine.map(u => center(u.x, u.y)), xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
   const w = Math.max(...xs) - Math.min(...xs) + 600, h = Math.max(...ys) - Math.min(...ys) + 500;
-  cam.z = Math.max(cam.z, Math.min(1, r.width / w, r.height / h));
+  cam.z = Math.max(cam.z, Math.min(1, r.width / w, r.height / h), isMatch() ? 0.8 : 0);
   cam.x = (Math.max(...xs) + Math.min(...xs)) / 2; cam.y = (Math.max(...ys) + Math.min(...ys)) / 2;
 }
 const modelName = m => { const s = String(m || 'Model').split('/').pop().replace(/-/g, ' '); return s.replace(/\b([a-z])/g, c => c.toUpperCase()); };
@@ -870,8 +882,8 @@ function frame(now){
       }
       cur++; apply(E[cur], true); changed = true;
     }
-    if (changed) { renderFeed(); renderSide(); hud(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
-    if (cur >= E.length - 1) { if (livePacing) clock = T[cur]; else setPlaying(false); }
+    if (changed) { renderFeed(); renderSide(); hud(); if (titleOpen) watchLine(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
+    if (cur >= E.length - 1) { if (livePacing) clock = T[cur]; else if (titleOpen && attractFrom !== null) { seek(attractFrom); setPlaying(true); } else setPlaying(false); }
   } else clock += 0;
   draw(); drawTimeline();
   requestAnimationFrame(frame);
@@ -938,7 +950,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'v') setView(view === 'model' ? 'full' : 'model');
 });
 addEventListener('resize', () => { resize(); });
-addEventListener('hashchange', () => loadRun(location.hash.slice(1)));
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (!R || R.meta.id !== id) loadRun(id); });
 
 // ---- title screen and Grimdal
 const LINES = [
@@ -1134,10 +1146,32 @@ async function openStandings(){
 $('mStand').onclick = openStandings;
 $('standClose').onclick = () => $('standDlg').close();
 document.querySelectorAll('#standDlg [data-st]').forEach(b => b.onclick = () => { standTab = b.dataset.st; standView(); });
-function closeTitle(){ titleOpen = false; $('title').hidden = true; $('talk').hidden = true; document.body.classList.remove('talking'); resize(); fit(); frameArmy(); setPlaying(true); }
-function openTitle(){ titleOpen = true; setPlaying(false); $('title').hidden = false; }
+function closeTitle(){
+  const wasAttract = document.body.classList.contains('attract');
+  titleOpen = false; $('title').hidden = true; $('talk').hidden = true; document.body.classList.remove('talking', 'attract');
+  resize(); fit();
+  if (wasAttract && R && !livePacing && attractFrom !== null) { const first = E.findIndex(e => e.ev === 'turn'); seek(Math.max(first, 0)); }  // Watch starts the game from its beginning
+  attractFrom = null; frameArmy(); setPlaying(true);
+}
+function openTitle(){ titleOpen = true; $('title').hidden = false; startAttract(true); }
+// The war table: the title screen's backdrop is a game in play, on the real board, the camera on the fighting.
+let attractFrom = null;
+function startAttract(keep){
+  document.body.classList.add('attract'); resize();
+  if (!R || !E.length) return;
+  if (!keep || cur < 0) {
+    const fight = E.findIndex(e => e.ev === 'attack');
+    attractFrom = Math.max(0, fight > 0 ? fight - 40 : E.findIndex(e => e.ev === 'turn'));
+    seek(attractFrom);
+  } else attractFrom = cur;
+  setView('full'); fit(); frameArmy();
+  if (S.map) { const r = cv.getBoundingClientRect(), W = S.map[0].length * HW + 18, H = S.map.length * HH + 36; cam.z = Math.max(cam.z, 1, r.width / W, r.height / H); }   // the board fills the screen
+  setPlaying(true);
+  const ready = () => { if (terrainCache && S.board && imgs[S.board] && imgs[S.board].ok) $('title').classList.add('live'); else if (titleOpen) setTimeout(ready, 300); };
+  ready();
+}
 $('home').onclick = openTitle;
-$('mWatch').onclick = async () => { const f = featured(); if (f && (!R || R.meta.id !== f.id) && !location.hash.slice(1)) await loadRun(f.id); closeTitle(); };
+$('mWatch').onclick = () => { if (R) history.replaceState(null, '', '#' + R.meta.id); closeTitle(); };
 // ---- the replay browser: every game, filtered by pairing; a row shows both commanders, the winner lit
 let pickFilter = 'all';
 function pairKey(r){ return [short(r.sides[1].model), short(r.sides[2].model)].sort().join('|'); }
@@ -1160,7 +1194,7 @@ function pickRow(r){
   return `<button class="mrow" data-id="${esc(r.id)}">${side(1)}<span class="mc">${r.winner_side ? '' : '<b>Draw</b>'}${r.turns_played ? `${r.turns_played} turns` : ''}</span>${side(2)}</button>`;
 }
 $('pickSeg').onclick = e => { const b = e.target.closest('[data-pf]'); if (b) { pickFilter = b.dataset.pf; openPicker(); } };
-$('pickList').onclick = async e => { const b = e.target.closest('[data-id]'); if (!b) return; $('pickDlg').close(); location.hash = b.dataset.id; await loadRun(b.dataset.id); closeTitle(); };
+$('pickList').onclick = async e => { const b = e.target.closest('[data-id]'); if (!b) return; $('pickDlg').close(); history.replaceState(null, '', '#' + b.dataset.id); attractFrom = null; titleOpen = false; await loadRun(b.dataset.id); closeTitle(); };
 $('pickClose').onclick = () => $('pickDlg').close();
 $('mPick').onclick = () => openPicker();
 $('pickBtn').onclick = () => { setPlaying(false); openPicker(); };
@@ -1207,12 +1241,19 @@ function podium(rt){
   setTitleArt();
 }
 $('podium').onclick = () => openStandings();
+// While the title is open, the Watch line follows the game playing behind it.
+function watchLine(){
+  if (!R || !titleOpen) return;
+  const m = R.meta, where = m.kind === 'match' ? `${bare(short(m.sides[1].model))} v ${bare(short(m.sides[2].model))}, ${mapName(m.map)}` : m.label;
+  $('mWatchSub').textContent = `${where}${S && S.turn ? `, turn ${S.turn}` : ''}`;
+}
 function setTitleArt(){
   $('titleArt').style.backgroundImage = `url("${UI}landscape-castle.webp")`;
   $('talkImg').src = `${UI}runemaster.webp`;
   const f = featured();
   $('mWatchT').textContent = f && !f.finished ? 'Watch live' : 'Watch';
   $('mWatchSub').textContent = !f ? '' : f.kind === 'match' ? `${bare(short(f.sides[1].model))} v ${bare(short(f.sides[2].model))}, ${mapName(f.map)}` : f.label;
+  watchLine();
 }
 
 // ---- live: a broadcast delay. A live run opens a few minutes behind the newest data and plays forward,
@@ -1340,6 +1381,7 @@ async function loadRun(id){
   else { const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first); }
   frameArmy(); $('empty').hidden = true;
   setPlaying(!titleOpen);
+  if (titleOpen) startAttract(false);
   liveUi();
   clearInterval(poll); if (!R.meta.finished) poll = setInterval(livePoll, 5000);
 }
