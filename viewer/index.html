@@ -146,7 +146,7 @@ dialog header b{font:400 22px var(--title);color:var(--gold)}
 .grid th.gm .crest{display:block;margin:0 auto 4px}
 .grid th.gm span{display:block;white-space:normal;line-height:1.2;color:#e6dfcc}
 .grid .gcamp th{text-align:left;font-family:var(--title,inherit);font-size:13px;font-weight:700;color:#d9b25a;padding-top:16px;border-bottom:1px solid var(--rule)}
-.grid td.bn{color:#e6dfcc;text-align:left}
+.grid td.bn{color:#e6dfcc;text-align:left;font-size:15px}
 .grid td.gc{text-align:center}
 .grid td.gc svg{display:inline-block;width:17px;height:17px;vertical-align:middle}
 .grid td.gc .w{color:#d9b25a}
@@ -190,7 +190,48 @@ details.more summary::before{content:"+";display:inline-block;width:16px;color:v
 details.more[open] summary::before{content:"\2212"}
 ul.method{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:13.5px;line-height:1.65;max-width:88ch}
 ul.method li{margin-bottom:4px}
-@media(max-width:700px){.stand header{flex-wrap:wrap;padding:8px 10px;gap:8px}.stand header .seg{order:3;flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px}.stand header .seg button{padding:2px 8px;font-size:13px}.standbody{padding:16px 14px 26px;max-height:calc(93vh - 96px)}.rep h3{font-size:26px}}
+/* the roll: standings set like a heraldic register, gold rules on azure, square and sharp */
+.stand{--rule:rgba(196,164,96,.34);--rule2:rgba(196,164,96,.13);--grid:rgba(196,164,96,.14);--axis:#a99d80;--ink3:#a39a86;--data:#d9a53a}
+.stand header{align-items:flex-end;gap:0;padding:16px 28px 0;border-bottom:1px solid var(--rule)}
+.stand header b{font:500 27px/1 var(--title);color:#e7d6a4;padding-bottom:10px;margin-right:34px;letter-spacing:.01em}
+.stand header .seg{display:flex;gap:26px;margin-right:auto}
+.stand header .seg button{border:0;border-image:none;background:none;padding:0 1px 12px;position:relative;font:400 18px/1 var(--title);color:var(--ink3);text-shadow:none}
+.stand header .seg button:hover{color:#e6dcc2}
+.stand header .seg button[aria-pressed=true]{color:#f3e9cc}
+.stand header .seg button[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--gold) 18%,var(--gold) 82%,transparent)}
+.stand header .saw{margin-bottom:10px}
+.standbody{padding:26px 32px 36px}
+.standbody h4.sec{display:flex;align-items:center;gap:12px;font:500 21px/1.1 var(--title);letter-spacing:.01em;text-transform:none;color:#e2cf98;margin:36px 0 12px;padding:0;border:0}
+.standbody h4.sec::before{content:"";flex:none;width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
+.standbody h4.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--rule),transparent)}
+.standbody h4.sec.first{margin-top:2px}
+.lb2 th,.grid thead th,.grid th.bn,.grid tfoot td.bn,.hmt th{font:400 14.5px/1.2 var(--title);letter-spacing:.01em;text-transform:none;color:var(--ink3)}
+.lb2 th{padding:6px 10px 9px}
+.lb2 tbody tr:hover td,.grid tbody tr:hover td{background:rgba(196,164,96,.05)}
+.lb2 .rk b{font:600 21px/1 var(--title);color:var(--gold);letter-spacing:.04em}
+.lb2 .mdl b{font:500 17.5px/1.1 var(--title);color:#f1e7c9}
+.lb2 .wh,.lb2 .wh::before,.lb2 .wh::after{border-radius:0}
+.lb2 .pt{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:0;transform:rotate(45deg);box-shadow:0 0 0 2px #0f1423}
+.lb2 .cit em{font:600 13px var(--title);color:#f1e7c9;top:-15px}
+.hmt tbody th{font:500 16px var(--title);color:#efe4c4}
+.hmt th .crest,.hmt tbody th .crest{display:inline-block;vertical-align:-4px;margin-right:7px}
+.hmt td{background:#111729;outline:1px solid rgba(196,164,96,.10);outline-offset:-1px;font-size:14.5px}
+.hmt td small{font-size:12.5px}
+.hmt td.fac,.hmt td.self{outline:0}
+.hmt thead th:first-child{text-align:left}
+.hmt th.vs .crest{display:block;margin:0 auto 5px}
+.standbody table.lb2 td{font-size:15px}
+.grid th.gm span{font:500 15px/1.15 var(--title);color:#efe4c4}
+.grid .gcamp th{display:table-cell;font:500 17px/1.2 var(--title);color:#e2cf98;padding-top:20px}
+.grid .gcamp th::before{content:"";display:inline-block;width:5px;height:5px;background:var(--gold);transform:rotate(45deg);margin:0 10px 2px 2px;vertical-align:middle}
+.grid tfoot b{font:600 17px var(--title);color:#f1e7c9}
+.grid .gnone{border-radius:0;transform:rotate(45deg);width:4px;height:4px}
+details.more{border-top:1px solid var(--rule)}
+details.more summary{display:flex;align-items:center;gap:12px;font:500 19px var(--title);letter-spacing:.01em;text-transform:none;color:#e2cf98;padding:14px 0 4px}
+details.more summary::before{content:"";width:6px;height:6px;border:1px solid var(--gold);transform:rotate(45deg);margin:0 1px}
+details.more[open] summary::before{content:"";background:var(--gold)}
+.stand .vtip{background:rgba(12,14,24,.97);border:1px solid var(--rule);border-radius:0}
+@media(max-width:700px){.lb2 th:nth-child(4),.lb2 td:nth-child(4),.lb2 th:nth-child(6),.lb2 td:nth-child(6){display:none}.lb2 th.ci,.lb2 td.ci{min-width:0;width:auto;padding-left:8px;padding-right:4px;text-align:right}.lb2 th.ci .axis{display:none}.lb2 th.ci::after{content:'Rating'}.lb2 .cit{height:auto;margin:0}.lb2 .cit i,.lb2 .cit .wh,.lb2 .cit .pt{display:none}.lb2 .cit em{position:static;transform:none;font:600 16px var(--title)}.hmt th.vs span{display:none}.lb2 th,.lb2 td{padding-left:5px;padding-right:5px}.lb2 .mdl b{font-size:15.5px}.lb2 .mdl .crest{margin-right:6px}.lb2 .axis span:nth-child(even){display:none}.hmt td.hm{min-width:58px}.hmt td small{display:none}.hmt tbody th{font-size:14px;white-space:normal}.hmt th{white-space:normal}.stand header{flex-wrap:wrap;padding:12px 14px 0;row-gap:4px}.stand header b{font-size:23px;padding-bottom:6px}.stand header .saw{margin:0 0 6px auto}.stand header .seg{order:3;flex-basis:100%;gap:22px}.stand header .seg button{font-size:16px;padding:6px 1px 10px}.standbody{padding:16px 14px 26px;max-height:calc(93vh - 96px)}.rep h3{font-size:26px}}
 .vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
 dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
@@ -1046,7 +1087,7 @@ function h2hView(rt){
     let ticks = '', grid = ''; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) { ticks += `<span style="left:${X(t)}">${t}</span>`; grid += `<i style="left:${X(t)}"></i>`; }
     h += `<div class="tw"><table class="lb2"><thead><tr><th class="num">Rank</th><th>Model</th><th class="num">Score</th><th class="num">W&ndash;D&ndash;L</th><th class="ci" title="rating, with its 95% interval"><div class="axis">${ticks}</div></th><th class="num">$ / game</th></tr></thead><tbody>`
       + rows.map(r => { const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost);
-        return `<tr><td class="num rk"><b>${r.rank}</b></td>`
+        return `<tr><td class="num rk"><b>${roman(r.rank)}</b></td>`
           + `<td class="mdl">${crest(r.model, 22)}<b>${esc(pretty(r.model))}</b></td>`
           + `<td class="num"><b>${pc(score)}</b></td><td class="num mute">${r.won}&ndash;${r.drawn}&ndash;${r.lost}</td>`
           + `<td class="ci" data-tip="${esc(`${pretty(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span><em style="left:${X(r.rating)}">${Math.round(r.rating)}</em></div></td>`
@@ -1058,7 +1099,7 @@ function h2hView(rt){
         const p = pair(x, y); if (!p) return '<td class="hm self">&ndash;</td>';
         const mine = p.a === x, sc = mine ? p.a_score : 1 - p.a_score, w = mine ? p.a_won : p.b_won, l = mine ? p.b_won : p.a_won, ah = ahead(x, y);
         return `<td class="hm" data-pair="${esc(bare(x))}|${esc(bare(y))}" style="${heat(sc)}" data-tip="${esc(`${pretty(x)} against ${pretty(y)}: won ${w}, drawn ${p.drawn}, lost ${l}${ah != null ? `\nrated higher in ${pc(ah)} of resamples` : ''}\nclick to watch these games`)}"><b>${pc(sc)}</b><small>${w}&ndash;${p.drawn}&ndash;${l}</small></td>`; };
-      h += `<h4 class="sec">Who beats whom</h4><div class="tw"><table class="hmt"><thead><tr><th></th>${rows.map(c => `<th>vs ${esc(pretty(c.model))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${esc(pretty(r.model))}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table></div>`;
+      h += `<h4 class="sec">Who beats whom</h4><div class="tw"><table class="hmt"><thead><tr><th></th>${rows.map(c => `<th class="vs">${crest(c.model, 18)}<span>vs ${esc(pretty(c.model))}</span></th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${crest(r.model, 18)}${esc(pretty(r.model))}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     // by map, folded away
     if (maps.length) {
@@ -1084,6 +1125,7 @@ function h2hView(rt){
 }
 // Other tracks, one table each: battles from a fixed start, and whole campaigns.
 const nameOf = m => pretty(m);
+const roman = n => { let o = ''; for (const [v, r] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { o += r; n -= v; } return o; };
 function winBar(r){
   const X = v => `${(v * 100).toFixed(1)}%`;
   return `<div class="cit">${[0, .25, .5, .75, 1].map(t => `<i style="left:${X(t)}"></i>`).join('')}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.win_rate)}"></span><em style="left:${X(r.win_rate)}">${pc(r.win_rate)}</em></div>`;
