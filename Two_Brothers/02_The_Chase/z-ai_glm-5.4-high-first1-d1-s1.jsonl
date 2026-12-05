@@ -42,3 +42,9 @@
 {"type": "action", "tool": "move", "input": {"unit": "Bowman#8", "x": 11, "y": 46}, "result": "{\"now_at\": [11, 46], \"ok\": true}", "decision": 7}
 {"type": "action", "tool": "move", "input": {"unit": "Bowman#9", "x": 10, "y": 47}, "result": "{\"now_at\": [10, 47], \"ok\": true}", "decision": 7}
 {"type": "action", "tool": "move", "input": {"unit": "Spearman#7", "x": 8, "y": 46}, "result": "{\"now_at\": [8, 46], \"ok\": true}", "decision": 7}
+{"type": "model", "text": "", "calls": [{"name": "attack", "input": {"unit": "Spearman#7", "target": "Elvish Scout#3", "weapon": 2}}, {"name": "end_turn", "input": {}}], "served_by": "z-ai/glm-5.4", "usage": {"input_tokens": 26819, "output_tokens": 36, "cache_read_input_tokens": 20672, "cost_usd": 0.01206824}, "reasoning": "", "decision": 8}
+{"type": "action", "tool": "attack", "input": {"unit": "Spearman#7", "target": "Elvish Scout#3", "weapon": 2}, "result": "{\"error\": \"attack not possible (unit cannot do that from here, has no moves or attacks left, or the target is not reachable)\", \"ok\": false}", "decision": 8}
+{"type": "model", "text": "The javelin is melee-range only from that hex; nothing more to do this turn.", "calls": [{"name": "end_turn", "input": {}}], "served_by": "z-ai/glm-5.4", "usage": {"input_tokens": 28308, "output_tokens": 69, "cache_read_input_tokens": 26816, "cost_usd": 0.00796592}, "reasoning": "The javelin from (8,46) to (8,44) is range... adjacent to (8,45)? Distance 2 \u2014 javelin is range 1 only. So can't reach. End turn.", "decision": 9}
+{"type": "end_turn", "turn": 2, "idle": 0, "units": 7, "decision": 9}
+{"type": "unit_died", "unit": "Horseman-9", "unit_type": "Horseman", "level": 1, "own": true, "turn": 2, "cost": 24, "xp": 3, "loyal": false, "named": false, "leader": false, "unit_side": 1, "killer_side": 2, "decision": 9}
+{"type": "action", "tool": "end_turn", "input": {}, "result": "ok", "decision": 9}
