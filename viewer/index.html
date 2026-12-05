@@ -1,17 +1,17 @@
 <title>The Bench for Wesnoth</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Texturina:opsz,wght@12..72,400;12..72,500;12..72,600&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE occasion, quiet: a broadcast of a match, the game art is the show
    IDEA a spectator client that looks like the game's own: Wesnoth's top bar, sidebar and replay bar around the map
    PICTURE the live Wesnoth map with real tiles and team-coloured sprites, animated move by move
    COLOUR the game's chrome: umber bars with a pale stone edge, navy dialogs with gilt borders, heading gold
-   TYPE Alegreya Sans (a humanist face with calligraphic roots) for text, Oldania ADF Std (its title face) for names and headings
+   TYPE Alegreya Sans (a humanist face with calligraphic roots) for text, Texturina (a textura book hand made legible) for names and headings, Oldania ADF Std for the wordmark
    LAYOUT laptop: top bar, map left, sidebar right 360px, replay bar at the foot; phone: map, replay bar, sidebar
    ART buttons, frames, icons and fonts come from the game (images/ui), set as CSS variables by the script */
 :root{color-scheme:dark;--umber:#403a36;--edge:#a49d91;--deep:#130f0f;--deep2:#1d1815;--navy:#0f1423;--gilt:#b18c50;--gold:#baac7d;
-  --ink:#dddddd;--mute:#a39d91;--line:#3d3631;--cyan:#22b8ec;--good:#7bc47f;--bad:#e2686a;--title:Oldania,Cinzel,Georgia,serif;--ui:'Alegreya Sans',system-ui,sans-serif}
+  --ink:#dddddd;--mute:#a39d91;--line:#3d3631;--cyan:#22b8ec;--good:#7bc47f;--bad:#e2686a;--title:Texturina,Georgia,serif;--mark:Oldania,Texturina,Georgia,serif;--ui:'Alegreya Sans',system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0}
@@ -120,8 +120,6 @@ dialog header b{font:400 22px var(--title);color:var(--gold)}
 .standbody a{color:var(--gold);text-decoration:underline;text-decoration-color:rgba(186,172,125,.4);text-underline-offset:3px}
 .standbody a:hover{text-decoration-color:var(--gold)}
 /* the head-to-head report */
-.rep{margin-bottom:14px}
-.rep h3{margin:0;font:400 34px/1.1 var(--title);color:#efe6c8;text-wrap:balance}
 .standbody h4.sec{font:700 11.5px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--gilt);margin:30px 0 8px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
 .standbody p.cap{color:var(--ink3);font-size:12.5px;line-height:1.5;margin:8px 0 0;max-width:86ch}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -221,7 +219,7 @@ body.attract .map{height:100svh}
 @keyframes drift{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
 .title::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(5,6,10,.9) 0%,rgba(5,6,10,.66) 30%,rgba(5,6,10,.1) 62%,rgba(5,6,10,.3) 100%),linear-gradient(0deg,rgba(5,6,10,.8) 0%,rgba(5,6,10,0) 40%),radial-gradient(ellipse at 70% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.55) 100%);pointer-events:none}
 .title>*:not(.art){position:relative;z-index:2}
-.title h1{grid-column:1/-1;margin:0;font:400 clamp(42px,6vw,80px)/1 var(--title);letter-spacing:.01em;color:#e7d6a4;text-shadow:0 3px 3px #000,0 0 30px rgba(0,0,0,.9)}
+.title h1{grid-column:1/-1;margin:0;font:400 clamp(42px,6vw,80px)/1 var(--mark);letter-spacing:.01em;color:#e7d6a4;text-shadow:0 3px 3px #000,0 0 30px rgba(0,0,0,.9)}
 .title h1 small{display:block;font:400 clamp(15px,1.3vw,18px)/1.5 var(--ui);letter-spacing:0;color:#ddd5c4;margin-top:14px;max-width:34em;text-shadow:0 1px 4px #000}
 .title h1::after{content:"";display:block;width:min(360px,70%);height:1px;margin-top:20px;background:linear-gradient(90deg,rgba(214,184,115,.8),rgba(214,184,115,0))}
 .menu{display:flex;flex-direction:column;gap:2px;align-self:start;margin-top:4px}
@@ -1042,11 +1040,6 @@ function h2hView(rt){
     const pairs = (rt.pairs || []).filter(p => (p.group || 1) == gid), maps = (rt.maps || []).filter(m => (m.group || 1) == gid);
     const pair = (x, y) => pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x));
     const ahead = (x, y) => { const p = pair(x, y); return !p || p.a_ahead == null ? null : p.a === x ? p.a_ahead : 1 - p.a_ahead; };
-    // the verdict, in one line
-    const top = rows[0], second = rows[1], p12 = second ? ahead(top.model, second.model) : null;
-    const title = top.rank_range && top.rank_range[1] === 1 ? `${esc(pretty(top.model))} leads`
-      : p12 != null ? `${esc(pretty(top.model))} leads, narrowly` : 'Too close to call';
-    h += `<div class="rep"><h3>${title}</h3></div>`;
     // the leaderboard, ratings drawn on one shared scale inside the table
     const lo = Math.floor((Math.min(...rows.map(r => r.ci[0])) - 30) / 50) * 50, hi = Math.ceil((Math.max(...rows.map(r => r.ci[1])) + 30) / 50) * 50;
     const X = v => `${((v - lo) / (hi - lo) * 100).toFixed(2)}%`, step = hi - lo > 400 ? 100 : 50;
