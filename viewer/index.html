@@ -372,6 +372,88 @@ details.more[open] summary::before{content:"";background:var(--gold)}
 .standbody .panel>h4.sec{top:-6px}
 @media(max-width:700px){.stand .panel{padding:32px 14px 18px;border-image-width:20px}}
 .stand .vtip{background:rgba(12,14,24,.97);border:1px solid var(--rule);border-radius:0}
+/* the war table: the game's own table boards under everything, a painted field behind the title, notes on parchment pinned to the wood, champions in faction colours, the battles on the campaign maps */
+.stand{background:radial-gradient(125% 105% at 50% 42%,transparent 38%,rgba(12,6,2,.8) 100%),linear-gradient(rgba(24,12,4,.46),rgba(24,12,4,.46)),var(--i-wt-table) center/cover #3b2614}
+.stand::after{inset:6px;border:1px solid rgba(226,190,112,.32);box-shadow:none}
+.stand header{background:linear-gradient(180deg,rgba(14,8,3,.08),rgba(14,8,3,0) 50%,rgba(20,11,4,.86)),var(--i-wt-header) center 50%/cover #3b2614}
+.stand header .seg{margin:22px 0 20px}
+.stand header b span{background:linear-gradient(180deg,#a3302a,#6b1912 58%,#561410);box-shadow:inset 0 1px 0 rgba(255,205,175,.38),inset 0 -2px 5px rgba(0,0,0,.35)}
+.stand header .seg button>span,.stand header .saw>span{background:linear-gradient(180deg,rgba(54,35,20,.96),rgba(28,17,9,.96));color:#dccdaa}
+.stand header .seg button[aria-pressed=true]>span{background:linear-gradient(180deg,#a3302a,#6b1912 58%,#561410);box-shadow:inset 0 1px 0 rgba(255,205,175,.4),inset 0 -2px 4px rgba(0,0,0,.35);color:#fff3da}
+.stand header .seg button svg{opacity:.8}
+.stand .field{border-bottom:0;padding-bottom:6px;margin-bottom:10px;gap:clamp(10px,4vw,56px)}
+.std{width:240px}
+.std .champ{position:relative;width:236px;height:200px;display:flex;align-items:flex-end;justify-content:center;margin-top:-2px}
+.std.first .champ{width:264px;height:252px}
+.std .champ img{display:block;max-width:100%;max-height:100%;object-fit:contain;-webkit-mask:linear-gradient(180deg,#000 72%,transparent 99%);mask:linear-gradient(180deg,#000 72%,transparent 99%);filter:drop-shadow(0 4px 8px rgba(0,0,0,.55))}
+.std::before{top:44px;width:250px;height:250px;margin-left:-125px}
+.std.first::before{top:46px;width:300px;height:300px;margin-left:-150px}
+.std.first::after{top:10px}
+.std .nm{margin-top:-10px;padding:1.5px;background:var(--gilt);clip-path:var(--cart);position:relative;z-index:1;filter:drop-shadow(0 3px 3px rgba(0,0,0,.6))}
+.std .nm span{display:block;padding:5px 22px 6px;background:linear-gradient(180deg,#a3302a,#6b1912 58%,#561410);clip-path:var(--cart);font:500 18px/1.15 var(--title);color:#fff0d0;white-space:nowrap}
+.std.first .nm span{font-size:21px;padding:6px 26px 7px}
+.std .bf{margin-top:8px;font:500 15px/1.2 var(--title);color:#e4cf98;text-shadow:0 1px 2px #000}
+.std .bf b{color:#fff1cf;font-weight:600}
+.stand .panel{position:relative;border:0;border-image:none;outline:0;background:radial-gradient(130% 120% at 50% 45%,transparent 55%,rgba(110,62,18,.34)),var(--i-wt-paper) center/cover #d2bb8c;color:#2b1a0d;
+  --ink:#2b1a0d;--ink2:#3d2a17;--ink3:#6a5034;--rule:rgba(74,42,14,.4);--rule2:rgba(74,42,14,.2);--grid:rgba(74,42,14,.22);--axis:#6a5034;--data:#3a2210;
+  box-shadow:inset 0 0 0 1px rgba(255,244,214,.25),0 0 0 1px rgba(52,30,10,.55),0 3px 5px rgba(0,0,0,.4),0 18px 28px -10px rgba(0,0,0,.8);padding:38px 24px 22px}
+.stand .panel::before,.stand .panel::after{content:"";position:absolute;top:9px;width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1c0,#c9a24f 40%,#6e5020 80%);box-shadow:0 2px 2px rgba(0,0,0,.5)}
+.stand .panel::before{left:9px}.stand .panel::after{right:9px}
+.standbody .panel>h4.sec{top:0}
+.standbody .panel>h4.sec span{background:linear-gradient(180deg,#a3302a,#6b1912 58%,#561410);box-shadow:inset 0 1px 0 rgba(255,205,175,.38);color:#fff0d0}
+.stand .panel .ladder th,.stand .panel .hmt tbody th{color:#2b1a0d}
+.stand .panel .hmt thead th{color:#6a5034}
+.stand .panel .ladder .pt{background:#a3302a;box-shadow:0 0 0 2px #e4d2a6}
+.stand .panel .ladder tbody tr:nth-child(even) th,.stand .panel .ladder tbody tr:nth-child(even) td{background:rgba(90,55,20,.07)}
+.stand .panel .hmt td{background-color:rgba(110,70,30,.08);box-shadow:inset 0 0 0 1px rgba(74,42,14,.3);color:#24150a}
+.stand .panel .hmt td small{color:rgba(36,21,10,.72)}
+.stand .panel .hmt td.self{background:rgba(74,42,14,.05);box-shadow:none}
+.stand .panel .hmt td.hm:hover{box-shadow:inset 0 0 0 2px rgba(60,30,8,.75)}
+.stand .roll thead th{background-color:#26170c}
+.stand .vtip{background:rgba(32,20,11,.97)}
+.trail{margin:0 0 30px}
+.trail .ctabs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 10px;margin:0 0 16px}
+.trail .ctabs button{padding:1.5px;border:0;border-image:none;background:var(--gilt);clip-path:var(--oct);cursor:pointer;min-height:0}
+.trail .ctabs button>span{display:block;padding:7px 14px;background:linear-gradient(180deg,rgba(54,35,20,.96),rgba(28,17,9,.96));clip-path:var(--oct);font:500 15.5px/1 var(--title);color:#dccdaa}
+.trail .ctabs button:hover>span{color:#f3e7c8}
+.trail .ctabs button[aria-pressed=true]>span{background:linear-gradient(180deg,#a3302a,#6b1912 58%,#561410);color:#fff3da}
+.trail .sheet{position:relative;max-width:900px;margin:0 auto;aspect-ratio:4/3;overflow:hidden;container-type:inline-size}
+.trail .sheet>img{position:absolute;max-width:none;height:auto;display:block;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45)) drop-shadow(0 14px 18px rgba(0,0,0,.6))}
+.trail .sheet>svg{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
+.trail .spot{position:absolute;width:0;height:0;--g:40px;--r:17px}
+.trail .seal{position:absolute;top:calc(var(--oy) * var(--g));left:calc(var(--ox) * var(--g));width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;display:flex;align-items:baseline;justify-content:center;padding-top:9px;box-sizing:border-box;
+  background:radial-gradient(circle at 38% 32%,#cc4a3d,#8e1f17 55%,#5c110c);box-shadow:inset 0 0 0 2px rgba(255,220,180,.22),0 2px 0 #3d0a07,0 4px 8px rgba(0,0,0,.55);font:600 15px/1 var(--title);color:#fff0d6;cursor:default}
+.trail .seal i{font-style:normal;font-size:10px;opacity:.8}
+.trail .seal.none{background:radial-gradient(circle at 38% 32%,#5a5048,#2c241e 55%,#18120e);box-shadow:inset 0 0 0 2px rgba(255,220,180,.12),0 2px 0 #0c0806,0 4px 8px rgba(0,0,0,.55)}
+.trail .pips{position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:2px 3px;background:rgba(243,231,198,.9);border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.trail .pips i{width:6px;height:6px;border-radius:50%;background:var(--c);box-shadow:0 0 0 .5px rgba(0,0,0,.5)}
+.trail .pips i.no{background:none;box-shadow:inset 0 0 0 1px rgba(60,35,15,.5)}
+.trail .lbl{position:absolute;top:0;transform:translateY(-50%);left:calc(var(--h) * var(--g) + var(--r) + 6px);width:max-content;max-width:44cqw;padding:2px 7px 3px;background:rgba(245,234,206,.93);box-shadow:0 0 0 1px rgba(70,40,15,.45),0 2px 4px rgba(0,0,0,.35);font:500 14.5px/1.15 var(--title);color:#2b170a;pointer-events:none}
+.trail .lbl[data-side=west]{left:auto;right:calc(var(--h) * var(--g) + var(--r) + 6px);text-align:right}
+.trail .lbl[data-side=north]{left:0;top:calc(-1 * var(--r) - 5px);transform:translate(-50%,-100%);text-align:center}
+.trail .lbl[data-side=south]{left:0;top:calc(var(--r) + 16px);transform:translate(-50%,0);text-align:center}
+.trail .lbl[data-side=ne],.trail .lbl[data-side=se]{left:calc(var(--r) - 3px);transform:translate(0,-100%);top:calc(-1 * var(--r) + 2px)}
+.trail .lbl[data-side=nw],.trail .lbl[data-side=sw]{left:auto;right:calc(var(--r) - 3px);transform:translate(0,-100%);top:calc(-1 * var(--r) + 2px);text-align:right}
+.trail .lbl[data-side=se],.trail .lbl[data-side=sw]{transform:none;top:calc(var(--r) + 14px)}
+.trail .lbl span{display:block}
+.trail .tcap{text-align:center;color:#d9c9a6;font-size:13.5px;margin:12px 0 0}
+.trail .tkey{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:8px 0 0;font-size:13px;color:#e6dccb}
+.trail .tkey span{display:inline-flex;align-items:center;gap:6px}.trail .tkey i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+@media(max-width:700px){
+  .std .champ{width:100%;max-width:112px;height:124px}.std.first .champ{max-width:132px;height:154px}
+  .std::before{top:28px;width:140px;height:140px;margin-left:-70px}.std.first::before{top:30px;width:170px;height:170px;margin-left:-85px}
+  .std .nm{margin-top:-8px}.std .nm span{font-size:13.5px;padding:4px 13px 5px}.std.first .nm span{font-size:15px;padding:4px 15px 5px}
+  .std .bf{font-size:12px;margin-top:6px}
+  .stand header .seg{margin:14px 0 14px}
+  .stand .panel{padding:34px 12px 14px}
+  .trail .spot{--g:27px;--r:11px}
+  .trail .seal{width:22px;height:22px;margin:-11px 0 0 -11px;padding-top:6px;font-size:10.5px}.trail .seal i{font-size:7.5px}
+  .trail .pips{gap:1px;padding:1.5px 2px;top:calc(100% + 2px)}.trail .pips i{width:4px;height:4px}
+  .trail .lbl{font-size:11px;padding:1px 4px 2px}
+  .std .nm,.std .nm span{background:none;clip-path:none;filter:none;padding:0}.std .nm{margin-top:-4px}.std .nm span,.std.first .nm span{padding:0;white-space:normal;font-size:14.5px;color:#f3e8c8;text-shadow:0 1px 2px #000,0 0 6px #000}
+  .std .bf .w{display:none}.std{width:auto}
+  .trail .ctabs{gap:6px}.trail .ctabs button>span{font-size:13px;padding:6px 9px}
+}
 .vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
 dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
@@ -601,6 +683,7 @@ const UI = (document.querySelector('meta[name="wesnoth-ui"]') || {}).content || 
   for (const n of ['button', 'button-active', 'button-pressed', 'tab', 'tab-active', 'tab-pressed', 'square', 'square-active',
                    'square-pressed', 'frame', 'frame-thin', 'dialog-bg', 'check', 'check-on'])
     root.setProperty(`--i-${n}`, `url("${UI}${n}.png")`);
+  for (const n of ['wt-table', 'wt-paper', 'wt-header']) root.setProperty(`--i-${n}`, `url("${UI}${n}.webp")`);
   const face = document.createElement('style');
   face.textContent = `@font-face{font-family:Oldania;src:url("${UI}OldaniaADFStd-Regular.otf") format("opentype");font-display:swap}`;
   document.head.appendChild(face);
@@ -1221,8 +1304,23 @@ const bare = m => m.replace(/ (high|medium|low|xhigh|max)$/, '');
 const mapName = m => m.replace(/^multiplayer_/, '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
 // diverging fill around an even score: gold above 50%, steel blue below, the table's own navy at 50%
 function heat(score){
-  const d = Math.max(-1, Math.min(1, (score - .5) * 2)), a = (0.1 + 0.52 * Math.abs(d)).toFixed(3);
-  return Math.abs(d) < 0.01 ? '' : d > 0 ? `background:rgba(206,146,28,${a})` : `background:rgba(74,112,196,${a})`;
+  const d = Math.max(-1, Math.min(1, (score - .5) * 2)), a = (0.12 + 0.56 * Math.abs(d)).toFixed(3);
+  return Math.abs(d) < 0.01 ? '' : d > 0 ? `background:rgba(184,116,18,${a})` : `background:rgba(46,86,178,${a})`;
+}
+// Each model's champion: the faction it scored best with, ties going to the faction it lifted most above that
+// faction's overall average. The portraits are the game's own.
+const CHAMP = {Drakes: 'drakes', Northerners: 'northerners', Undead: 'undead', 'Knalgan Alliance': 'knalgan', Loyalists: 'loyalists', Rebels: 'rebels'};
+const facName = f => f.replace(' Alliance', '');
+function bestFaction(rt, m){
+  const avg = Object.fromEntries((rt.faction_facts || []).map(f => [f.faction, f.score])), lift = f => f.score - (avg[f.faction] ?? .5);
+  return (rt.factions || []).filter(f => f.model === m && f.games && CHAMP[f.faction])
+    .reduce((a, f) => !a || f.score > a.score + 1e-9 || (Math.abs(f.score - a.score) <= 1e-9 && lift(f) > lift(a)) ? f : a, null);
+}
+function champ(rt, m, w){
+  const bf = bestFaction(rt, m); if (!bf) return {art: standard(m, w), cap: ''};
+  const all = (rt.factions || []).filter(f => f.model === m && f.games).sort((a, b) => b.score - a.score).map(f => `as ${facName(f.faction)}: ${pc(f.score)} of points`).join('\n');
+  return {art: `<div class="champ" data-tip="${esc(`${pretty(m)}\n${all}`)}"><img src="${UI}champ-${CHAMP[bf.faction]}.webp" alt="${esc(facName(bf.faction))} champion"></div>`,
+          cap: `<span class="bf"><span class="w">Best as </span><b>${esc(facName(bf.faction))}</b> · ${pc(bf.score)}</span>`};
 }
 function h2hView(rt){
   const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
@@ -1239,8 +1337,9 @@ function h2hView(rt){
     let ticks = '', grid = ''; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) { ticks += `<span style="left:${X(t)}">${t}</span>`; grid += `<i style="left:${X(t)}"></i>`; }
     const order = rows.length === 3 ? [rows[1], rows[0], rows[2]] : rows;
     h += `<div class="field">${order.map(r => { const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost), i = r.rank - 1;
-      return `<div class="std${r.rank === 1 ? ' first' : ''}" style="--c:${MODEL_COLOR(r.model)}"><span class="lr" style="${i < 3 ? `background-image:url('${UI}${LAUREL[i]}')` : ''}">${roman(r.rank)}</span>${standard(r.model, 74)}`
-        + `<b class="nm">${esc(pretty(r.model))}</b><span class="rt">${Math.round(r.rating)}</span><span class="ri">${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}</span>`
+      const ch = champ(rt, r.model, 74);
+      return `<div class="std${r.rank === 1 ? ' first' : ''}" style="--c:${MODEL_COLOR(r.model)}"><span class="lr" style="${i < 3 ? `background-image:url('${UI}${LAUREL[i]}')` : ''}">${roman(r.rank)}</span>${ch.art}`
+        + `<b class="nm"><span>${esc(pretty(r.model))}</span></b>${ch.cap}<span class="rt">${Math.round(r.rating)}</span><span class="ri">${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}</span>`
         + `<span class="wdl"><em>${r.won}</em> won <em>${r.drawn}</em> drawn <em>${r.lost}</em> lost</span><span class="sc">${pc(score)} of points${r.cost_per_game != null ? ` · ${money(r.cost_per_game)} a game` : ''}</span></div>`; }).join('')}</div>`;
     const ladder = `<table class="ladder"><thead><tr><th></th><th class="ci"><div class="axis">${ticks}</div></th></tr></thead><tbody>`
       + rows.map(r => `<tr><th>${crest(r.model, 18)}<span>${esc(pretty(r.model))}</span></th><td class="ci" data-tip="${esc(`${pretty(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span></div></td></tr>`).join('')
@@ -1285,6 +1384,85 @@ const CROSS = '<svg class="l" viewBox="0 0 16 16" aria-hidden="true"><path d="M4
 // Other tracks as one roll: a column per model under its banner, the battles, then the campaign runs.
 const bname = item => item.split('/')[1].replace(/^\d+[a-z]?_/, '').replace(/_/g, ' ');
 const cname = c => c.replace(/_/g, ' ').replace(/(?!^)\b(To|The|Of|A)\b/g, w => w.toLowerCase());
+// The battle track on the campaigns' own maps: each battle where the game's journey marks it, a seal counting the models
+// that won it, a pip per model in its colour. Positions are the campaign files' JOURNEY markers on the 1280x960 maps.
+const TRAIL_MAP = {Heir_To_The_Throne: 'httt', The_South_Guard: 'tsg', Two_Brothers: 'tb', Liberty: 'liberty', Dead_Water: 'dw'};
+const TRAIL_AT = {
+  'Dead_Water/01_Invasion': [593, 740],
+  'Dead_Water/02_Flight': [593, 740],
+  'Heir_To_The_Throne/01_The_Elves_Besieged': [255, 759],
+  'Heir_To_The_Throne/02_Blackwater_Port': [221, 687],
+  'Heir_To_The_Throne/03_The_Isle_of_Alduin': [200, 622],
+  'Heir_To_The_Throne/04_The_Bay_of_Pearls': [280, 593],
+  'Heir_To_The_Throne/05a_Muff_Malals_Peninsula': [295, 499],
+  'Heir_To_The_Throne/05b_Isle_of_the_Damned': [177, 468],
+  'Liberty/01_The_Raid': [576, 229],
+  'Liberty/02_Civil_Disobedience': [576, 229],
+  'Liberty/03_A_Strategy_of_Hope': [538, 206],
+  'The_South_Guard/01_Born_to_the_Banner': [716, 319],
+  'The_South_Guard/02_Proven_by_the_Sword': [697, 376],
+  'The_South_Guard/03_A_Desperate_Errand': [538, 356],
+  'The_South_Guard/04_Vale_of_Tears': [454, 461],
+  'The_South_Guard/07a_Return_to_Kerlath': [640, 510],
+  'Two_Brothers/01_Rooting_Out_a_Mage': [722, 662],
+  'Two_Brothers/02_The_Chase': [744, 583],
+  'Two_Brothers/03_Guarded_Castle': [910, 538],
+  'Two_Brothers/04_Return_to_the_Village': [722, 662]
+};
+let trailCamp = null;
+function trailView(battle, arms){
+  const spotOf = it => TRAIL_AT[it.split('/').slice(0, 2).join('/')];
+  const items = [...new Set(arms.flatMap(a => Object.keys((battle[a] || {}).per_battle || {})))].filter(spotOf).sort();
+  const byCamp = {}; for (const it of items) (byCamp[it.split('/')[0]] ||= []).push(it);
+  const camps = Object.keys(byCamp).filter(c => TRAIL_MAP[c]).sort((x, y) => byCamp[y].length - byCamp[x].length || x.localeCompare(y));
+  if (!camps.length) return '';
+  if (!camps.includes(trailCamp)) trailCamp = camps[0];
+  const list = byCamp[trailCamp], pts = list.map(spotOf);
+  // battles fought on the same spot share it
+  const spots = []; for (const it of list) { const p = spotOf(it), s = spots.find(s => s.p[0] === p[0] && s.p[1] === p[1]); s ? s.its.push(it) : spots.push({p, its: [it]}); }
+  // the view: the whole map where the seals have room, closer in where they crowd, never past the map's own size
+  const sw = Math.min(900, Math.max(280, ($('standBody').clientWidth || 900) - 60)), room = sw < 560 ? 34 : 58;
+  let gap = Infinity; for (const s of spots) for (const o of spots) if (o !== s) gap = Math.min(gap, Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]));
+  const scale = Math.min(sw < 560 ? .8 : 1.15, Math.max(room / gap, sw / 1280, .5));
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const cw = Math.min(1280, Math.max(sw / scale, Math.max(...xs) - Math.min(...xs) + 240, (Math.max(...ys) - Math.min(...ys) + 200) * 4 / 3)), ch = cw * 3 / 4;
+  const x0 = Math.max(0, Math.min(1280 - cw, cx - cw / 2)), y0 = Math.max(0, Math.min(960 - ch, cy - ch / 2));
+  const P = (v, o, s) => `${((v - o) / s * 100).toFixed(3)}%`;
+  let wonAll = 0, playedAll = 0;
+  const html = spots.map(s => {
+    // a second battle on a spot sits beside the first, on the side away from the nearest other spot
+    const near = spots.filter(o => o !== s).sort((o, q) => Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) - Math.hypot(q.p[0] - s.p[0], q.p[1] - s.p[1]))[0];
+    let ux = 1, uy = 0; if (near) { const dx = s.p[0] - near.p[0], dy = s.p[1] - near.p[1], d = Math.hypot(dx, dy) || 1; ux = dx / d; uy = dy / d; }
+    if (Math.abs(ux) < .5) { ux = Math.sign(ux || 1); uy = 0; }
+    const seals = s.its.map((it, k) => {
+      const res = arms.map(a => ({a, b: ((battle[a] || {}).per_battle || {})[it]})).filter(r => r.b && r.b.played);
+      const won = res.filter(r => r.b.won); wonAll += won.length; playedAll += res.length;
+      const tip = `${bname(it)}\n${won.length} of ${res.length} won${won.length ? `\nwon: ${won.map(r => nameOf(r.a)).join(', ')}` : ''}${won.length < res.length ? `\nlost: ${res.filter(r => !r.b.won).map(r => nameOf(r.a)).join(', ')}` : ''}`;
+      return `<span class="seal${won.length ? '' : ' none'}" style="--ox:${(k * ux).toFixed(2)};--oy:${(k * uy).toFixed(2)}" data-tip="${esc(tip)}">${won.length}<i>/${res.length}</i><span class="pips">${arms.map(a => { const b = ((battle[a] || {}).per_battle || {})[it]; return `<i${b && b.won ? '' : ' class="no"'} style="--c:${MODEL_COLOR(a)}"></i>`; }).join('')}</span></span>`;
+    }).join('');
+    return `<div class="spot" style="left:${P(s.p[0], x0, cw)};top:${P(s.p[1], y0, ch)};--h:${s.its.length - 1}">${seals}<div class="lbl">${s.its.map(it => `<span>${esc(bname(it))}</span>`).join('')}</div></div>`;
+  }).join('');
+  const path = pts.filter((p, i) => !i || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]).map((p, i) => `${i ? 'L' : 'M'}${p[0]} ${p[1]}`).join(' ');
+  return `<section class="trail"><div class="ctabs">${camps.map(c => `<button data-camp="${c}" aria-pressed="${c === trailCamp}"><span>${esc(cname(c))}</span></button>`).join('')}</div>`
+    + `<div class="sheet"><img src="${UI}map-${TRAIL_MAP[trailCamp]}.webp" alt="Map of ${esc(cname(trailCamp))}" style="width:${(1280 / cw * 100).toFixed(3)}%;left:${P(0, x0, cw)};top:${P(0, y0, ch)}">`
+    + `<svg viewBox="${x0} ${y0} ${cw} ${ch}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}" fill="none" stroke="#7a1a12" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="0 10" stroke-opacity=".9" vector-effect="non-scaling-stroke"/></svg>${html}</div>`
+    + `<p class="tcap">${list.length} battle${list.length > 1 ? 's' : ''} · ${wonAll} of ${playedAll} won · hover a seal for who won</p>`
+    + `<div class="tkey">${arms.filter(a => battle[a]).map(a => `<span><i style="--c:${MODEL_COLOR(a)}"></i>${esc(nameOf(a))}</span>`).join('')}</div></section>`;
+}
+// Each battle's name goes where it stays on the sheet and covers the least of the seals, pip rows and names placed
+// before it: right, left, above, below, then the corners, the first clear side winning.
+function placeLabels(){
+  const sheet = document.querySelector('#standBody .trail .sheet'); if (!sheet || !sheet.offsetWidth) return;
+  const box = sheet.getBoundingClientRect(), taken = [...sheet.querySelectorAll('.seal,.pips')].map(n => n.getBoundingClientRect());
+  const over = (r, t) => Math.max(0, Math.min(r.right, t.right + 2) - Math.max(r.left, t.left - 2)) * Math.max(0, Math.min(r.bottom, t.bottom + 2) - Math.max(r.top, t.top - 2));
+  const cost = r => taken.reduce((c, t) => c + over(r, t), 0) + 40 * (Math.max(0, box.left + 3 - r.left) + Math.max(0, r.right - box.right + 3) + Math.max(0, box.top + 3 - r.top) + Math.max(0, r.bottom - box.bottom + 3)) * r.height;
+  for (const l of sheet.querySelectorAll('.lbl')) {
+    let best = null;
+    for (const side of ['east', 'west', 'north', 'south', 'ne', 'se', 'nw', 'sw']) { l.dataset.side = side; const c = cost(l.getBoundingClientRect()); if (!best || c < best.c) best = {side, c}; if (!c) break; }
+    l.dataset.side = best.side; taken.push(l.getBoundingClientRect());
+  }
+}
+addEventListener('resize', placeLabels);
 function otherView(d){
   const battle = (d && d.battle) || {}, camp = (d && d.campaign) || {};
   const ids = [...new Set([...Object.keys(battle), ...Object.keys(camp)])];
@@ -1324,7 +1502,7 @@ function otherView(d){
         return `<td class="gc camp${r.completed ? ' done' : ''}" data-tip="${esc(`${nameOf(a)} ${words}\n${money(r.cost)}`)}"><span class="res">${TICK.repeat(r.battles_won)}${lost ? CROSS : ''}</span>${r.completed ? '<span class="won">Won</span>' : ''}</td>`; }));
     }
   }
-  return `<table class="roll"><thead>${head}</thead><tbody>${body}</tbody></table><div class="rkey">${arms.map(a => `<span>${crest(a, 16)}${esc(nameOf(a))}</span>`).join('')}</div>`;
+  return `${trailView(battle, arms)}<table class="roll"><thead>${head}</thead><tbody>${body}</tbody></table><div class="rkey">${arms.map(a => `<span>${crest(a, 16)}${esc(nameOf(a))}</span>`).join('')}</div>`;
 }
 function standView(){
   document.querySelectorAll('#standDlg [data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === standTab));
@@ -1334,6 +1512,8 @@ function standView(){
   else h = otherView(STAND && STAND.report);
   body.innerHTML = h; hoverable(body);
   body.onscroll = () => body.classList.toggle('scrolled', body.scrollTop > 140);
+  body.querySelectorAll('[data-camp]').forEach(b => b.onclick = () => { trailCamp = b.dataset.camp; standView(); });
+  placeLabels(); if (document.fonts) document.fonts.ready.then(placeLabels);
   body.querySelectorAll('td[data-pair]').forEach(td => td.onclick = () => { vtip(null, null); $('standDlg').close(); openPicker(td.dataset.pair.split('|')); });
 }
 async function openStandings(){
