@@ -1160,14 +1160,16 @@ function runStatus(r){
 }
 // Each model keeps one team colour everywhere (validated for colour-blind separation on the dialog navy),
 // and one heraldic charge, so it is never told apart by colour alone.
-const MODEL_COLOR = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? '#e63b3b' : /gemini/i.test(m) ? '#3f5bd6' : /gpt|astra|openai/i.test(m) ? '#22a89e' : /kimi|moonshot/i.test(m) ? '#d98a1f' : '#a24ac2';
+const MODEL_COLOR = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? '#e63b3b' : /gemini/i.test(m) ? '#3f5bd6' : /gpt|astra|openai/i.test(m) ? '#22a89e' : /kimi|moonshot/i.test(m) ? '#d98a1f' : /deepseek/i.test(m) ? '#7d8ce8' : /glm|z-ai/i.test(m) ? '#a24ac2' : '#8a8f9e';
 const CHARGE = {
   star: '<path d="M20 9.5l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7-5.4-4.7 7.1-.6z"/>',
   bolt: '<path d="M23 8.5L13 23h6l-2.8 11.5L27 19.5h-6.2z"/>',
   crown: '<path d="M10.5 27.5V16l5 5 4.5-8 4.5 8 5-5v11.5z"/><rect x="10.5" y="29" width="19" height="3" rx="1"/>',
   chevron: '<path d="M8 28l12-12 12 12-3.4 3.4L20 22.8l-8.6 8.6z"/>',
-  moon: '<path d="M23.5 11.5a10 10 0 1 0 0 19a11 11 0 0 1 0-19z"/>'};
-const chargeOf = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? 'crown' : /gemini/i.test(m) ? 'bolt' : /gpt|astra|openai/i.test(m) ? 'star' : /kimi|moonshot/i.test(m) ? 'moon' : 'chevron';
+  moon: '<path d="M23.5 11.5a10 10 0 1 0 0 19a11 11 0 0 1 0-19z"/>',
+  drop: '<path d="M20 10c4.5 6 8 9.5 8 13.5a8 8 0 0 1-16 0c0-4 3.5-7.5 8-13.5z"/>',
+  ring: '<path fill-rule="evenodd" d="M20 13a8.5 8.5 0 1 0 .01 0zM20 17.5a4 4 0 1 1-.01 0z"/>'};
+const chargeOf = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? 'crown' : /gemini/i.test(m) ? 'bolt' : /gpt|astra|openai/i.test(m) ? 'star' : /kimi|moonshot/i.test(m) ? 'moon' : /deepseek/i.test(m) ? 'drop' : /glm|z-ai/i.test(m) ? 'ring' : 'chevron';
 let crestN = 0;
 function shade(hex, k){ return '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join(''); }
 function crest(m, size = 24){
