@@ -2,12 +2,12 @@
 
   python scripts/list_runs.py STORE_DIR
 """
-import json, sys
+import json, re, sys
 from pathlib import Path
 
-import re
-
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))
+from wesnoth_bench.results import archived
 CANONICAL = "canon-v4"          # the folder of the canonical head-to-head run on the runs branch
 
 
@@ -45,7 +45,7 @@ def main(store):
     for f in sorted(Path(store).rglob("*.jsonl")):
         if f.name.endswith((".replay.jsonl", ".trace.jsonl", ".cut.jsonl")) or f.suffix != ".jsonl":
             continue
-        if str(f.relative_to(store)) in hidden:
+        if str(f.relative_to(store)) in hidden or archived(f, store):
             continue
         try:
             with open(f) as fh:

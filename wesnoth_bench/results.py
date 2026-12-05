@@ -95,10 +95,15 @@ def load_run(path: Path) -> RunRecord | None:
     return rec
 
 
+def archived(f: Path, store: str | Path) -> bool:
+    """Runs kept for the record but out of the results: anything under a folder of the store named archive-*."""
+    return any(part.startswith("archive-") for part in f.relative_to(store).parts[:-1])
+
+
 def load_store(store: str | Path) -> list[RunRecord]:
     out = []
     for f in sorted(Path(store).rglob("*.jsonl")):
-        if f.name.endswith((".replay.jsonl", ".trace.jsonl", ".cut.jsonl")):
+        if f.name.endswith((".replay.jsonl", ".trace.jsonl", ".cut.jsonl")) or archived(f, store):
             continue
         if (rec := load_run(f)) is not None:
             out.append(rec)
