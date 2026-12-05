@@ -36,7 +36,8 @@ def decisions(rs):
 before = rows(trace)
 summary = before[-1] if before and before[-1]["type"] == "summary" else None
 RESUMABLE = ("time_limit", "stalled", "crashed")       # stopped by the job clock or by API trouble, not by the game
-if summary and summary.get("stop_reason") not in RESUMABLE:
+# A run stopped by its cost cap is not chained automatically, but dispatching it again with a higher cap extends it.
+if summary and summary.get("stop_reason") not in RESUMABLE + ("cost_cap",):
     print(f"{trace} already finished ({summary.get('stop_reason')}); nothing to do")
     sys.exit(0)
 
