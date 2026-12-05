@@ -140,6 +140,27 @@ dialog header b{font:400 22px var(--title);color:var(--gold)}
 .lb2 .out{font-weight:700}
 .lb2 .out.won{color:#e9cf8a}
 .lb2 .out.lost{color:#f0a49e}
+.grid{border-collapse:collapse;margin:0;font-size:14px;width:100%}
+.grid th,.grid td{padding:7px 6px;border-bottom:1px solid var(--rule2);white-space:nowrap}
+.grid thead th{font-size:12px;font-weight:700;color:var(--ink3);border-bottom:1px solid var(--rule);vertical-align:bottom}
+.grid th.bn{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.grid th.gm{text-align:center;width:11%;min-width:64px}
+.grid th.gm .crest{display:block;margin:0 auto 4px}
+.grid th.gm span{display:block;white-space:normal;line-height:1.2;color:#e6dfcc}
+.grid .gcamp th{text-align:left;font-family:var(--title,inherit);font-size:13px;font-weight:700;color:#d9b25a;padding-top:16px;border-bottom:1px solid var(--rule)}
+.grid td.bn{color:#e6dfcc;text-align:left}
+.grid td.gc{text-align:center}
+.grid td.gc svg{display:inline-block;width:17px;height:17px;vertical-align:middle}
+.grid td.gc .w{color:#d9b25a}
+.grid td.gc .l{color:#e0625a}
+.grid .gnone{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ink3);opacity:.5;vertical-align:middle}
+.grid tbody tr:hover td{background:rgba(255,255,255,.025)}
+.grid tfoot td{border-bottom:none;padding-top:10px}
+.grid tfoot tr:first-child td{border-top:1px solid var(--rule)}
+.grid tfoot td.bn{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:700}
+.grid tfoot b{color:#f3eedf;font-size:15px}
+.gkey{display:none}
+@media(max-width:760px){.grid th.gm span{display:none}.grid th.gm{min-width:0}.grid td.bn{white-space:normal;min-width:96px}.grid th,.grid td{padding:7px 3px}.gkey{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:13px;color:#e6dfcc}.gkey span{display:inline-flex;align-items:center;gap:5px}}
 .camps .m-only{display:none}
 @media(max-width:760px){.camps .camp,.camps .rescol{display:none}.camps .m-only{display:block;margin:4px 0 0 32px;font-weight:400;font-size:14px}.camps td.mdl{white-space:normal}}
 .lb2 .mdl b{font-weight:700;color:#f3eedf;font-size:15px}
@@ -1077,12 +1098,31 @@ function result(r){
     : lost ? `<span class="out lost">Lost battle ${r.battles_played}</span>` : '<span class="mute">Stopped early</span>';
   return `<span class="res">${marks}</span>${words}`;
 }
+// Battles: one row per battle, one column per model. Every model faces the same start, seed and dice.
+const bname = item => item.split('/')[1].replace(/^\d+[a-z]?_/, '').replace(/_/g, ' ');
+function battleGrid(battle){
+  const arms = Object.entries(battle).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.won - a.won || a.cost_per_battle - b.cost_per_battle);
+  if (!arms.length) return '';
+  const items = [...new Set(arms.flatMap(a => Object.keys(a.per_battle || {})))].sort();
+  let camp = '', rows = '';
+  for (const it of items) {
+    const c = it.split('/')[0];
+    if (c !== camp) { camp = c; rows += `<tr class="gcamp"><th colspan="${arms.length + 1}">${esc(c.replace(/_/g, ' ').replace(/(?!^)\b(To|The|Of|A)\b/g, w => w.toLowerCase()))}</th></tr>`; }
+    rows += `<tr><td class="bn">${esc(bname(it))}</td>` + arms.map(a => {
+      const b = (a.per_battle || {})[it], who = nameOf(a.arm);
+      if (!b || !b.played) return `<td class="gc" data-tip="${esc(`${who}: not played yet`)}"><span class="gnone"></span></td>`;
+      return `<td class="gc" data-tip="${esc(`${who} ${b.won ? 'won' : 'lost'} ${bname(it)}`)}">${b.won ? TICK : CROSS}</td>`;
+    }).join('') + '</tr>';
+  }
+  const head = `<tr><th class="bn">Battle</th>${arms.map(a => `<th class="gm" data-tip="${esc(nameOf(a.arm))}">${crest(a.arm, 20)}<span>${esc(nameOf(a.arm))}</span></th>`).join('')}</tr>`;
+  const foot = `<tr><td class="bn">Won</td>${arms.map(a => `<td class="gc"><b>${a.won}</b><span class="mute">/${a.battles}</span></td>`).join('')}</tr>`
+    + `<tr><td class="bn">$ / battle</td>${arms.map(a => `<td class="gc mute">${money(a.cost_per_battle)}</td>`).join('')}</tr>`;
+  const key = `<div class="gkey">${arms.map(a => `<span>${crest(a.arm, 16)}${esc(nameOf(a.arm))}</span>`).join('')}</div>`;
+  return `<h4 class="sec first">Battles</h4><div class="tw"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>${key}`;
+}
 function otherView(d){
   let h = '';
-  const arms = Object.entries((d && d.battle) || {}).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.win_rate - a.win_rate);
-  if (arms.length) h += `<h4 class="sec first">Battles</h4><div class="tw"><table class="lb2"><thead><tr><th>Model</th><th class="ci"><div class="axis">${[0, 25, 50, 75, 100].map(t => `<span style="left:${t}%">${t}%</span>`).join('')}</div></th><th class="num">Won</th><th class="num">$ / battle</th></tr></thead><tbody>`
-    + arms.map(r => `<tr><td class="mdl">${crest(r.arm, 22)}<b>${esc(nameOf(r.arm))}</b></td><td class="ci" data-tip="${esc(`${nameOf(r.arm)}: won ${r.won} of ${r.battles}\n95% interval ${pc(r.ci[0])} to ${pc(r.ci[1])}`)}">${winBar(r)}</td><td class="num mute">${r.won} of ${r.battles}</td><td class="num mute">${money(r.cost_per_battle)}</td></tr>`).join('')
-    + `</tbody></table></div>`;
+  h += battleGrid((d && d.battle) || {});
   const runs = Object.entries((d && d.campaign) || {}).flatMap(([arm, a]) => a.runs.map(r => ({arm, ...r}))).sort((a, b) => a.campaign.localeCompare(b.campaign) || a.difficulty - b.difficulty || b.completed - a.completed || b.battles_won - a.battles_won || a.cost - b.cost);
   if (runs.length) h += `<h4 class="sec">Campaigns</h4><div class="tw"><table class="lb2 camps"><thead><tr><th>Model</th><th class="camp">Campaign</th><th class="rescol">Result</th><th class="num">Cost</th></tr></thead><tbody>`
     + runs.map(r => { const camp = `${esc(r.campaign.replace(/_/g, ' '))} <span class="mute">${esc(r.difficulty_name || `level ${r.difficulty}`)}</span>`;
