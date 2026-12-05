@@ -462,7 +462,14 @@ function img(src){
 const isMatch = () => !!(R && R.meta && R.meta.kind === 'match');
 const sideModel = side => isMatch() ? ((R.meta.sides || {})[side] || {}).model : R && R.meta.model;
 const short = m => String(m || 'model').split('/').pop();
-const sideName = side => { if (isMatch()) return short(sideModel(side)); const t = S && S.sides.find(q => q.side === side); return t && t.agent ? modelName(R.meta.model) : (t && t.team) || `Side ${side}`; };
+// The name people read: openai/gpt-6.2-astra high -> GPT-6.2 Astra. Keys and links keep the raw id (short, bare).
+const pretty = m => {
+  const n = short(m).replace(/ (high|medium|low|xhigh|max)$/, '').replace(/-\d{4}$/, '');
+  const cap = ws => ws.filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1));
+  for (const [p, b] of [['gpt-', 'GPT'], ['glm-', 'GLM']]) if (n.startsWith(p)) { const [v, ...rest] = n.slice(p.length).split('-'); return [`${b}-${v}`, ...cap(rest)].join(' '); }
+  return cap(n.split('-')).map(w => w === 'Deepseek' ? 'DeepSeek' : w).join(' ');
+};
+const sideName = side => { if (isMatch()) return pretty(sideModel(side)); const t = S && S.sides.find(q => q.side === side); return t && t.agent ? modelName(R.meta.model) : (t && t.team) || `Side ${side}`; };
 const scnName = n => String(n || '').replace(/^\dp\s*[—-]\s*/, '');
 const pkey = e => isMatch() && e.side ? `${e.side}:${e.d}` : String(e.d);
 function sideColor(side){
@@ -560,7 +567,7 @@ function apply(e, animate){
       S.units.delete(e.id); break; }
     case 'unit': S.units.set(e.unit.id, e.unit); break;
     case 'end': S.result = e.result;
-      if (animate) { if (isMatch()) { const w = R.meta.winner_side; banner(w ? `${short(sideModel(w))} wins` : 'Draw', `${scnName(S.scn)}, turn ${e.turn}`); }
+      if (animate) { if (isMatch()) { const w = R.meta.winner_side; banner(w ? `${pretty(sideModel(w))} wins` : 'Draw', `${scnName(S.scn)}, turn ${e.turn}`); }
                      else banner(e.result === 'victory' ? 'Victory' : 'Defeat', `${S.scn}, turn ${e.turn}`); }
       break;
   }
@@ -671,7 +678,7 @@ function buildFeed(){
   E.forEach((e, k) => {
     if (e.ev === 'scenario' && isMatch()) {
       const sd = R.meta.sides || {};
-      FEED.push({k, html:`<div class="item chapter"><b>${esc(scnName(e.name || e.id))}</b><span>${esc(short(sd[1] && sd[1].model))} (${esc(sd[1] && sd[1].faction)}) against ${esc(short(sd[2] && sd[2].model))} (${esc(sd[2] && sd[2].faction)}), ${e.max_turns} turns</span></div>`});
+      FEED.push({k, html:`<div class="item chapter"><b>${esc(scnName(e.name || e.id))}</b><span>${esc(pretty(sd[1] && sd[1].model))} (${esc(sd[1] && sd[1].faction)}) against ${esc(pretty(sd[2] && sd[2].model))} (${esc(sd[2] && sd[2].faction)}), ${e.max_turns} turns</span></div>`});
       storyStart = FEED.length;
     }
     else if (e.ev === 'scenario') {
@@ -779,7 +786,7 @@ function frameArmy(){
   cam.z = Math.max(cam.z, Math.min(1, r.width / w, r.height / h), isMatch() ? 0.8 : 0);
   cam.x = (Math.max(...xs) + Math.min(...xs)) / 2; cam.y = (Math.max(...ys) + Math.min(...ys)) / 2;
 }
-const modelName = m => { const s = String(m || 'Model').split('/').pop().replace(/-/g, ' '); return s.replace(/\b([a-z])/g, c => c.toUpperCase()); };
+const modelName = m => pretty(m);
 function focus(x, y, visible){
   if (!follow || (view === 'model' && visible === false)) return;
   const [cx, cy] = center(x, y), r = cv.getBoundingClientRect();
@@ -891,7 +898,7 @@ function hud(){
   const ago = m.published_at ? Math.max(0, Math.round((Date.now() / 1000 - m.published_at) / 60)) : null;
   const stalled = !m.finished && ago !== null && ago > 20;      // a live job publishes every few seconds
   $('result').innerHTML = m.finished ? '' : stalled ? '<span class="stalled">Stalled</span> ' : '<span class="live">Live</span> ';
-  $('result').append( m.finished ? (isMatch() ? (!S.result ? '' : m.winner_side ? `${short(sideModel(m.winner_side))} won` : 'Draw') : `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}`)
+  $('result').append( m.finished ? (isMatch() ? (!S.result ? '' : m.winner_side ? `${pretty(sideModel(m.winner_side))} won` : 'Draw') : `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}`)
     : `newest data ${ago === null ? 'a few minutes old' : ago < 1 ? 'under a minute old' : `${ago} min old`}`);
   if (livePacing) {
     const behind = ordersAhead();
@@ -1037,8 +1044,8 @@ function h2hView(rt){
     const ahead = (x, y) => { const p = pair(x, y); return !p || p.a_ahead == null ? null : p.a === x ? p.a_ahead : 1 - p.a_ahead; };
     // the verdict, in one line
     const top = rows[0], second = rows[1], p12 = second ? ahead(top.model, second.model) : null;
-    const title = top.rank_range && top.rank_range[1] === 1 ? `${esc(bare(top.model))} leads`
-      : p12 != null ? `${esc(bare(top.model))} leads, narrowly` : 'Too close to call';
+    const title = top.rank_range && top.rank_range[1] === 1 ? `${esc(pretty(top.model))} leads`
+      : p12 != null ? `${esc(pretty(top.model))} leads, narrowly` : 'Too close to call';
     h += `<div class="rep"><h3>${title}</h3></div>`;
     // the leaderboard, ratings drawn on one shared scale inside the table
     const lo = Math.floor((Math.min(...rows.map(r => r.ci[0])) - 30) / 50) * 50, hi = Math.ceil((Math.max(...rows.map(r => r.ci[1])) + 30) / 50) * 50;
@@ -1047,9 +1054,9 @@ function h2hView(rt){
     h += `<div class="tw"><table class="lb2"><thead><tr><th class="num">Rank</th><th>Model</th><th class="num">Score</th><th class="num">W&ndash;D&ndash;L</th><th class="ci" title="rating, with its 95% interval"><div class="axis">${ticks}</div></th><th class="num">$ / game</th></tr></thead><tbody>`
       + rows.map(r => { const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost);
         return `<tr><td class="num rk"><b>${r.rank}</b></td>`
-          + `<td class="mdl">${crest(r.model, 22)}<b>${esc(bare(r.model))}</b></td>`
+          + `<td class="mdl">${crest(r.model, 22)}<b>${esc(pretty(r.model))}</b></td>`
           + `<td class="num"><b>${pc(score)}</b></td><td class="num mute">${r.won}&ndash;${r.drawn}&ndash;${r.lost}</td>`
-          + `<td class="ci" data-tip="${esc(`${bare(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span><em style="left:${X(r.rating)}">${Math.round(r.rating)}</em></div></td>`
+          + `<td class="ci" data-tip="${esc(`${pretty(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span><em style="left:${X(r.rating)}">${Math.round(r.rating)}</em></div></td>`
           + `<td class="num mute">${r.cost_per_game != null ? money(r.cost_per_game) : '&ndash;'}</td></tr>`; }).join('')
       + `</tbody></table></div>`;
     // who beats whom
@@ -1057,14 +1064,14 @@ function h2hView(rt){
       const cell = (x, y) => { if (x === y) return '<td class="hm self"></td>';
         const p = pair(x, y); if (!p) return '<td class="hm self">&ndash;</td>';
         const mine = p.a === x, sc = mine ? p.a_score : 1 - p.a_score, w = mine ? p.a_won : p.b_won, l = mine ? p.b_won : p.a_won, ah = ahead(x, y);
-        return `<td class="hm" data-pair="${esc(bare(x))}|${esc(bare(y))}" style="${heat(sc)}" data-tip="${esc(`${bare(x)} against ${bare(y)}: won ${w}, drawn ${p.drawn}, lost ${l}${ah != null ? `\nrated higher in ${pc(ah)} of resamples` : ''}\nclick to watch these games`)}"><b>${pc(sc)}</b><small>${w}&ndash;${p.drawn}&ndash;${l}</small></td>`; };
-      h += `<h4 class="sec">Who beats whom</h4><div class="tw"><table class="hmt"><thead><tr><th></th>${rows.map(c => `<th>vs ${esc(bare(c.model))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${esc(bare(r.model))}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table></div>`;
+        return `<td class="hm" data-pair="${esc(bare(x))}|${esc(bare(y))}" style="${heat(sc)}" data-tip="${esc(`${pretty(x)} against ${pretty(y)}: won ${w}, drawn ${p.drawn}, lost ${l}${ah != null ? `\nrated higher in ${pc(ah)} of resamples` : ''}\nclick to watch these games`)}"><b>${pc(sc)}</b><small>${w}&ndash;${p.drawn}&ndash;${l}</small></td>`; };
+      h += `<h4 class="sec">Who beats whom</h4><div class="tw"><table class="hmt"><thead><tr><th></th>${rows.map(c => `<th>vs ${esc(pretty(c.model))}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${esc(pretty(r.model))}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table></div>`;
     }
     // by map, folded away
     if (maps.length) {
       const names = [...new Set(maps.map(m => m.map))].sort((a, b) => mapName(a).localeCompare(mapName(b)));
       const mf = Object.fromEntries((rt.map_facts || []).map(m => [m.map, m])), showF = names.some(nm => mf[nm] && mf[nm].factions);
-      h += `<details class="more"><summary>By map</summary><div class="tw"><table class="hmt maps"><thead><tr><th>Map</th>${showF ? '<th>Factions</th>' : ''}${rows.map(c => `<th>${esc(bare(c.model))}</th>`).join('')}</tr></thead><tbody>`
+      h += `<details class="more"><summary>By map</summary><div class="tw"><table class="hmt maps"><thead><tr><th>Map</th>${showF ? '<th>Factions</th>' : ''}${rows.map(c => `<th>${esc(pretty(c.model))}</th>`).join('')}</tr></thead><tbody>`
         + names.map(nm => `<tr><th>${esc(mapName(nm))}</th>${showF ? `<td class="fac">${mf[nm] && mf[nm].factions ? mf[nm].factions.map(f => esc(f.replace(' Alliance', ''))).join(' v ') : ''}</td>` : ''}`
           + rows.map(r => { const m = maps.find(m => m.model === r.model && m.map === nm); if (!m) return '<td class="hm self">&ndash;</td>';
             const pts = m.score * m.games; return `<td class="hm" style="${heat(m.score)}">${pts % 1 ? pts.toFixed(1) : pts}<small>/${m.games}</small></td>`; }).join('') + '</tr>').join('')
@@ -1083,7 +1090,7 @@ function h2hView(rt){
   return h;
 }
 // Other tracks, one table each: battles from a fixed start, and whole campaigns.
-const nameOf = m => bare(String(m || ''));
+const nameOf = m => pretty(m);
 function winBar(r){
   const X = v => `${(v * 100).toFixed(1)}%`;
   return `<div class="cit">${[0, .25, .5, .75, 1].map(t => `<i style="left:${X(t)}"></i>`).join('')}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.win_rate)}"></span><em style="left:${X(r.win_rate)}">${pc(r.win_rate)}</em></div>`;
@@ -1182,7 +1189,7 @@ function pairKey(r){ return [short(r.sides[1].model), short(r.sides[2].model)].s
 function openPicker(pair){
   if (pair) pickFilter = [...pair].sort().join('|');
   const matches = runs.filter(r => r.kind === 'match'), pairs = [...new Set(matches.map(pairKey))].sort();
-  const opts = [['all', 'All games'], ...pairs.map(k => [k, k.split('|').map(bare).join(' v ')]), ...(runs.some(r => r.kind !== 'match') ? [['camp', 'Campaigns']] : [])];
+  const opts = [['all', 'All games'], ...pairs.map(k => [k, k.split('|').map(pretty).join(' v ')]), ...(runs.some(r => r.kind !== 'match') ? [['camp', 'Campaigns']] : [])];
   if (!opts.some(o => o[0] === pickFilter)) pickFilter = 'all';
   $('pickSeg').innerHTML = opts.map(([k, n]) => `<button data-pf="${esc(k)}" aria-pressed="${k === pickFilter}">${esc(n)}</button>`).join('');
   const shown = pickFilter === 'camp' ? runs.filter(r => r.kind !== 'match') : pickFilter === 'all' ? runs : matches.filter(r => pairKey(r) === pickFilter);
@@ -1194,7 +1201,7 @@ function openPicker(pair){
 function pickRow(r){
   if (r.kind !== 'match') return `<button class="mrow camp" data-id="${esc(r.id)}"><b>${esc(r.label)}</b><span>${esc(runStatus(r))}</span></button>`;
   const side = k => { const sd = r.sides[k], win = r.winner_side == k;
-    return `<span class="ms ${k == 1 ? 'l' : 'r'}${win ? ' win' : ''}">${crest(sd.model, 26)}<span><b>${esc(bare(short(sd.model)))}</b><small>${esc(sd.faction)}</small></span>${win ? `<i class="lw" style="background-image:url('${UI}laurel.png')"></i>` : ''}</span>`; };
+    return `<span class="ms ${k == 1 ? 'l' : 'r'}${win ? ' win' : ''}">${crest(sd.model, 26)}<span><b>${esc(pretty(sd.model))}</b><small>${esc(sd.faction)}</small></span>${win ? `<i class="lw" style="background-image:url('${UI}laurel.png')"></i>` : ''}</span>`; };
   return `<button class="mrow" data-id="${esc(r.id)}">${side(1)}<span class="mc">${r.winner_side ? '' : '<b>Draw</b>'}${r.turns_played ? `${r.turns_played} turns` : ''}</span>${side(2)}</button>`;
 }
 $('pickSeg').onclick = e => { const b = e.target.closest('[data-pf]'); if (b) { pickFilter = b.dataset.pf; openPicker(); } };
@@ -1243,7 +1250,7 @@ function podium(rt){
   const rows = [...rt.ratings].sort((a, b) => a.rank - b.rank || b.rating - a.rating).slice(0, 5);
   el.innerHTML = `<span class="ph"><b>Standings</b><span>Head to head &rsaquo;</span></span>` + rows.map((r, i) => {
     const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost);
-    return `<span class="pr"><span class="lr" style="${i < 3 ? `background-image:url('${UI}${LAUREL[i]}')` : ''}">${r.rank}</span>${crest(r.model, 30)}<span><b>${esc(bare(r.model))}</b><small>${pc(score)} of points</small></span><em>${Math.round(r.rating)}</em></span>`; }).join('');
+    return `<span class="pr"><span class="lr" style="${i < 3 ? `background-image:url('${UI}${LAUREL[i]}')` : ''}">${r.rank}</span>${crest(r.model, 30)}<span><b>${esc(pretty(r.model))}</b><small>${pc(score)} of points</small></span><em>${Math.round(r.rating)}</em></span>`; }).join('');
   el.hidden = false;
   setTitleArt();
 }
@@ -1251,7 +1258,7 @@ $('podium').onclick = () => openStandings();
 // While the title is open, the Watch line follows the game playing behind it.
 function watchLine(){
   if (!R || !titleOpen) return;
-  const m = R.meta, where = m.kind === 'match' ? `${bare(short(m.sides[1].model))} v ${bare(short(m.sides[2].model))}, ${mapName(m.map)}` : m.label;
+  const m = R.meta, where = m.kind === 'match' ? `${pretty(m.sides[1].model)} v ${pretty(m.sides[2].model)}, ${mapName(m.map)}` : m.label;
   $('mWatchSub').textContent = `${where}${S && S.turn ? `, turn ${S.turn}` : ''}`;
 }
 function setTitleArt(){
@@ -1259,7 +1266,7 @@ function setTitleArt(){
   $('talkImg').src = `${UI}runemaster.webp`;
   const f = featured();
   $('mWatchT').textContent = f && !f.finished ? 'Watch live' : 'Watch';
-  $('mWatchSub').textContent = !f ? '' : f.kind === 'match' ? `${bare(short(f.sides[1].model))} v ${bare(short(f.sides[2].model))}, ${mapName(f.map)}` : f.label;
+  $('mWatchSub').textContent = !f ? '' : f.kind === 'match' ? `${pretty(f.sides[1].model)} v ${pretty(f.sides[2].model)}, ${mapName(f.map)}` : f.label;
   watchLine();
 }
 
