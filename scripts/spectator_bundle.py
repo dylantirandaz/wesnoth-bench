@@ -129,12 +129,14 @@ def load(path):
 
 
 def panel_from_trace(rows):
-    """Per decision: what the model wrote, the commands it ran with their results, and its cost."""
+    """Per decision: what the model wrote, the commands it ran with their results, and its cost.
+    Keyed by decision number, or by "side:decision" in a head-to-head game, where each side counts its own."""
     panel = {}
-    def entry(d):
-        return panel.setdefault(str(d), {"text": "", "actions": [], "cost": 0.0})
     for r in rows:
         t = r["type"]
+        side = r.get("side")
+        def entry(d, side=side):
+            return panel.setdefault(f"{side}:{d}" if side else str(d), {"text": "", "actions": [], "cost": 0.0})
         if t == "model":
             e = entry(r["decision"])
             e["text"] = (r.get("text") or "")[:1500]
@@ -158,6 +160,25 @@ def panel_from_trace(rows):
                 if c.get("name") == "update_notes" and isinstance((c.get("input") or {}).get("notes"), str):
                     e["notes"] = c["input"]["notes"][:4000]
     return panel
+
+
+def match_meta(rid, label, start, summary):
+    """A head-to-head game: who played which side and faction, who won, what it cost. What each side was shown
+    is left out (it is most of a game's data); the trace has it."""
+    sides = {}
+    for k, pol in (start.get("match") or {}).items():
+        s = ((summary or {}).get("sides") or {}).get(k) or {}
+        sides[k] = {"model": pol.get("model"), "effort": pol.get("reasoning_effort"),
+                    "faction": start["factions"][int(k) - 1], "cost_usd": s.get("cost_usd"), "decisions": s.get("decisions"),
+                    "units_lost": s.get("units_lost")}
+    meta = {"id": rid, "label": label, "kind": "match", "campaign": start["campaign"], "map": start["map"],
+            "seed": start.get("seed"), "turns": start.get("turns"), "sides": sides, "finished": summary is not None,
+            "has_obs": False, "resumes": 0}
+    if summary:
+        meta.update({"winner_side": summary.get("winner_side"), "draw": summary.get("draw"),
+                     "stop_reason": summary.get("stop_reason"), "turns_played": summary.get("turns_played"),
+                     "cost_usd": round(sum(v["cost_usd"] or 0 for v in sides.values()), 4)})
+    return meta
 
 
 def main(out, specs):
@@ -189,6 +210,13 @@ def main(out, specs):
             elif e["ev"] == "unit":
                 used_units.add(e["unit"]["img"])
         rid = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")
+        if start.get("match"):
+            meta = match_meta(rid, label, start, summary)
+            meta["published_at"] = int(max(Path(spect).stat().st_mtime, Path(trace).stat().st_mtime))
+            (out / "data" / f"{rid}.json").write_text(json.dumps({"meta": meta, "events": events,
+                                                                  "panel": panel_from_trace(rows)}, separators=(",", ":")))
+            runs.append(meta)
+            continue
         meta = {"id": rid, "label": label, "campaign": start["campaign"], "difficulty": start["difficulty"],
                 "model": (start.get("policy") or {}).get("model"), "effort": (start.get("policy") or {}).get("reasoning_effort")
                 or (start.get("policy") or {}).get("effort"), "finished": summary is not None}

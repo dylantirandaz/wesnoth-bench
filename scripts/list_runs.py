@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 REPO = Path(__file__).resolve().parent.parent
+CANONICAL = "canon-v4"          # the folder of the canonical head-to-head run on the runs branch
 
 
 def difficulty_name(campaign: str, level: int) -> str:
@@ -35,7 +36,7 @@ def main(store):
     # Runs listed in STORE/.spectator-hidden (one path per line, relative to STORE) stay off the viewer.
     hidden_file = Path(store) / ".spectator-hidden"
     hidden = {l.strip() for l in hidden_file.read_text().splitlines() if l.strip()} if hidden_file.exists() else set()
-    lines = []
+    lines, matches = [], []
     for f in sorted(Path(store).rglob("*.jsonl")):
         if f.name.endswith((".replay.jsonl", ".trace.jsonl", ".cut.jsonl")) or f.suffix != ".jsonl":
             continue
@@ -46,7 +47,15 @@ def main(store):
                 start = next(json.loads(l) for l in fh if '"type": "start"' in l)
         except (StopIteration, json.JSONDecodeError, OSError):
             continue
-        if start.get("max_scenarios") or start.get("match"):     # battle-track runs and matches stay off the viewer
+        if start.get("max_scenarios"):                           # battle-track runs stay off the viewer
+            continue
+        if start.get("match"):
+            # Head-to-head games: only the canonical run's finished ones (suites/h2h-canonical-v4.json).
+            if f.relative_to(store).parts[0] != CANONICAL or '"type": "summary"' not in f.read_text().rstrip().rsplit("\n", 1)[-1]:
+                continue
+            m = start["match"]
+            label = f"{pretty_model(m['1']['model'])} v {pretty_model(m['2']['model'])} on {' '.join(w[:1].upper() + w[1:] for w in start['map'].replace('multiplayer_', '').split('_'))}"
+            matches.append((label, f))
             continue
         pol = start.get("policy") or {}
         label = f"{pretty_model(pol.get('model'))} on {start['campaign'].replace('_', ' ')}, {difficulty_name(start['campaign'], start['difficulty'])}"
@@ -60,6 +69,8 @@ def main(store):
         counts[label] = counts.get(label, 0) + 1
     for live, mtime, label, seed, f in sorted(lines, key=lambda x: (x[0], x[1]), reverse=True):
         print(f"{label}{f', seed {seed}' if counts[label] > 1 else ''}|{f}")     # in progress first, then newest
+    for label, f in matches:            # each pairing plays each map once per seat, so the label is unique
+        print(f"{label}|{f}")
 
 
 if __name__ == "__main__":

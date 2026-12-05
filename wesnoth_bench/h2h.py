@@ -49,6 +49,7 @@ class MatchConfig:
     max_replies_per_turn: int = 40
     vision: str = "off"
     trace_path: Path | None = None
+    spectate_path: Path | None = None    # the viewer's full-state stream (read by people, never by a model)
     debug: bool = False                  # harness self-tests only: enables the __debug_* commands
 
 
@@ -86,6 +87,9 @@ class SideView:
         record.setdefault("decision", self.decision)
         self._run.log(side=self.side, **record)
 
+    def spectate(self, record: dict):
+        self._run.spectate({**record, "side": self.side})
+
 
 def winner_of(rows: list[dict]) -> int | None:
     """The side that won, from who was still standing when the game ended; None for a draw or no result."""
@@ -103,7 +107,8 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
         raise ValueError(f"unknown faction {bad}: the engine would pick one at random; use one of {FACTIONS}")
     args = ["--controller", "1:human", "--controller", "2:human", "--side", f"1:{mc.factions[0]}",
             "--side", f"2:{mc.factions[1]}", "--turns", str(mc.turns)]
-    env = WesnothEnv(campaign=None, mp_scenario=mc.map, mp_args=args, seed=mc.seed, dice="keyed", debug=mc.debug)
+    env = WesnothEnv(campaign=None, mp_scenario=mc.map, mp_args=args, seed=mc.seed, dice="keyed", debug=mc.debug,
+                     spectate=mc.spectate_path is not None)
     rcfg = RunConfig(campaign=f"mp:{mc.map}", seed=mc.seed, segment=mc.segment, max_decisions=mc.max_decisions,
                      max_replies_per_turn=mc.max_replies_per_turn, trace_path=mc.trace_path, dice="keyed",
                      vision=mc.vision, debug=mc.debug)
@@ -111,6 +116,9 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
         Path(mc.trace_path).parent.mkdir(parents=True, exist_ok=True)
         Path(mc.trace_path).write_text("")
     run = Run(rcfg, env)
+    if mc.spectate_path:
+        Path(mc.spectate_path).parent.mkdir(parents=True, exist_ok=True)
+        run.spectate_file = open(mc.spectate_path, "w", buffering=1)
     views = {side: SideView(run, side) for side in policies}
     run.choosers = {side: (pol, views[side]) for side, pol in policies.items()}
     replies = {side: {"key": None, "n": 0} for side in policies}
@@ -166,6 +174,8 @@ def play_match(policies: dict[int, object], mc: MatchConfig) -> dict:
         for pol in policies.values():
             if hasattr(pol, "close"):
                 pol.close()             # e.g. code-mode worker processes
+        if run.spectate_file is not None:
+            run.spectate_file.close()
     winner = winner_of(run.trace)
     summary = {"type": "summary", "stop_reason": stop, "map": mc.map, "factions": list(mc.factions), "seed": mc.seed,
                "winner_side": winner, "draw": stop == "exit" and winner is None, "failed_side": failed_side,

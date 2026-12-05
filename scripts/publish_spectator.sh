@@ -36,7 +36,11 @@ pass() {
       mv "$fresh" "$spect"; echo "$sum" > "$spect.src"
     # Otherwise re-record whenever the trace changed since the last recording (a finished run's last moves included).
     elif [ ! -s "$spect" ] || [ "$(cat "$spect.src" 2>/dev/null)" != "$sum" ]; then
-      $PY scripts/replay.py "$snap" --spectate "$spect" >/dev/null && echo "$sum" > "$spect.src"
+      if head -c 4000 "$snap" | grep '"match": {' >/dev/null; then     # a head-to-head game
+        $PY scripts/replay_match.py "$snap" --spectate "$spect" >/dev/null && echo "$sum" > "$spect.src"
+      else
+        $PY scripts/replay.py "$snap" --spectate "$spect" >/dev/null && echo "$sum" > "$spect.src"
+      fi
     fi
     specs+=("$label=$spect:$snap")
   done < "$RUNS"
