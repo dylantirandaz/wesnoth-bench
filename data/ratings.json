@@ -1,0 +1,941 @@
+{
+ "matches": 126,
+ "ratings": [
+  {
+   "model": "gpt-6.2-astra high",
+   "rank": 1,
+   "rank_range": [
+    1,
+    2
+   ],
+   "games": 84,
+   "score": 0.6845238095238095,
+   "rating": 1592.0628973258742,
+   "ci": [
+    1540.336827229671,
+    1649.9472013918576
+   ],
+   "vs_average": 0.6294729982961544,
+   "won": 57,
+   "drawn": 1,
+   "lost": 26,
+   "cost_per_game": 2.212458333333334,
+   "cutoff_share": 0.0,
+   "group": 1,
+   "group_matches": 126
+  },
+  {
+   "model": "gemini-4-neon high",
+   "rank": 2,
+   "rank_range": [
+    1,
+    2
+   ],
+   "games": 84,
+   "score": 0.5416666666666666,
+   "rating": 1520.8991125181196,
+   "ci": [
+    1474.5462754548792,
+    1570.7089034871697
+   ],
+   "vs_average": 0.5300400178492142,
+   "won": 43,
+   "drawn": 5,
+   "lost": 36,
+   "cost_per_game": 3.062684523809523,
+   "cutoff_share": 0.005372117400419287,
+   "group": 1,
+   "group_matches": 126
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "rank": 3,
+   "rank_range": [
+    3,
+    3
+   ],
+   "games": 84,
+   "score": 0.27380952380952384,
+   "rating": 1387.0379901560061,
+   "ci": [
+    1320.6384157922757,
+    1435.7643108361817
+   ],
+   "vs_average": 0.3429305888189393,
+   "won": 20,
+   "drawn": 6,
+   "lost": 58,
+   "cost_per_game": 3.828833333333332,
+   "cutoff_share": 0.0,
+   "group": 1,
+   "group_matches": 126
+  }
+ ],
+ "pairs": [
+  {
+   "a": "gpt-6.2-astra high",
+   "b": "gemini-4-neon high",
+   "games": 42,
+   "a_won": 29,
+   "drawn": 0,
+   "b_won": 13,
+   "a_score": 0.6904761904761905,
+   "predicted_a": 0.6010043541430972,
+   "a_ahead": 0.941,
+   "group": 1
+  },
+  {
+   "a": "gpt-6.2-astra high",
+   "b": "claude-opus-5.5 high",
+   "games": 42,
+   "a_won": 28,
+   "drawn": 1,
+   "b_won": 13,
+   "a_score": 0.6785714285714286,
+   "predicted_a": 0.7649870411519859,
+   "a_ahead": 1.0,
+   "group": 1
+  },
+  {
+   "a": "gemini-4-neon high",
+   "b": "claude-opus-5.5 high",
+   "games": 42,
+   "a_won": 30,
+   "drawn": 5,
+   "b_won": 7,
+   "a_score": 0.7738095238095238,
+   "predicted_a": 0.6836434397738319,
+   "a_ahead": 0.998,
+   "group": 1
+  }
+ ],
+ "maps": [
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Arcanclave_Citadel",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Basilisk",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Clearing_Gushes",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Cynsaun_Battlefield",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Den_of_Onis",
+   "games": 4,
+   "score": 0.625,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Fallenstar_Lake",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Hamlets",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Hellhole",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Hornshark_Island",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Howling_Ghost_Badlands",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Ruined_Passage",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Ruphus_Isle",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Sablestone_Delta",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Silverhead_Crossing",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Sullas_Ruins",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Swamp_of_Dread",
+   "games": 4,
+   "score": 1.0,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_The_Freelands",
+   "games": 4,
+   "score": 1.0,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_The_Walls_of_Pyrennis",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Tombs_of_Kesorak",
+   "games": 4,
+   "score": 1.0,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_Weldyn_Channel",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "map": "multiplayer_elensefar_courtyard",
+   "games": 4,
+   "score": 1.0,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Arcanclave_Citadel",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Basilisk",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Clearing_Gushes",
+   "games": 4,
+   "score": 0.875,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Cynsaun_Battlefield",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Den_of_Onis",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Fallenstar_Lake",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Hamlets",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Hellhole",
+   "games": 4,
+   "score": 0.625,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Hornshark_Island",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Howling_Ghost_Badlands",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Ruined_Passage",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Ruphus_Isle",
+   "games": 4,
+   "score": 1.0,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Sablestone_Delta",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Silverhead_Crossing",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Sullas_Ruins",
+   "games": 4,
+   "score": 0.625,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Swamp_of_Dread",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_The_Freelands",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_The_Walls_of_Pyrennis",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Tombs_of_Kesorak",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_Weldyn_Channel",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "map": "multiplayer_elensefar_courtyard",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Arcanclave_Citadel",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Basilisk",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Clearing_Gushes",
+   "games": 4,
+   "score": 0.125,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Cynsaun_Battlefield",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Den_of_Onis",
+   "games": 4,
+   "score": 0.375,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Fallenstar_Lake",
+   "games": 4,
+   "score": 0.5,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Hamlets",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Hellhole",
+   "games": 4,
+   "score": 0.375,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Hornshark_Island",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Howling_Ghost_Badlands",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Ruined_Passage",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Ruphus_Isle",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Sablestone_Delta",
+   "games": 4,
+   "score": 0.75,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Silverhead_Crossing",
+   "games": 4,
+   "score": 0.0,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Sullas_Ruins",
+   "games": 4,
+   "score": 0.125,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Swamp_of_Dread",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_The_Freelands",
+   "games": 4,
+   "score": 0.0,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_The_Walls_of_Pyrennis",
+   "games": 4,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Tombs_of_Kesorak",
+   "games": 4,
+   "score": 0.0,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_Weldyn_Channel",
+   "games": 4,
+   "score": 0.0,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "map": "multiplayer_elensefar_courtyard",
+   "games": 4,
+   "score": 0.0,
+   "group": 1
+  }
+ ],
+ "first_seat_score": 0.5317460317460317,
+ "decisive_share": 0.9523809523809523,
+ "average_turns": 15.555555555555555,
+ "harness": {
+  "4": 126
+ },
+ "harness_pool": "4",
+ "other_versions": 0,
+ "not_rated_old": 0,
+ "factions": [
+  {
+   "model": "gpt-6.2-astra high",
+   "faction": "Drakes",
+   "games": 14,
+   "score": 0.8928571428571429,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "faction": "Knalgan Alliance",
+   "games": 14,
+   "score": 0.7857142857142857,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "faction": "Loyalists",
+   "games": 14,
+   "score": 0.5714285714285714,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "faction": "Northerners",
+   "games": 14,
+   "score": 0.6428571428571429,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "faction": "Rebels",
+   "games": 14,
+   "score": 0.5714285714285714,
+   "group": 1
+  },
+  {
+   "model": "gpt-6.2-astra high",
+   "faction": "Undead",
+   "games": 14,
+   "score": 0.6428571428571429,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "faction": "Drakes",
+   "games": 14,
+   "score": 0.42857142857142855,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "faction": "Knalgan Alliance",
+   "games": 14,
+   "score": 0.5714285714285714,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "faction": "Loyalists",
+   "games": 14,
+   "score": 0.6071428571428571,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "faction": "Northerners",
+   "games": 14,
+   "score": 0.6785714285714286,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "faction": "Rebels",
+   "games": 14,
+   "score": 0.42857142857142855,
+   "group": 1
+  },
+  {
+   "model": "gemini-4-neon high",
+   "faction": "Undead",
+   "games": 14,
+   "score": 0.5357142857142857,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "faction": "Drakes",
+   "games": 14,
+   "score": 0.21428571428571427,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "faction": "Knalgan Alliance",
+   "games": 14,
+   "score": 0.35714285714285715,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "faction": "Loyalists",
+   "games": 14,
+   "score": 0.25,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "faction": "Northerners",
+   "games": 14,
+   "score": 0.2857142857142857,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "faction": "Rebels",
+   "games": 14,
+   "score": 0.17857142857142858,
+   "group": 1
+  },
+  {
+   "model": "claude-opus-5.5 high",
+   "faction": "Undead",
+   "games": 14,
+   "score": 0.35714285714285715,
+   "group": 1
+  }
+ ],
+ "map_facts": [
+  {
+   "map": "multiplayer_Arcanclave_Citadel",
+   "games": 6,
+   "first_seat_score": 0.3333333333333333,
+   "factions": [
+    "Loyalists",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_Basilisk",
+   "games": 6,
+   "first_seat_score": 0.5,
+   "factions": [
+    "Loyalists",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Clearing_Gushes",
+   "games": 6,
+   "first_seat_score": 0.5833333333333334,
+   "factions": [
+    "Loyalists",
+    "Loyalists"
+   ]
+  },
+  {
+   "map": "multiplayer_Cynsaun_Battlefield",
+   "games": 6,
+   "first_seat_score": 0.6666666666666666,
+   "factions": [
+    "Loyalists",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Den_of_Onis",
+   "games": 6,
+   "first_seat_score": 0.5833333333333334,
+   "factions": [
+    "Drakes",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_Fallenstar_Lake",
+   "games": 6,
+   "first_seat_score": 0.16666666666666666,
+   "factions": [
+    "Drakes",
+    "Knalgan Alliance"
+   ]
+  },
+  {
+   "map": "multiplayer_Hamlets",
+   "games": 6,
+   "first_seat_score": 0.3333333333333333,
+   "factions": [
+    "Undead",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_Hellhole",
+   "games": 6,
+   "first_seat_score": 0.4166666666666667,
+   "factions": [
+    "Northerners",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Hornshark_Island",
+   "games": 6,
+   "first_seat_score": 0.3333333333333333,
+   "factions": [
+    "Undead",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Howling_Ghost_Badlands",
+   "games": 6,
+   "first_seat_score": 0.8333333333333334,
+   "factions": [
+    "Rebels",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Ruined_Passage",
+   "games": 6,
+   "first_seat_score": 0.6666666666666666,
+   "factions": [
+    "Undead",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Ruphus_Isle",
+   "games": 6,
+   "first_seat_score": 0.3333333333333333,
+   "factions": [
+    "Knalgan Alliance",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Sablestone_Delta",
+   "games": 6,
+   "first_seat_score": 0.8333333333333334,
+   "factions": [
+    "Knalgan Alliance",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Silverhead_Crossing",
+   "games": 6,
+   "first_seat_score": 0.6666666666666666,
+   "factions": [
+    "Drakes",
+    "Northerners"
+   ]
+  },
+  {
+   "map": "multiplayer_Sullas_Ruins",
+   "games": 6,
+   "first_seat_score": 0.5833333333333334,
+   "factions": [
+    "Northerners",
+    "Rebels"
+   ]
+  },
+  {
+   "map": "multiplayer_Swamp_of_Dread",
+   "games": 6,
+   "first_seat_score": 0.6666666666666666,
+   "factions": [
+    "Drakes",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_The_Freelands",
+   "games": 6,
+   "first_seat_score": 0.5,
+   "factions": [
+    "Knalgan Alliance",
+    "Knalgan Alliance"
+   ]
+  },
+  {
+   "map": "multiplayer_The_Walls_of_Pyrennis",
+   "games": 6,
+   "first_seat_score": 0.5,
+   "factions": [
+    "Knalgan Alliance",
+    "Undead"
+   ]
+  },
+  {
+   "map": "multiplayer_Tombs_of_Kesorak",
+   "games": 6,
+   "first_seat_score": 0.5,
+   "factions": [
+    "Rebels",
+    "Drakes"
+   ]
+  },
+  {
+   "map": "multiplayer_Weldyn_Channel",
+   "games": 6,
+   "first_seat_score": 0.6666666666666666,
+   "factions": [
+    "Undead",
+    "Loyalists"
+   ]
+  },
+  {
+   "map": "multiplayer_elensefar_courtyard",
+   "games": 6,
+   "first_seat_score": 0.5,
+   "factions": [
+    "Knalgan Alliance",
+    "Loyalists"
+   ]
+  }
+ ],
+ "faction_facts": [
+  {
+   "faction": "Drakes",
+   "games": 30,
+   "score": 0.5166666666666667
+  },
+  {
+   "faction": "Knalgan Alliance",
+   "games": 30,
+   "score": 0.6
+  },
+  {
+   "faction": "Loyalists",
+   "games": 30,
+   "score": 0.4666666666666667
+  },
+  {
+   "faction": "Northerners",
+   "games": 30,
+   "score": 0.55
+  },
+  {
+   "faction": "Rebels",
+   "games": 30,
+   "score": 0.35
+  },
+  {
+   "faction": "Undead",
+   "games": 30,
+   "score": 0.5166666666666667
+  }
+ ],
+ "total_cost": 764.734,
+ "reps": 1000,
+ "protocol": {
+  "name": "h2h-canonical-v4",
+  "harness": 4,
+  "about": "The canonical head-to-head schedule for harness version 4. 21 two-player maps: every default-era 2p map except Aethermaw, Dark Forecast, Isle of Mists and Thousand Stings Garrison, which are scripted. One seed each. Each of the 21 possible default-era faction matchups (15 between different factions, 6 mirrors) is played on exactly one map, assigned by a fixed shuffle, so every faction fills 7 of the 42 slots. Every pairing of models plays every game here from both seats.",
+  "turns": 30,
+  "effort": "high",
+  "max_cost_usd": 60,
+  "frozen": "2026-12-04, approved before any canonical game was played; harness code as of commit e0e547d",
+  "models": [
+   "anthropic/claude-opus-5.5",
+   "google/gemini-4-neon",
+   "openai/gpt-6.2-astra"
+  ],
+  "seats": "every pairing of models plays every game below twice, once from each seat: 21 x 2 x 3 = 126 games",
+  "memory_reset_every_replies": 40,
+  "dir": "canon-v4",
+  "rules": [
+   "No early stopping: all 126 games are played, and results are reported once, at the end.",
+   "A game lost to an API or runner failure is replayed with the same settings; a game stopped by the cost cap is reported as unfinished and not rated.",
+   "Ratings: scripts/ratings.py <runs store>/canon-v4 --harness 4 (Bradley-Terry, bootstrapped rank ranges). The v4 pilot (pilot-v4/) is never rated.",
+   "Known limitation, accepted: an in-game choice (a level-up) is asked without the board view, as in every earlier harness version, since it always arrives in the middle of a command."
+  ],
+  "maps": 21
+ }
+}

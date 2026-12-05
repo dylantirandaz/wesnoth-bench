@@ -1,0 +1,1453 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark"></head><body>
+<title>The Bench for Wesnoth</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Texturina:opsz,wght@12..72,400;12..72,500;12..72,600&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion, quiet: a broadcast of a match, the game art is the show
+   IDEA a spectator client that looks like the game's own: Wesnoth's top bar, sidebar and replay bar around the map
+   PICTURE the live Wesnoth map with real tiles and team-coloured sprites, animated move by move
+   COLOUR the game's chrome: umber bars with a pale stone edge, navy dialogs with gilt borders, heading gold
+   TYPE Alegreya Sans (a humanist face with calligraphic roots) for text, Texturina (a textura book hand made legible) for names and headings, Oldania ADF Std for the wordmark
+   LAYOUT laptop: top bar, map left, sidebar right 360px, replay bar at the foot; phone: map, replay bar, sidebar
+   ART buttons, frames, icons and fonts come from the game (images/ui), set as CSS variables by the script */
+:root{color-scheme:dark;--umber:#403a36;--edge:#a49d91;--deep:#130f0f;--deep2:#1d1815;--navy:#0f1423;--gilt:#b18c50;--gold:#baac7d;
+  --ink:#dddddd;--mute:#a39d91;--line:#3d3631;--cyan:#22b8ec;--good:#7bc47f;--bad:#e2686a;--title:Texturina,Georgia,serif;--mark:Oldania,Texturina,Georgia,serif;--ui:'Alegreya Sans',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#000;color:var(--ink);font:16px/1.5 var(--ui);font-variant-numeric:lining-nums;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button,select{font:inherit;color:inherit}
+/* the game's buttons: navy-teal with a bronze bevel (button_H22), copper menu buttons, square replay buttons */
+.wbtn,.sel,.talk nav button,.tipbox nav button,.saw,.golive,.home,.jn .hist button{
+  border:4px solid transparent;border-image:var(--i-button) 8 fill / 4px stretch;background:none;border-radius:0;
+  color:#f2efe6;cursor:pointer;text-shadow:0 1px 1px #000;font-weight:700}
+.wbtn:hover,.talk nav button:hover,.tipbox nav button:hover,.saw:hover,.golive:hover,.home:hover,.jn .hist button:hover{border-image-source:var(--i-button-active)}
+.wbtn:active,.talk nav button:active,.tipbox nav button:active,.saw:active,.golive:active,.home:active{border-image-source:var(--i-button-pressed)}
+/* a dropdown: the button's frame without its fill (which would cover the arrow), the fill redrawn under the arrow */
+.sel{padding:3px 28px 3px 10px;max-width:300px;font-size:14px;appearance:none;-webkit-appearance:none;border-image:var(--i-button) 8 / 4px stretch;
+  background:linear-gradient(45deg,transparent 50%,var(--gold) 50%) right 15px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--gold) 50%) right 9px center/6px 6px no-repeat,
+  radial-gradient(ellipse at 50% 50%,#053049,#021729 75%) padding-box}
+.sel:hover{border-image-source:var(--i-button-active)}
+@media(min-width:1600px){.bar .sel{max-width:380px}}
+.sel option{background:var(--navy);color:var(--ink)}
+.bar{display:flex;align-items:center;gap:14px;padding:7px max(1.2vw,12px,env(safe-area-inset-left,0px));padding-top:calc(7px + env(safe-area-inset-top,0px));
+  background:linear-gradient(#2d2723,#1b1714);border-bottom:1px solid #000;box-shadow:0 1px 0 rgba(196,166,108,.32),0 6px 16px rgba(0,0,0,.5);position:relative;z-index:3;flex-wrap:wrap}
+.home{padding:2px 12px;font-size:13px;border-image-source:var(--i-tab);border-image-slice:6 fill;border-width:3px}
+.home:hover{border-image-source:var(--i-tab-active)}.home:active{border-image-source:var(--i-tab-pressed)}
+.where{display:flex;gap:6px 14px;align-items:center;flex:1;flex-wrap:wrap}
+.where b{font:400 23px/1.1 var(--title);color:#e9dcb4;letter-spacing:.01em;text-shadow:0 1px 2px #000}
+.where span{color:#e8e4da;white-space:nowrap;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.where span:empty{display:none}
+.where .ico{width:24px;height:24px;image-rendering:pixelated}
+.where .todimg{height:24px;width:auto;border:1px solid #000;outline:1px solid #6b635a}
+.seg{display:inline-flex;gap:4px}
+.seg button{border:3px solid transparent;border-image:var(--i-tab) 6 fill / 3px stretch;background:none;padding:2px 12px;cursor:pointer;color:#cfc9bd;font-size:13px;font-weight:700;text-shadow:0 1px 1px #000}
+.seg button:hover{border-image-source:var(--i-tab-active)}
+.seg button[aria-pressed=true]{border-image-source:var(--i-tab-pressed);color:#fff}
+.chk{display:flex;gap:7px;align-items:center;color:#e8e4da;cursor:pointer;white-space:nowrap;font-size:14px}
+.chk input{appearance:none;-webkit-appearance:none;margin:0;width:18px;height:18px;background:var(--i-check) center/contain no-repeat;cursor:pointer}
+.chk input:checked{background-image:var(--i-check-on)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+.map{position:relative;overflow:hidden;background:#000;touch-action:none;cursor:grab}
+.map canvas{position:absolute;inset:0;width:100%;height:100%}
+.banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .4s}
+.banner.on{opacity:1}
+.banner b{display:block;font:400 clamp(32px,4.6vw,56px)/1.1 var(--title);color:var(--gold);text-shadow:0 2px 3px #000,0 0 18px #000}
+.banner span{color:#e8e4da;text-shadow:0 1px 8px #000}
+/* map overlays: the game's thin menu frame on navy */
+.tip,.legend,.score{border:2px solid transparent;border-image:var(--i-frame-thin) 2 / 2px round;background:rgba(15,20,35,.9);background-clip:padding-box}
+.tip{position:absolute;pointer-events:none;padding:10px 12px;display:grid;grid-template-columns:56px 1fr;gap:4px 12px;font-size:13px;min-width:210px}
+.tip canvas{position:static;width:56px;height:56px;grid-row:span 4;image-rendering:pixelated}
+.tip b{font-size:15px;color:var(--gold)}
+.legend{position:absolute;left:12px;bottom:12px;display:flex;gap:12px;flex-wrap:wrap;padding:5px 10px;font-size:13px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px;border:1px solid #000;transform:rotate(45deg) scale(.85)}
+/* the scoreboard: both commanders face each other across the top of the field, the side to move lit */
+.score{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:stretch;padding:0;font-variant-numeric:lining-nums tabular-nums;border:0!important;background:none!important;filter:drop-shadow(0 6px 14px rgba(0,0,0,.6));max-width:calc(100% - 20px)}
+.score .sd{display:flex;align-items:center;gap:10px;padding:6px 14px;background:linear-gradient(rgba(16,20,34,.94),rgba(9,11,20,.94));border:1px solid rgba(196,166,108,.45);position:relative;transition:box-shadow .3s}
+.score .sd.l{border-right:0;clip-path:polygon(0 0,100% 0,100% 100%,14px 100%,0 calc(100% - 14px))}
+.score .sd.r{border-left:0;flex-direction:row-reverse;clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%)}
+.score .sd.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;background:var(--c);box-shadow:0 0 10px var(--c)}
+.score .nm{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.score .sd.r .nm{align-items:flex-end}
+.score .nm b{font:400 18px/1.1 var(--title);color:#f1e7c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.score .nm small{font-size:11.5px;color:#a9a294;letter-spacing:.04em}
+.score .ct{display:flex;gap:10px;font-size:13px;color:#e6dfcf}
+.score .ct span{display:inline-flex;align-items:center;gap:3px}
+.score .ct img{width:20px;height:20px;image-rendering:pixelated}
+.score .mid{display:grid;place-items:center;padding:0 12px;background:linear-gradient(#2a231c,#16120e);border-block:1px solid rgba(196,166,108,.6);font:400 13px var(--title);color:#d9c58e;letter-spacing:.06em}
+.crest{display:block;flex:none}
+.live{color:#ff8a7a;font-weight:700}
+.stalled{color:#e0b060;font-weight:700}
+/* the sidebar: umber with a stone edge, a dark inset panel like the unit report */
+.side{display:grid;grid-template-rows:auto minmax(0,1fr);border-left:1px solid #000;box-shadow:inset 1px 0 0 rgba(196,166,108,.28);background:linear-gradient(#221d1a,#16120f);min-height:0;padding:8px 8px 0}
+.tabs{display:flex;gap:4px;padding-bottom:6px}
+.tabs button{flex:1;border:3px solid transparent;border-image:var(--i-tab) 6 fill / 3px stretch;background:none;padding:3px 8px;cursor:pointer;color:#cfc9bd;font-weight:700;font-size:14px;text-shadow:0 1px 1px #000}
+.tabs button:hover{border-image-source:var(--i-tab-active)}
+.tabs button[aria-selected=true]{border-image-source:var(--i-tab-pressed);color:#fff}
+.feed,.pane{overflow-y:auto;padding:6px 14px 40px;min-height:0;background:#0d0b0a;border:1px solid #000;box-shadow:inset 0 0 0 1px rgba(196,166,108,.14),inset 0 10px 18px rgba(0,0,0,.5);
+  scrollbar-color:#4d453d #0d0b0a}
+.think{margin:6px 0;padding:6px 10px;border-left:2px solid #6b5a3a;color:#cfc9bd;font-size:13px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.think.open{display:block}
+.think i{font-style:normal;color:var(--gold);margin-right:6px}
+.saw{padding:1px 10px;font-size:12px;margin-top:6px}
+/* dialogs: the game's gilt frame on its navy ground */
+dialog,.talk .box,.menu-panel{border:5px solid transparent;border-image:var(--i-frame) 5 / 5px round;background:var(--i-dialog-bg) var(--navy);background-clip:padding-box}
+dialog{color:var(--ink);border-radius:0;padding:0;width:min(920px,94vw);max-height:86vh}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #3a3f55}
+dialog header b{font:400 22px var(--title);color:var(--gold)}
+.stand{--data:#d28e05;--grid:#262c42;--axis:#9aa3b5;--muted:#6b7088;--rule:#2b3149;--rule2:#1e2338;--ink2:#c9cdd8;--ink3:#8f97ab;width:min(1180px,97vw);max-height:93vh}
+.stand header{gap:14px;padding:10px 18px}
+.stand header .seg{margin-right:auto}
+.standbody{padding:22px 30px 34px;max-height:calc(93vh - 62px);overflow:auto;font-variant-numeric:lining-nums tabular-nums}
+.standbody h4{font:400 20px var(--title);color:var(--gold);margin:18px 0 4px}
+.standbody h4:first-child{margin-top:0}
+.standbody p.note{color:var(--ink2);font-size:13px;margin:2px 0 10px;max-width:72ch}
+.standbody svg{display:block;width:100%;max-width:820px;height:auto;font:12px var(--ui)}
+.standbody svg.crest{display:inline-block;width:22px;height:auto}
+.standbody .key{display:flex;gap:18px;color:#cfd3dc;font-size:13px;margin:4px 0 6px;flex-wrap:wrap}
+.standbody .key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--data)}
+.standbody .key i.ring{background:none;border:2px solid var(--data);width:8px;height:8px}
+.standbody table{border-collapse:collapse;width:100%;font-size:13px;margin-top:8px}
+.standbody th{color:var(--gold);font-weight:700;text-align:left;border-bottom:1px solid var(--rule);padding:5px 8px}
+.standbody td{padding:4px 8px;border-bottom:1px solid var(--rule2);color:#dde0e6}
+.standbody td.num,.standbody th.num{text-align:right}
+.standbody details{margin-top:8px}
+.standbody summary{cursor:pointer;color:var(--ink2);font-size:13px}
+.standbody .nodata{color:var(--ink2);padding:18px 0;margin:0}
+.standbody h4.sub{font-size:17px;margin-top:22px}
+.standbody .mute{color:var(--ink3);font-weight:400}
+.standbody a{color:var(--gold);text-decoration:underline;text-decoration-color:rgba(186,172,125,.4);text-underline-offset:3px}
+.standbody a:hover{text-decoration-color:var(--gold)}
+/* the head-to-head report */
+.standbody h4.sec{font:700 11.5px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--gilt);margin:30px 0 8px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
+.standbody p.cap{color:var(--ink3);font-size:12.5px;line-height:1.5;margin:8px 0 0;max-width:86ch}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.standbody table.lb2{margin:0;font-size:14px}
+.lb2 th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:700;border-bottom:1px solid var(--rule);padding:8px 10px;white-space:nowrap;vertical-align:bottom}
+.lb2 td{padding:11px 10px;border-bottom:1px solid var(--rule2);vertical-align:middle;white-space:nowrap}
+.lb2 tbody tr:hover td{background:rgba(255,255,255,.025)}
+.lb2 .rk b{font:800 21px var(--ui);color:#f3eedf;vertical-align:middle}
+.lb2 .mdl .crest{display:inline-block;vertical-align:middle;margin-right:10px}
+.hmt td.hm{cursor:pointer}.hmt td.hm:hover{box-shadow:inset 0 0 0 1px rgba(246,239,220,.55)}
+.standbody h4.sec.first{margin-top:4px}
+.res{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-right:10px}
+.res svg{width:15px;height:15px}
+.res .w{color:#d9b25a}
+.res .l{color:#e0625a}
+.lb2 .out{font-weight:700}
+.lb2 .out.won{color:#e9cf8a}
+.lb2 .out.lost{color:#f0a49e}
+.grid{border-collapse:collapse;margin:0;font-size:14px;width:100%}
+.grid th,.grid td{padding:7px 6px;border-bottom:1px solid var(--rule2);white-space:nowrap}
+.grid thead th{font-size:12px;font-weight:700;color:var(--ink3);border-bottom:1px solid var(--rule);vertical-align:bottom}
+.grid th.bn{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.grid th.gm{text-align:center;width:11%;min-width:64px}
+.grid th.gm .crest{display:block;margin:0 auto 4px}
+.grid th.gm span{display:block;white-space:normal;line-height:1.2;color:#e6dfcc}
+.grid .gcamp th{text-align:left;font-family:var(--title,inherit);font-size:13px;font-weight:700;color:#d9b25a;padding-top:16px;border-bottom:1px solid var(--rule)}
+.grid td.bn{color:#e6dfcc;text-align:left;font-size:15px}
+.grid td.gc{text-align:center}
+.grid td.gc svg{display:inline-block;width:17px;height:17px;vertical-align:middle}
+.grid td.gc .w{color:#d9b25a}
+.grid td.gc .l{color:#e0625a}
+.grid .gnone{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ink3);opacity:.5;vertical-align:middle}
+.grid tbody tr:hover td{background:rgba(255,255,255,.025)}
+.grid tfoot td{border-bottom:none;padding-top:10px}
+.grid tfoot tr:first-child td{border-top:1px solid var(--rule)}
+.grid tfoot td.bn{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:700}
+.grid tfoot b{color:#f3eedf;font-size:15px}
+.gkey{display:none}
+@media(max-width:760px){.grid th.gm span{display:none}.grid th.gm{min-width:0}.grid td.bn{white-space:normal;min-width:96px}.grid th,.grid td{padding:7px 3px}.gkey{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:13px;color:#e6dfcc}.gkey span{display:inline-flex;align-items:center;gap:5px}}
+.camps .m-only{display:none}
+@media(max-width:760px){.camps .camp,.camps .rescol{display:none}.camps .m-only{display:block;margin:4px 0 0 32px;font-weight:400;font-size:14px}.camps td.mdl{white-space:normal}}
+.lb2 .mdl b{font-weight:700;color:#f3eedf;font-size:15px}
+.lb2 th.ci,.lb2 td.ci{width:34%;min-width:230px;padding-left:18px;padding-right:18px}
+.lb2 .axis{position:relative;height:14px}
+.lb2 .axis span{position:absolute;transform:translateX(-50%);font-size:11px;letter-spacing:0;text-transform:none;font-weight:400;color:var(--axis)}
+.lb2 .cit{position:relative;height:22px;margin-top:10px}
+.lb2 .cit i{position:absolute;top:-11px;bottom:-11px;width:1px;background:var(--grid)}
+.lb2 .wh{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--data);border-radius:1px}
+.lb2 .wh::before,.lb2 .wh::after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:var(--data);border-radius:1px}
+.lb2 .wh::before{left:-1px}.lb2 .wh::after{right:-1px}
+.lb2 .cit em{position:absolute;top:-13px;transform:translateX(-50%);font-style:normal;font-size:11.5px;font-weight:700;color:#f3eedf}
+.lb2 .pt{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--data);box-shadow:0 0 0 2px #0f1423}
+.standbody table.hmt{margin:0;width:auto;border-collapse:separate;border-spacing:2px}
+.standbody table.hmt.maps{min-width:100%}
+.hmt td.hm{min-width:120px}
+.hmt th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink3);font-weight:700;border:0;padding:6px 8px;white-space:nowrap;text-align:center}
+.hmt tbody th{text-transform:none;letter-spacing:0;font-size:13px;color:#e2e0d8;font-weight:400;text-align:left;padding-right:14px}
+.hmt td{border:0;text-align:center;padding:7px 8px;color:#f6f2e6;min-width:74px;white-space:nowrap;background:#111729}
+.hmt td b{font-weight:700}
+.hmt td small{color:rgba(246,242,230,.72);margin-left:5px;font-size:11.5px}
+.hmt td.self{background:transparent;color:var(--ink3)}
+.hmt td.fac{background:transparent;text-align:left;color:var(--ink2);font-size:12.5px;min-width:0}
+.hmt.maps td.hm{min-width:64px}
+details.more{margin-top:26px;border-top:1px solid var(--rule)}
+details.more summary{cursor:pointer;list-style:none;padding:12px 0 4px;font:700 11.5px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--gilt)}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"+";display:inline-block;width:16px;color:var(--ink3)}
+details.more[open] summary::before{content:"\2212"}
+ul.method{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:13.5px;line-height:1.65;max-width:88ch}
+ul.method li{margin-bottom:4px}
+/* the roll: standings set like a heraldic register, gold rules on azure, square and sharp */
+.stand{--rule:rgba(196,164,96,.34);--rule2:rgba(196,164,96,.13);--grid:rgba(196,164,96,.14);--axis:#a99d80;--ink3:#a39a86;--data:#d9a53a}
+.stand header{align-items:flex-end;gap:0;padding:16px 28px 0;border-bottom:1px solid var(--rule)}
+.stand header b{font:500 27px/1 var(--title);color:#e7d6a4;padding-bottom:10px;margin-right:34px;letter-spacing:.01em}
+.stand header .seg{display:flex;gap:26px;margin-right:auto}
+.stand header .seg button{border:0;border-image:none;background:none;padding:0 1px 12px;position:relative;font:400 18px/1 var(--title);color:var(--ink3);text-shadow:none}
+.stand header .seg button:hover{color:#e6dcc2}
+.stand header .seg button[aria-pressed=true]{color:#f3e9cc}
+.stand header .seg button[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--gold) 18%,var(--gold) 82%,transparent)}
+.stand header .saw{margin-bottom:10px}
+.standbody{padding:26px 32px 36px}
+.standbody h4.sec{display:flex;align-items:center;gap:12px;font:500 21px/1.1 var(--title);letter-spacing:.01em;text-transform:none;color:#e2cf98;margin:36px 0 12px;padding:0;border:0}
+.standbody h4.sec::before{content:"";flex:none;width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
+.standbody h4.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--rule),transparent)}
+.standbody h4.sec.first{margin-top:2px}
+.lb2 th,.grid thead th,.grid th.bn,.grid tfoot td.bn,.hmt th{font:400 14.5px/1.2 var(--title);letter-spacing:.01em;text-transform:none;color:var(--ink3)}
+.lb2 th{padding:6px 10px 9px}
+.lb2 tbody tr:hover td,.grid tbody tr:hover td{background:rgba(196,164,96,.05)}
+.lb2 .rk b{font:600 21px/1 var(--title);color:var(--gold);letter-spacing:.04em}
+.lb2 .mdl b{font:500 17.5px/1.1 var(--title);color:#f1e7c9}
+.lb2 .wh,.lb2 .wh::before,.lb2 .wh::after{border-radius:0}
+.lb2 .pt{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:0;transform:rotate(45deg);box-shadow:0 0 0 2px #0f1423}
+.lb2 .cit em{font:600 13px var(--title);color:#f1e7c9;top:-15px}
+.hmt tbody th{font:500 16px var(--title);color:#efe4c4}
+.hmt th .crest,.hmt tbody th .crest{display:inline-block;vertical-align:-4px;margin-right:7px}
+.hmt td{background:#111729;outline:1px solid rgba(196,164,96,.10);outline-offset:-1px;font-size:14.5px}
+.hmt td small{font-size:12.5px}
+.hmt td.fac,.hmt td.self{outline:0}
+.hmt thead th:first-child{text-align:left}
+.hmt th.vs .crest{display:block;margin:0 auto 5px}
+.standbody table.lb2 td{font-size:15px}
+.grid th.gm span{font:500 15px/1.15 var(--title);color:#efe4c4}
+.grid .gcamp th{display:table-cell;font:500 17px/1.2 var(--title);color:#e2cf98;padding-top:20px}
+.grid .gcamp th::before{content:"";display:inline-block;width:5px;height:5px;background:var(--gold);transform:rotate(45deg);margin:0 10px 2px 2px;vertical-align:middle}
+.grid tfoot b{font:600 17px var(--title);color:#f1e7c9}
+.grid .gnone{border-radius:0;transform:rotate(45deg);width:4px;height:4px}
+details.more{border-top:1px solid var(--rule)}
+details.more summary{display:flex;align-items:center;gap:12px;font:500 19px var(--title);letter-spacing:.01em;text-transform:none;color:#e2cf98;padding:14px 0 4px}
+details.more summary::before{content:"";width:6px;height:6px;border:1px solid var(--gold);transform:rotate(45deg);margin:0 1px}
+details.more[open] summary::before{content:"";background:var(--gold)}
+.stand .vtip{background:rgba(12,14,24,.97);border:1px solid var(--rule);border-radius:0}
+@media(max-width:700px){.lb2 th:nth-child(4),.lb2 td:nth-child(4),.lb2 th:nth-child(6),.lb2 td:nth-child(6){display:none}.lb2 th.ci,.lb2 td.ci{min-width:0;width:auto;padding-left:8px;padding-right:4px;text-align:right}.lb2 th.ci .axis{display:none}.lb2 th.ci::after{content:'Rating'}.lb2 .cit{height:auto;margin:0}.lb2 .cit i,.lb2 .cit .wh,.lb2 .cit .pt{display:none}.lb2 .cit em{position:static;transform:none;font:600 16px var(--title)}.hmt th.vs span{display:none}.lb2 th,.lb2 td{padding-left:5px;padding-right:5px}.lb2 .mdl b{font-size:15.5px}.lb2 .mdl .crest{margin-right:6px}.lb2 .axis span:nth-child(even){display:none}.hmt td.hm{min-width:58px}.hmt td small{display:none}.hmt tbody th{font-size:14px;white-space:normal}.hmt th{white-space:normal}.stand header{flex-wrap:wrap;padding:12px 14px 0;row-gap:4px}.stand header b{font-size:23px;padding-bottom:6px}.stand header .saw{margin:0 0 6px auto}.stand header .seg{order:3;flex-basis:100%;gap:22px}.stand header .seg button{font-size:16px;padding:6px 1px 10px}.standbody{padding:16px 14px 26px;max-height:calc(93vh - 96px)}.rep h3{font-size:26px}}
+.vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
+dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
+.jn .meta{color:var(--mute);font-size:13px;margin-bottom:8px}
+.jn .body{background:var(--deep2);border:1px solid var(--line);padding:10px 12px;font-size:13px;white-space:pre-wrap}
+.jn mark{background:rgba(186,172,125,.25);color:#fff;border-radius:2px}
+.jn .hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.jn .hist button{padding:1px 8px;font-size:12px;font-weight:400}
+.jn .hist button.cur{border-image-source:var(--i-button-pressed);color:var(--gold)}
+.st h3{margin:14px 0 4px;font:400 18px var(--title);color:var(--gold)}
+.st svg{width:100%;height:110px;display:block}
+.st .key{display:flex;gap:14px;flex-wrap:wrap;color:var(--mute);font-size:13px}
+.st .key i{display:inline-block;width:10px;height:3px;margin-right:6px;vertical-align:3px}
+.st .marks{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;color:var(--mute);margin-top:6px}
+.st .marks i{display:inline-block;width:3px;height:12px;vertical-align:-1px}
+/* Title screen: the game's art full-bleed, a text menu in the manner of the big strategy games, the standings on a plaque */
+.title{position:fixed;inset:0;z-index:50;background:#0b0a08;transition:background-color 1.2s;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:20px 40px;padding:max(5vh,24px) max(5vw,18px) max(4vh,16px);color:#ece4d2;overflow:hidden}
+.title .art{position:absolute;inset:-2%;background:center/cover no-repeat;animation:drift 60s ease-in-out infinite alternate;transition:opacity 1.2s}
+/* the war table: on the title screen the featured game plays on the real board behind the menu */
+body.attract{grid-template-rows:minmax(0,1fr)}
+body.attract .bar,body.attract .side,body.attract .foot,body.attract .score,body.attract .legend,body.attract .tip,body.attract .empty,body.attract .banner{display:none!important}
+body.attract .stage{grid-template-columns:1fr}
+body.attract .map{height:100svh}
+.title.live{background:transparent}
+.title.live .art{opacity:0}
+@keyframes drift{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
+.title::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(5,6,10,.9) 0%,rgba(5,6,10,.66) 30%,rgba(5,6,10,.1) 62%,rgba(5,6,10,.3) 100%),linear-gradient(0deg,rgba(5,6,10,.8) 0%,rgba(5,6,10,0) 40%),radial-gradient(ellipse at 70% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.55) 100%);pointer-events:none}
+.title>*:not(.art){position:relative;z-index:2}
+.title h1{grid-column:1/-1;margin:0;font:400 clamp(42px,6vw,80px)/1 var(--mark);letter-spacing:.01em;color:#e7d6a4;text-shadow:0 3px 3px #000,0 0 30px rgba(0,0,0,.9)}
+.title h1 small{display:block;font:400 clamp(15px,1.3vw,18px)/1.5 var(--ui);letter-spacing:0;color:#ddd5c4;margin-top:14px;max-width:34em;text-shadow:0 1px 4px #000}
+.title h1::after{content:"";display:block;width:min(360px,70%);height:1px;margin-top:20px;background:linear-gradient(90deg,rgba(214,184,115,.8),rgba(214,184,115,0))}
+.menu{display:flex;flex-direction:column;gap:2px;align-self:start;margin-top:4px}
+.mi{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:none;border:0;padding:7px 0 7px 30px;position:relative;color:#e4d9bd;font:400 30px/1.1 var(--title);text-shadow:0 2px 4px #000,0 0 14px rgba(0,0,0,.8);cursor:pointer;text-decoration:none;text-align:left;transition:color .18s,transform .18s}
+.mi::before{content:"";position:absolute;left:6px;top:calc(7px + .55em);width:9px;height:9px;margin-top:-4.5px;background:#e6c878;box-shadow:0 0 10px rgba(240,205,120,.7);transform:rotate(45deg) scale(0);transition:transform .18s}
+.mi:hover,.mi:focus-visible{color:#fff3d2;transform:translateX(5px);outline:none}
+.mi:hover::before,.mi:focus-visible::before{transform:rotate(45deg) scale(1)}
+.mi.first{font-size:44px;margin-bottom:6px}
+.mi small{font:400 14px/1.35 var(--ui);color:#c9bea4;letter-spacing:0;text-shadow:0 1px 3px #000}
+.mi.quiet{font-size:22px;color:#b9ae94}
+@media(prefers-reduced-motion:reduce){.title .art{animation:none}.mi{transition:none}}
+.plaque{grid-column:2;grid-row:2/4;justify-self:end;align-self:end;width:min(390px,100%);padding:16px 20px 12px;border:5px solid transparent;border-image:var(--i-frame) 5 / 5px round;background:rgba(9,12,22,.86);background-clip:padding-box;color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:0 18px 40px rgba(0,0,0,.55);transition:transform .2s}
+.plaque:hover{transform:translateY(-2px)}
+.plaque .ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.plaque .ph b{font:400 24px var(--title);color:#e7d6a4}
+.plaque .ph span{font-size:13px;color:#b9ae94}
+.plaque:hover .ph span{color:#f1e7c9}
+.plaque .pr{display:grid;grid-template-columns:40px 30px minmax(0,1fr) auto;align-items:center;gap:12px;padding:8px 0;border-top:1px solid rgba(196,166,108,.16)}
+.plaque .lr{position:relative;width:40px;height:40px;display:grid;place-items:center;background:center/contain no-repeat;font:400 17px var(--title);color:#f6ecd2;text-shadow:0 1px 2px #000}
+.plaque .pr b{font:400 19px/1.1 var(--title);color:#f1e7c9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plaque .pr small{display:block;font-size:12.5px;color:#a9a294}
+.plaque .pr em{font-style:normal;font-weight:700;font-size:17px;color:#efe6cc;font-variant-numeric:lining-nums tabular-nums}
+.credit{grid-column:1;grid-row:3;align-self:end;color:#a89f8b;font-size:12px;max-width:30em;text-shadow:0 1px 3px #000}
+.credit a{color:var(--gold)}
+/* the replay browser */
+.pick{width:min(860px,97vw);max-height:92vh}
+.pick header{gap:10px 12px;flex-wrap:wrap}
+.pick header .seg{order:3;flex-basis:100%;flex-wrap:wrap}
+.picklist{max-height:calc(92vh - 64px);overflow:auto;padding:6px 16px 18px}
+.pgrp{font:700 11.5px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--gilt);margin:18px 4px 6px}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid #20263a;padding:8px 10px;color:inherit;font:inherit;cursor:pointer;text-align:left}
+.mrow:hover,.mrow:focus-visible{background:linear-gradient(90deg,rgba(196,166,108,.10),rgba(196,166,108,.02));outline:none;box-shadow:inset 3px 0 0 var(--gilt)}
+.mrow .ms{display:flex;align-items:center;gap:10px;min-width:0}
+.mrow .ms.l{flex-direction:row-reverse;text-align:right}
+.mrow .ms b{font-weight:700;color:#8f8a80;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .ms small{display:block;color:#7f7a70;font-size:12.5px}
+.mrow .ms.win b{color:#f6efdc}
+.mrow .ms.win small{color:#b7ae9a}
+.mrow .ms .lw{width:22px;height:22px;flex:none;background:center/contain no-repeat}
+.mrow .mc{text-align:center;font-size:12.5px;color:#a7a091;line-height:1.25}
+.mrow .mc b{display:block;font:400 15px var(--title);color:#d9c58e}
+.mrow.camp{grid-template-columns:minmax(0,1fr) auto}
+.mrow.camp b{color:#f1ead8}
+.mrow.camp span{color:#a7a091;font-size:13px}
+.picknone{color:var(--ink3,#8f97ab);padding:24px 4px}
+.talk{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:clamp(150px,22vw,260px) minmax(0,1fr);align-items:end;padding:0 max(4vw,16px) max(env(safe-area-inset-bottom,0px),14px);pointer-events:none}
+.talk img{width:100%;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.7));pointer-events:none}
+.talk .box{pointer-events:auto;padding:14px 20px 12px;margin-bottom:6px;min-height:150px;display:flex;flex-direction:column}
+.talk .who{color:var(--gold);font:400 22px var(--title)}
+.talk .who span{color:#a9b0bd;font:400 13px var(--ui);margin-left:10px}
+.talk p{margin:8px 0 10px;font-size:16px;line-height:1.55;color:#ebe6da;flex:1}
+.talk nav{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.talk nav span{color:#a9b0bd;font-size:13px;margin-right:auto;white-space:nowrap}
+.talk nav button{padding:2px 14px;font-size:14px}
+body.talking .plaque,body.talking .credit{visibility:hidden}
+/* the replay bar */
+.foot{display:flex;align-items:center;gap:8px;padding:7px max(1.2vw,12px,env(safe-area-inset-left,0px));padding-bottom:calc(7px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(#211c19,#151210);border-top:1px solid #000;box-shadow:0 -1px 0 rgba(196,166,108,.32),0 -6px 16px rgba(0,0,0,.45);position:relative;z-index:3}
+.btn{width:40px;height:40px;border:5px solid transparent;border-image:var(--i-square) 10 fill / 5px stretch;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
+.btn:hover{border-image-source:var(--i-square-active)}
+.btn:active{border-image-source:var(--i-square-pressed)}
+.btn img{width:24px;height:24px;image-rendering:pixelated;display:block}
+.btn img.back{transform:scaleX(-1)}
+.golive{height:40px;padding:0 12px;white-space:nowrap;color:#cfc9bd}
+.golive.on{color:#ffb3a8}
+.golive.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6b5a;margin-right:7px;vertical-align:0;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.golive.on::before{animation:none}}
+#speed{height:40px}
+.track{position:relative;flex:1;height:40px;cursor:pointer;background:#0d0b0a;border:1px solid #000;box-shadow:inset 0 0 0 1px rgba(196,166,108,.16)}
+.track canvas{position:absolute;inset:0;width:100%;height:100%}
+.clock{color:#e8e4da;font-size:13px;white-space:nowrap;min-width:150px;text-align:right}
+.empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font:400 22px var(--title)}
+.item{padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.hd{display:flex;justify-content:space-between;gap:10px;color:var(--mute);font-size:13px}
+.hd b{color:var(--gold);font-weight:700}
+.hd b.who{display:inline-flex;align-items:center;gap:7px;color:#efe6cc}
+.txt{margin:6px 0 4px;white-space:pre-wrap}
+.deciding{color:var(--mute);font-style:italic}
+.deciding::after{content:"";animation:dots 1.6s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media(prefers-reduced-motion:reduce){.deciding::after{animation:none;content:"..."}}
+.act{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:13px;color:var(--mute);margin-top:6px}
+.act .ok{color:var(--good)}.act .no{color:var(--bad)}
+.act .r{overflow-wrap:anywhere}
+.say{color:#d6d0c3;font-size:14px;padding:6px 0;border-bottom:0}
+.say b{color:var(--gold)}
+.chapter{padding:16px 0 8px}
+.chapter b{font:400 22px/1.15 var(--title);color:var(--gold);display:block}
+.chapter span{color:var(--mute);font-size:13px}
+.notes{background:var(--deep2);border:1px solid var(--line);padding:8px 10px;font-size:13px;white-space:pre-wrap;margin-top:8px;color:#d6d0c3}
+.end b{font:400 20px var(--title)}.end.victory b{color:var(--good)}.end.defeat b{color:var(--bad)}
+.now{box-shadow:inset 3px 0 0 var(--gilt);padding-left:10px;margin-left:-12px;padding-right:0}
+@media(max-width:760px){.talk .who span{display:block;margin:2px 0 0}.talk img{width:90px}.title{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto;gap:18px}.mi{font-size:25px;padding-left:24px}.mi.first{font-size:34px}.mi.quiet{font-size:19px}.plaque{grid-column:1;grid-row:3;justify-self:stretch;width:auto}.credit{grid-row:4}.talk{grid-template-columns:110px minmax(0,1fr);padding-inline:10px}.talk p{font-size:15px}.talk .box{min-height:170px}.mrow{grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);padding:8px 4px;gap:6px}.mrow .ms .crest{display:none}.mrow .ms .lw{width:16px;height:16px}.picklist{padding:4px 8px 14px}}
+@media(max-width:760px){.title::before{background:linear-gradient(0deg,rgba(5,6,10,.85),rgba(5,6,10,.55) 60%,rgba(5,6,10,.7))}}
+@media(max-width:620px){.score .ct{display:none}.score .nm b{font-size:15px;max-width:110px}.score .sd{padding:5px 10px}}
+@media(max-width:900px){.bar{gap:6px 10px;padding-block:6px}.bar .sel{flex-basis:calc(100% - 80px);max-width:none}.where{order:1;flex-basis:100%;gap:4px 12px}.seg,.chk{order:2}.where b{font-size:19px}.seg button{padding:2px 10px}body{overflow:auto;display:block}.stage{grid-template-columns:1fr}.map{height:62svh}.side{border-left:0;border-top:3px solid var(--edge)}.feed,.pane{max-height:none;overflow:visible}.foot{position:sticky;bottom:0;flex-wrap:wrap;z-index:5}.clock{min-width:0;text-align:left}.track{flex-basis:100%;order:5}}
+</style>
+
+<section class="title" id="title" aria-label="Title screen">
+  <div class="art" id="titleArt"></div>
+  <h1>The Bench for Wesnoth<small>AI models play The Battle for Wesnoth against each other.</small></h1>
+  <nav class="menu" id="menu">
+    <button class="mi first" id="mWatch"><span id="mWatchT">Watch</span><small id="mWatchSub"></small></button>
+    <button class="mi" id="mPick">Replays</button>
+    <button class="mi" id="mStand">Standings</button>
+    <button class="mi" id="mHow">How to watch</button>
+    <a class="mi quiet" href="https://github.com/dylantirandaz/wesnoth-bench">Source</a>
+  </nav>
+  <button class="plaque" id="podium" hidden aria-label="Open the standings"></button>
+  <p class="credit">Game art from <a href="https://www.wesnoth.org/">The Battle for Wesnoth</a>, GPL-2.0 or later. The Bench is not affiliated with the Wesnoth project.</p>
+</section>
+<div class="talk" id="talk" hidden>
+  <img id="talkImg" alt="">
+  <div class="box" role="dialog" aria-label="Grimdal Emberhand">
+    <div class="who">Grimdal Emberhand<span>Keeper of the Bench</span></div>
+    <p id="talkText"></p>
+    <nav><span id="talkPage"></span><button id="talkBack">Back</button><button id="talkNext">Next</button><button id="talkSkip">Skip</button></nav>
+  </div>
+</div>
+
+<header class="bar">
+  <button class="home" id="home" title="Back to the title screen">Menu</button>
+  <button class="home" id="pickBtn" title="All replays">Replays</button>
+  <div class="where"><b id="scn">Loading</b><span id="turn"></span><span id="tod"></span><span id="result"></span></div>
+  <div class="seg" role="group" aria-label="View">
+    <button id="vModel" aria-pressed="true">Model's view</button>
+    <button id="vFull" aria-pressed="false">Full view</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="follow" checked> Follow action</label>
+</header>
+
+<main class="stage">
+  <div class="map" id="map">
+    <canvas id="cv"></canvas>
+    <div class="banner" id="banner"><b id="bTitle"></b><span id="bSub"></span></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="legend" id="legend"></div>
+    <div class="score" id="score" hidden></div>
+    <div class="empty" id="empty">Loading the replay</div>
+  </div>
+  <aside class="side">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="feed" aria-selected="true">Feed</button>
+      <button role="tab" data-tab="journal" aria-selected="false">Journal</button>
+      <button role="tab" data-tab="stats" aria-selected="false">Stats</button>
+    </div>
+    <div class="feed" id="feed" aria-label="Model and story"></div>
+    <div class="pane jn" id="journal" hidden></div>
+    <div class="pane st" id="stats" hidden></div>
+  </aside>
+</main>
+
+<footer class="foot">
+  <button class="btn" id="prev" title="Previous decision (left arrow)" aria-label="Previous decision"><img class="back" data-ui="step.png" alt=""></button>
+  <button class="btn" id="play" title="Play or pause (space)" aria-label="Play or pause"><img id="playIcon" data-ui="play.png" alt=""></button>
+  <button class="btn" id="next" title="Next decision (right arrow)" aria-label="Next decision"><img data-ui="step.png" alt=""></button>
+  <button class="golive" id="goLive" hidden title="Jump to the live edge">Live</button>
+  <select class="sel" id="speed" aria-label="Speed"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option><option value="8">8×</option><option value="20">20×</option></select>
+  <div class="track" id="track"><canvas id="tl"></canvas></div>
+  <span class="clock" id="clock"></span>
+</footer>
+
+<dialog id="standDlg" class="stand" aria-label="Standings">
+  <header><b>Standings</b><span class="seg" role="tablist"><button data-st="h2h" aria-pressed="true">Head to head</button><button data-st="other" aria-pressed="false">Other tracks</button></span><button class="saw" id="standClose">Close</button></header>
+  <div class="standbody" id="standBody">Loading the standings</div>
+  <div class="vtip" id="vtip" hidden></div>
+</dialog>
+<dialog id="pickDlg" class="pick" aria-label="Replays">
+  <header><b>Replays</b><span class="seg" id="pickSeg" role="group" aria-label="Show"></span><button class="saw" id="pickClose">Close</button></header>
+  <div class="picklist" id="pickList"></div>
+</dialog>
+<dialog id="sawDlg"><header><b id="sawTitle">What it saw</b><button class="saw" id="sawClose">Close</button></header><pre id="sawText"></pre></dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+// Where the replay data lives: beside the page by default, or wherever <meta name="wesnoth-data"> points.
+const BASE = (document.querySelector('meta[name="wesnoth-data"]') || {}).content || '';
+// Title-screen art: beside the page when <meta name="wesnoth-ui"> says so, else with the replay images.
+const UI = (document.querySelector('meta[name="wesnoth-ui"]') || {}).content || `${BASE}images/ui/`;
+// The game's own chrome: button and frame images as CSS variables, its title face, and the icon images.
+{
+  const root = document.documentElement.style;
+  for (const n of ['button', 'button-active', 'button-pressed', 'tab', 'tab-active', 'tab-pressed', 'square', 'square-active',
+                   'square-pressed', 'frame', 'frame-thin', 'dialog-bg', 'check', 'check-on'])
+    root.setProperty(`--i-${n}`, `url("${UI}${n}.png")`);
+  const face = document.createElement('style');
+  face.textContent = `@font-face{font-family:Oldania;src:url("${UI}OldaniaADFStd-Regular.otf") format("opentype");font-display:swap}`;
+  document.head.appendChild(face);
+  document.querySelectorAll('img[data-ui]').forEach(i => i.src = UI + i.dataset.ui);
+}
+const TOD_ART = new Set(['dawn', 'morning', 'afternoon', 'dusk', 'firstwatch', 'secondwatch', 'underground', 'indoors', 'midday', 'midnight']);
+const todArt = id => { const k = String(id || '').replace(/^deep_/, '').replace(/_/g, ''); return TOD_ART.has(k) ? `${UI}tod-${k}.png` : null; };
+// Fresh data. raw.githubusercontent.com caches a branch for 5 minutes, but a URL naming a commit is fresh, so when
+// BASE is a branch there, the newest commit comes from the GitHub API (60 lookups an hour per visitor; repeat
+// lookups that find nothing new are free) or, faster, from an optional doorbell: <meta name="wesnoth-bell"> is a
+// server-sent-events URL (e.g. an ntfy.sh topic) that announces each new commit as it is published.
+const GH = BASE.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/$/);
+const BELL = (document.querySelector('meta[name="wesnoth-bell"]') || {}).content || '';
+let headSha = null, lastLookup = 0, apiBlocked = false, lastRing = 0;
+// The doorbell counts only once it has rung lately: a job started before it existed never rings it.
+const bellLive = () => Date.now() - lastRing < 120000;
+const dataBase = () => GH && headSha ? `https://raw.githubusercontent.com/${GH[1]}/${GH[2]}/${headSha}/` : BASE;
+async function lookupHead(){
+  if (!GH || apiBlocked) return headSha;
+  lastLookup = Date.now();
+  try {
+    const r = await fetch(`https://api.github.com/repos/${GH[1]}/${GH[2]}/commits/${GH[3]}`,
+                          {headers: {Accept: 'application/vnd.github.sha'}, cache: 'no-cache'});
+    if (r.status === 403 || r.status === 429) { apiBlocked = true; headSha = null; setTimeout(() => apiBlocked = false, 10 * 60000); }
+    else if (r.ok) { const t = (await r.text()).trim(); if (/^[0-9a-f]{40}$/.test(t)) headSha = t; }
+  } catch {}
+  return headSha;
+}
+const fresh = url => fetch(dataBase() === BASE ? `${url}?t=${Date.now()}` : url, {cache: dataBase() === BASE ? 'no-store' : 'default'});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TEAM = {red:'#e63b3b',blue:'#3f5bd6',green:'#62b664',purple:'#a24ac2',black:'#5a5a5a',brown:'#945027',orange:'#ff7e00',white:'#e1e1e1',teal:'#30cbc0'};
+const ORDER = ['red','blue','green','purple','black','brown','orange','white','teal'];
+const DUR = {move:260, attack:720, die:380, turn:220, scenario:1600, end:1800, decision:90, say:0, unit:0};
+const HW = 54, HH = 72;
+
+let runs = [], tiles = {}, R = null, E = [], T = [], snaps = [], total = 0;
+let clock = 0, cur = -1, playing = false, speed = 2, view = 'model', follow = true;
+let S = null;                      // reconstructed game state
+let anims = [];                    // active animations
+const imgs = {}, tinted = {};
+let terrainCache = null, fogCache = null, scale = 1;
+const cam = {x: 0, y: 0, z: 1};
+const cv = $('cv'), ctx = cv.getContext('2d'), tl = $('tl'), tctx = tl.getContext('2d');
+
+function img(src){
+  if (!imgs[src]) { const i = new Image(); if (BASE) i.crossOrigin = 'anonymous'; i.onload = () => { i.ok = true; dirtyTerrain = true; }; i.src = BASE + src; imgs[src] = i; }
+  return imgs[src];
+}
+// A head-to-head game: two models, one per side, each painted in its model's colour.
+const isMatch = () => !!(R && R.meta && R.meta.kind === 'match');
+const sideModel = side => isMatch() ? ((R.meta.sides || {})[side] || {}).model : R && R.meta.model;
+const short = m => String(m || 'model').split('/').pop();
+// The name people read: openai/gpt-6.2-astra high -> GPT-6.2 Astra. Keys and links keep the raw id (short, bare).
+const pretty = m => {
+  const n = short(m).replace(/ (high|medium|low|xhigh|max)$/, '').replace(/-\d{4}$/, '');
+  const cap = ws => ws.filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1));
+  for (const [p, b] of [['gpt-', 'GPT'], ['glm-', 'GLM']]) if (n.startsWith(p)) { const [v, ...rest] = n.slice(p.length).split('-'); return [`${b}-${v}`, ...cap(rest)].join(' '); }
+  return cap(n.split('-')).map(w => w === 'Deepseek' ? 'DeepSeek' : w).join(' ');
+};
+const sideName = side => { if (isMatch()) return pretty(sideModel(side)); const t = S && S.sides.find(q => q.side === side); return t && t.agent ? modelName(R.meta.model) : (t && t.team) || `Side ${side}`; };
+const scnName = n => String(n || '').replace(/^\dp\s*[—-]\s*/, '');
+const pkey = e => isMatch() && e.side ? `${e.side}:${e.d}` : String(e.d);
+function sideColor(side){
+  if (isMatch() && sideModel(side)) return MODEL_COLOR(sideModel(side));
+  const s = S && S.sides && S.sides.find(t => t.side === side);
+  const c = s && s.color;
+  if (c && TEAM[c]) return TEAM[c];
+  if (c && /^\d+$/.test(c)) return TEAM[ORDER[(+c - 1) % 9]];
+  return TEAM[ORDER[(side - 1) % 9]];
+}
+// Wesnoth sprites mark team colour with a magenta palette; recolour it the way the game does, by brightness.
+function tint(src, color){
+  const key = src + color;
+  if (tinted[key]) return tinted[key];
+  const im = img('images/' + src);
+  if (!im.ok) return null;
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+  const tr = parseInt(color.slice(1,3),16), tg = parseInt(color.slice(3,5),16), tb = parseInt(color.slice(5,7),16);
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i], gg = p[i+1], b = p[i+2];
+    if (!p[i+3] || r - gg < 40 || b - gg < 8 || b > r + 20) continue;
+    const L = (0.3*r + 0.59*gg + 0.11*b) / 255, m = 0.31;
+    const k = L <= m ? L / m : (L - m) / (1 - m);
+    if (L <= m) { p[i] = tr*k; p[i+1] = tg*k; p[i+2] = tb*k; }
+    else { p[i] = tr + (255-tr)*k; p[i+1] = tg + (255-tg)*k; p[i+2] = tb + (255-tb)*k; }
+  }
+  g.putImageData(d, 0, 0);
+  return tinted[key] = c;
+}
+
+const hexXY = (x, y) => [(x - 1) * HW, (y - 1) * HH + (x % 2 === 0 ? HH / 2 : 0)];
+const center = (x, y) => { const [a, b] = hexXY(x, y); return [a + 36, b + 36]; };
+
+let dirtyTerrain = true, dirtyFog = true, pendingFrame = false;
+function buildTerrain(){
+  dirtyTerrain = false;
+  if (!S || !S.map) return;
+  const w = S.map[0].length, h = S.map.length;
+  const W = w * HW + 18, H = h * HH + 36;
+  scale = W > 2600 || H > 2600 ? 0.5 : 1;
+  const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+  const g = c.getContext('2d'); g.scale(scale, scale);
+  // The board as the game draws it (rendered by the engine when the replay was bundled); tiles until it loads
+  const bd = S.board && img(S.board);
+  if (bd && bd.ok) { g.drawImage(bd, 0, 0); terrainCache = c; dirtyFog = true; return; }
+  for (let y = 1; y <= h; y++) for (const par of [1, 0]) for (let x = 1; x <= w; x++) {
+    if (x % 2 !== par) continue;
+    const [px, py] = hexXY(x, y);
+    for (const src of (tiles[S.map[y-1][x-1]] || [])) { const im = img(src); if (im.ok) g.drawImage(im, px, py); }
+  }
+  terrainCache = c; dirtyFog = true;
+}
+function buildFog(){
+  dirtyFog = false;
+  if (!terrainCache || !S.fog) { fogCache = null; return; }
+  const c = document.createElement('canvas'); c.width = terrainCache.width; c.height = terrainCache.height;
+  const g = c.getContext('2d'); g.scale(scale, scale);
+  S.fog.forEach((row, y) => { for (let x = 0; x < row.length; x++) {
+    if (row[x] === '0') continue;
+    const [px, py] = hexXY(x + 1, y + 1);
+    g.fillStyle = row[x] === '2' ? 'rgba(4,4,6,.97)' : 'rgba(6,7,10,.52)';
+    g.beginPath(); g.moveTo(px + 18, py); g.lineTo(px + 54, py); g.lineTo(px + 72, py + 36); g.lineTo(px + 54, py + 72); g.lineTo(px + 18, py + 72); g.lineTo(px, py + 36); g.closePath(); g.fill();
+  }});
+  fogCache = c;
+}
+
+// ---- events -> state
+function blank(){ return {units: new Map(), board: null, villages: [], tod: null, turn: 0, side: 0, map: null, fog: null, sides: [], scn: null, maxTurns: null, index: 0, result: null, gold: []}; }
+function apply(e, animate){
+  switch (e.ev) {
+    case 'scenario':
+      S.scn = e.name || e.id; S.sides = e.sides; S.maxTurns = e.max_turns; S.index = (S.index || 0) + 1; S.result = null;
+      S.units = new Map(); S.fog = null;
+      if (animate) { banner(e.name || e.id, `Battle ${S.index}`); pendingFrame = true; }
+      break;
+    case 'turn':
+      S.units = new Map(e.units.map(u => [u.id, u])); S.villages = e.villages; S.tod = e.tod; S.turn = e.turn; S.side = e.side;
+      if (e.gold) S.gold = e.gold;
+      if (e.map) { S.map = e.map.map(r => r.split(' ')); S.board = e.board || null; dirtyTerrain = true; }
+      if (e.fog) { S.fog = e.fog; dirtyFog = true; }
+      break;
+    case 'move': {
+      const u = S.units.get(e.id); if (!u) break;
+      if (animate && (u.x !== e.x || u.y !== e.y)) { anims.push({kind:'move', id:e.id, from:[u.x,u.y], to:[e.x,e.y], t0:clock, d:DUR.move}); focus(e.x, e.y, e.v); }
+      u.x = e.x; u.y = e.y; u.v = e.v; break; }
+    case 'attack': {
+      const a = S.units.get(e.a), d = S.units.get(e.d);
+      if (animate && a && d) { anims.push({kind:'attack', a:[a.x,a.y], d:[d.x,d.y], da:e.a_hp0 - e.a_hp, dd:e.d_hp0 - e.d_hp, t0:clock, d0:DUR.attack, v:e.v, aw:e.aw}); focus(d.x, d.y, e.v); }
+      if (a) a.hp = e.a_hp; if (d) d.hp = e.d_hp; break; }
+    case 'die': {
+      const u = S.units.get(e.id);
+      if (u && animate) anims.push({kind:'die', u:{...u}, t0:clock, d:DUR.die});
+      S.units.delete(e.id); break; }
+    case 'unit': S.units.set(e.unit.id, e.unit); break;
+    case 'end': S.result = e.result;
+      if (animate) { if (isMatch()) { const w = R.meta.winner_side; banner(w ? `${pretty(sideModel(w))} wins` : 'Draw', `${scnName(S.scn)}, turn ${e.turn}`); }
+                     else banner(e.result === 'victory' ? 'Victory' : 'Defeat', `${S.scn}, turn ${e.turn}`); }
+      break;
+  }
+}
+function banner(title, sub){
+  $('bTitle').textContent = title; $('bSub').textContent = sub;
+  const b = $('banner'); b.classList.add('on'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('on'), 1700 / Math.max(1, speed / 2));
+}
+function seek(i){
+  i = Math.max(-1, Math.min(E.length - 1, i));
+  let s = -1;
+  for (const k of snaps) { if (k <= i) s = k; else break; }
+  S = blank();
+  if (s >= 0) { Object.assign(S, structuredCloneLite(snapState[s])); }
+  for (let k = (s >= 0 ? s + 1 : 0); k <= i; k++) apply(E[k], false);
+  cur = i; clock = i >= 0 ? T[i] : 0; anims = [];
+  dirtyTerrain = true; renderFeed(true); renderSide(true); hud();
+}
+const structuredCloneLite = st => ({...st, units: new Map([...st.units].map(([k, u]) => [k, {...u}])), villages: st.villages.map(v => v.slice()), gold: (st.gold || []).map(g => g.slice())});
+let snapState = {};
+let JOURNAL = [], STATS = [], MARKS = [];
+const isAgent = side => !!(S.sides.find(t => t.side === side) || {}).agent;
+const teamOf = side => isMatch() ? (side === 1 ? 'model' : 'other') : isAgent(side) ? 'model' : 'other';
+function tally(){
+  const r = {model: {army: 0, villages: 0, gold: 0}, other: {army: 0, villages: 0, gold: 0}};
+  for (const u of S.units.values()) r[teamOf(u.side)].army += u.cost || 0;
+  for (const [, , o] of S.villages) if (o) r[teamOf(o)].villages++;
+  for (const [side, g] of S.gold || []) { const t = S.sides.find(q => q.side === side); if (t && !t.hidden) r[teamOf(side)].gold += g; }
+  return r;
+}
+function index(){
+  T = []; snaps = []; snapState = {}; JOURNAL = []; STATS = []; MARKS = []; let t = 0, dangerTurn = null;
+  S = blank();
+  E.forEach((e, i) => {
+    t += (DUR[e.ev] ?? 0); T.push(t);
+    if (e.ev === 'die') {
+      const u = S.units.get(e.id), who = u && esc(u.name || u.a || u.type), mine = u && (isMatch() || isAgent(u.side));
+      if (u && mine && u.lvl >= 2) MARKS.push({k: i, kind: 'vet', label: `${who}, a level ${u.lvl} veteran${isMatch() ? ` of ${esc(sideName(u.side))}` : ''}, was lost`});
+      if (u && u.leader && (isMatch() || !isAgent(u.side))) MARKS.push({k: i, kind: 'leader', label: isMatch() ? `${esc(sideName(u.side))}'s leader ${who} was killed` : `Enemy leader ${who} was killed`});
+    }
+    if (e.ev === 'attack') {
+      const d = S.units.get(e.d);
+      if (d && (isMatch() || isAgent(d.side)) && d.leader && e.d_hp > 0 && e.d_hp / d.mhp < 0.3 && dangerTurn !== `${S.index}:${S.turn}`) {
+        dangerTurn = `${S.index}:${S.turn}`; MARKS.push({k: i, kind: 'danger', label: `${esc(d.name || d.type)} down to ${e.d_hp} HP`});
+      }
+    }
+    if (e.ev === 'unit' && e.unit.kind === undefined && e.kind === 'post advance' && (isMatch() || isAgent(e.unit.side))) MARKS.push({k: i, kind: 'lvl', label: `${esc(e.unit.name || e.unit.a || e.unit.type)} became a ${esc(e.unit.type)}`});
+    apply(e, false);
+    if (e.ev === 'turn') { snaps.push(i); snapState[i] = structuredCloneLite(S); STATS.push({k: i, battle: S.index, turn: S.turn, ...tally()}); }
+    if (e.ev === 'decision') { const p = R.panel[pkey(e)]; if (p && p.notes !== undefined) JOURNAL.push({k: i, d: e.d, side: e.side, turn: e.turn, text: p.notes}); }
+  });
+  total = t;
+  DEC = []; E.forEach((e, i) => { if (e.ev === 'decision') DEC.push(i); });
+}
+const MARK_COLORS = {vet: '#e2686a', lvl: '#ebe8e2', danger: '#f0a04b', leader: '#f0d36a'};
+
+// ---- journal and stats panes
+let tab = 'feed';
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('[data-tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+  $('feed').hidden = tab !== 'feed'; $('journal').hidden = tab !== 'journal'; $('stats').hidden = tab !== 'stats';
+  renderSide(true);
+});
+let lastSide = -2;
+function renderSide(force){
+  if (!force && cur === lastSide) return;
+  lastSide = cur;
+  if (tab === 'journal') renderJournal(); else if (tab === 'stats') renderStats();
+}
+function renderJournal(){
+  if (isMatch()) {
+    const html = [1, 2].map(side => { const mine = JOURNAL.filter(n => n.k <= cur && n.side === side), now = mine[mine.length - 1];
+      return `<h3><span style="color:${sideColor(side)}">&#9670;</span> ${esc(sideName(side))}</h3>` + (now ? `<div class="meta">Turn ${now.turn}</div><div class="body">${esc(now.text)}</div>` : '<p class="meta">No notes yet.</p>'); }).join('');
+    $('journal').innerHTML = html; return;
+  }
+  const seen = JOURNAL.filter(n => n.k <= cur);
+  if (!seen.length) { $('journal').innerHTML = '<p class="meta">The model has not written any notes yet. Its notes are the only memory it keeps across resets.</p>'; return; }
+  const now = seen[seen.length - 1], prev = seen.length > 1 ? new Set(seen[seen.length - 2].text.split('\n')) : new Set();
+  const body = now.text.split('\n').map(l => prev.size && !prev.has(l) && l.trim() ? `<mark>${esc(l)}</mark>` : esc(l)).join('\n');
+  $('journal').innerHTML = `<h3>${esc(modelName(R.meta.model))}'s notes</h3><div class="meta">Written at decision ${now.d + 1}, turn ${now.turn}. ${seen.length > 1 ? 'Highlighted lines are new since the last version.' : ''}</div><div class="body">${body}</div>`
+    + `<div class="meta" style="margin-top:14px">Earlier versions</div><div class="hist">${seen.slice(-40).map(n => `<button data-k="${n.k}" class="${n === now ? 'cur' : ''}">Decision ${n.d + 1}</button>`).join('')}</div>`;
+}
+$('journal').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) { setPlaying(false); seek(+b.dataset.k); } });
+function chart(series, key, label){
+  if (series.length < 2) return '';
+  const W = 320, H = 100, pad = 4, vals = series.flatMap(r => [r.model[key], r.other[key]]), max = Math.max(1, ...vals);
+  const x = j => pad + j / (series.length - 1) * (W - 2 * pad), y = v => H - pad - v / max * (H - 2 * pad);
+  const line = who => series.map((r, j) => `${j ? 'L' : 'M'}${x(j).toFixed(1)},${y(r[who][key]).toFixed(1)}`).join('');
+  const at = series.findIndex(r => r.k > cur), j = at < 0 ? series.length - 1 : Math.max(0, at - 1);
+  const agent = S.sides.find(t => t.agent), mc = isMatch() ? sideColor(1) : agent ? sideColor(agent.side) : '#e63b3b', oc = isMatch() ? sideColor(2) : '#7d828a';
+  return `<h3>${label}</h3><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${line('other')}" fill="none" stroke="${oc}" stroke-width="${isMatch() ? 2.2 : 1.5}" vector-effect="non-scaling-stroke"/><path d="${line('model')}" fill="none" stroke="${mc}" stroke-width="2.2" vector-effect="non-scaling-stroke"/><line x1="${x(j)}" x2="${x(j)}" y1="0" y2="${H}" stroke="#ebe8e2" stroke-opacity=".5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function renderStats(){
+  const series = STATS.filter(r => r.battle === S.index);
+  const agent = S.sides.find(t => t.agent), mc = isMatch() ? sideColor(1) : agent ? sideColor(agent.side) : '#e63b3b';
+  $('stats').innerHTML = `<div class="key"><span><i style="background:${mc}"></i>${esc(isMatch() ? sideName(1) : modelName(R.meta.model))}</span><span><i style="background:${isMatch() ? sideColor(2) : '#7d828a'}"></i>${isMatch() ? esc(sideName(2)) : 'Other sides'}</span></div>`
+    + (series.length < 2 ? '<p class="meta">Charts fill in as the battle goes on.</p>' : chart(series, 'army', 'Army value (gold cost of units on the map)') + chart(series, 'villages', 'Villages held') + chart(series, 'gold', 'Gold in the treasury'))
+    + `<h3>Timeline marks</h3><div class="marks"><i style="background:${MARK_COLORS.vet}"></i><span>a veteran (level 2 or higher) was lost</span><i style="background:${MARK_COLORS.lvl}"></i><span>a unit levelled up</span><i style="background:${MARK_COLORS.danger}"></i><span>${isMatch() ? 'a leader' : "the model's leader"} fell below 30% HP</span><i style="background:${MARK_COLORS.leader}"></i><span>${isMatch() ? 'a leader' : 'an enemy leader'} was killed</span></div>`;
+}
+
+// ---- feed
+// The feed is built once per run: story lines, battle titles, ends and decisions, in timeline order.
+let FEED = [], feedCount = [];
+function buildFeed(){
+  FEED = []; feedCount = [];
+  let battle = 0, storyStart = 0;
+  E.forEach((e, k) => {
+    if (e.ev === 'scenario' && isMatch()) {
+      const sd = R.meta.sides || {};
+      FEED.push({k, html:`<div class="item chapter"><b>${esc(scnName(e.name || e.id))}</b><span>${esc(pretty(sd[1] && sd[1].model))} (${esc(sd[1] && sd[1].faction)}) against ${esc(pretty(sd[2] && sd[2].model))} (${esc(sd[2] && sd[2].faction)}), ${e.max_turns} turns</span></div>`});
+      storyStart = FEED.length;
+    }
+    else if (e.ev === 'scenario') {
+      battle++;
+      FEED.splice(storyStart, 0, {k, html:`<div class="item chapter"><b>${esc(e.name || e.id)}</b><span>Battle ${battle}${e.max_turns > 0 ? `, ${e.max_turns} turns` : ', no turn limit'}${e.difficulty ? `, ${esc(e.difficulty.toLowerCase())}` : ''}</span></div>`});
+      for (let j = storyStart + 1; j < FEED.length; j++) FEED[j].k = k;
+    }
+    else if (e.ev === 'say' && isMatch() && /^\[enemy turn\]/.test(e.text)) {}       // each side's report of the other's attacks: the map shows them
+    else if (e.ev === 'end' && isMatch()) { const w = R.meta.winner_side; FEED.push({k, html:`<div class="item end ${w ? 'victory' : ''}"><b>${w ? `${esc(sideName(w))} wins` : 'Draw'}</b> <span class="hd">on turn ${e.turn}</span></div>`}); storyStart = FEED.length; }
+    else if (e.ev === 'say') { const m = /^([^:\[]{1,40}):\s(.*)$/s.exec(e.text); FEED.push({k, html: m ? `<div class="item say"><b>${esc(m[1])}:</b> ${esc(m[2])}</div>` : `<div class="item say">${esc(e.text.replace(/^\[story\]\s*/, '').replace(/^\[from the end of the previous scenario\]\s*/, ''))}</div>`}); }
+    else if (e.ev === 'end') { FEED.push({k, html:`<div class="item end ${e.result}"><b>${e.result === 'victory' ? 'Victory' : 'Defeat'}</b> <span class="hd">on turn ${e.turn}</span></div>`}); storyStart = FEED.length; }
+    else if (e.ev === 'decision') { FEED.push({k, d: e.d, html: decisionHtml(e)}); storyStart = FEED.length; }
+  });
+  let n = 0;
+  for (let i = 0; i < E.length; i++) { while (n < FEED.length && FEED[n].k <= i) n++; feedCount.push(n); }
+}
+function decisionHtml(e){
+  const p = R.panel[pkey(e)] || {actions: []};
+  const acts = p.actions.map(a => {
+    let ok = true, res = '';
+    try { const j = JSON.parse(a.result); ok = j.ok !== false; res = j.error || shortNote(j.note) || gist(a.tool, j); }
+    catch { res = /^(ok|The game has ended\.|The scenario ended\.)$/.test(a.result) ? a.result.replace(/^ok$/, '') : (a.result.length > 90 ? '' : a.result); }
+    return `<span class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '✗'}</span><span class="r">${esc(describe(a))}${res ? ` <span>(${esc(res)})</span>` : ''}</span>`;
+  }).join('');
+  const choices = (p.choices || []).map(c => `<div class="notes">${esc(c.speaker || 'Choice')}: ${esc(c.message || '')}\n→ ${esc((c.options || [])[c.picked - 1] || '')}</div>`).join('');
+  const who = isMatch() && e.side ? `<b class="who">${crest(sideModel(e.side), 16)}${esc(sideName(e.side))}</b>` : `<b>Decision ${e.d + 1}</b>`;
+  return `<div class="item" data-d="${e.d}"><div class="hd">${who}<span>Turn ${e.turn}${p.cost ? `, $${p.cost.toFixed(3)}` : ''}</span></div>`
+    + (p.reset_notes !== undefined ? `<div class="notes"><b>Memory reset.</b> Notes it kept:\n${esc(p.reset_notes || '(none)')}</div>` : '')
+    + (p.reasoning ? `<div class="think"><i>Thinking</i>${esc(p.reasoning)}</div>` : '')
+    + (p.text ? `<div class="txt">${esc(p.text)}</div>` : '')
+    + (!R.panel[pkey(e)] && !R.meta.finished ? `<div class="txt deciding">Weighing its orders</div>` : '')
+    + (acts ? `<div class="act">${acts}</div>` : '') + choices
+    + (p.debrief ? `<div class="notes"><b>Debrief.</b> ${esc(p.debrief)}</div>` : '')
+    + (R.meta.has_obs ? `<button class="saw" data-d="${e.d}">What it saw</button>` : '') + `</div>`;
+}
+const NOTES = [[/beyond this turn's movement/, 'moved partway'], [/enemy came into view/, 'stopped, enemy sighted'], [/stopped short/, 'stopped short']];
+const shortNote = n => { if (!n) return ''; for (const [re, s] of NOTES) if (re.test(n)) return s; return n; };
+// One short phrase for a query's answer; the raw numbers are in the trace.
+function gist(tool, j){
+  if (j.ok === false) return '';
+  if (tool === 'reach' || tool === 'enemy_reach') return Array.isArray(j.reach) ? `${j.reach.length} hexes` : '';
+  if (tool === 'preview_attack' && j.preview) { const t = j.preview.target || {}, y = j.preview.you || {};
+    return `kill ${Math.round((t.chance_to_die || 0) * 100)}%, die ${Math.round((y.chance_to_die || 0) * 100)}%`; }
+  return '';
+}
+function describe(a){
+  const i = a.input || {};
+  switch (a.tool) {
+    case 'move': return `move ${i.unit} to ${i.x},${i.y}`;
+    case 'attack': return `attack ${i.target} with ${i.unit}${i.weapon ? ` (weapon ${i.weapon})` : ''}`;
+    case 'recruit': return `recruit ${i.type} at ${i.x},${i.y}`;
+    case 'recall': return `recall ${i.unit} at ${i.x},${i.y}`;
+    case 'end_turn': return 'end turn';
+    case 'reach': return `check where ${i.unit} can move`;
+    case 'enemy_reach': return `check where ${i.target} can move`;
+    case 'preview_attack': return `preview ${i.unit} attacking ${i.target}`;
+    case 'unit_info': return `look up ${i.unit || i.type}`;
+    default: return a.tool;
+  }
+}
+let lastFeed = -2, userScrolled = false, autoScrolling = false;
+let OBS = null;
+$('feed').addEventListener('click', async ev => {
+  const th = ev.target.closest('.think'); if (th) { th.classList.toggle('open'); return; }
+  const b = ev.target.closest('.saw'); if (!b) return;
+  setPlaying(false);
+  $('sawTitle').textContent = `What the model saw before decision ${+b.dataset.d + 1}`;
+  $('sawText').textContent = 'Loading';
+  $('sawDlg').showModal();
+  try { if (!OBS || OBS.id !== R.meta.id) OBS = {id: R.meta.id, data: await (await fresh(`${dataBase()}data/${R.meta.id}.obs.json`)).json()}; $('sawText').textContent = OBS.data[b.dataset.d] || 'Not recorded for this decision.'; }
+  catch { $('sawText').textContent = 'Could not load the observations.'; }
+});
+$('sawClose').onclick = () => $('sawDlg').close();
+$('feed').addEventListener('scroll', () => { if (autoScrolling) return; const f = $('feed'); userScrolled = f.scrollTop + f.clientHeight < f.scrollHeight - 80; });
+function renderFeed(force){
+  const n = cur >= 0 ? feedCount[cur] : 0;
+  if (!force && n === lastFeed) return;
+  const shown = FEED.slice(Math.max(0, n - 60), n);
+  let lastD = -1; for (let j = shown.length - 1; j >= 0; j--) if (shown[j].d !== undefined) { lastD = j; break; }
+  $('feed').innerHTML = shown.map((it, j) => j === lastD ? it.html.replace('class="item"', 'class="item now"') : it.html).join('')
+    || '<div class="item say">The replay starts with the first battle.</div>';
+  if (!userScrolled || force) { const f = $('feed'); autoScrolling = true; f.scrollTop = f.scrollHeight; requestAnimationFrame(() => autoScrolling = false); userScrolled = false; }
+  lastFeed = n;
+}
+
+// ---- drawing
+function resize(){
+  for (const c of [cv, tl]) { const r = c.getBoundingClientRect(); c.width = r.width * devicePixelRatio; c.height = r.height * devicePixelRatio; }
+}
+function fit(){
+  if (!S || !S.map) return;
+  const r = cv.getBoundingClientRect(), W = S.map[0].length * HW + 18, H = S.map.length * HH + 36;
+  cam.z = Math.min(r.width / W, r.height / H) * 0.98; cam.x = W / 2; cam.y = H / 2; cam.tx = undefined;
+}
+// Open close in on the model's army, the way a broadcast camera would.
+function frameArmy(){
+  if (!S || !S.map) return;
+  // in a match both sides are models: frame the side to move
+  const mine = [...S.units.values()].filter(u => isMatch() ? u.side === (S.side || 1) : (S.sides.find(t => t.side === u.side) || {}).agent);
+  fit();
+  if (!mine.length) return;
+  const r = cv.getBoundingClientRect();
+  const cs = mine.map(u => center(u.x, u.y)), xs = cs.map(c => c[0]), ys = cs.map(c => c[1]);
+  const w = Math.max(...xs) - Math.min(...xs) + 600, h = Math.max(...ys) - Math.min(...ys) + 500;
+  cam.z = Math.max(cam.z, Math.min(1, r.width / w, r.height / h), isMatch() ? 0.8 : 0);
+  cam.x = (Math.max(...xs) + Math.min(...xs)) / 2; cam.y = (Math.max(...ys) + Math.min(...ys)) / 2;
+}
+const modelName = m => pretty(m);
+function focus(x, y, visible){
+  if (!follow || (view === 'model' && visible === false)) return;
+  const [cx, cy] = center(x, y), r = cv.getBoundingClientRect();
+  const sx = (cx - cam.x) * cam.z, sy = (cy - cam.y) * cam.z;
+  if (Math.abs(sx) > r.width * 0.32 || Math.abs(sy) > r.height * 0.32) { cam.tx = cx; cam.ty = cy; }
+}
+// Keep the view over the map, as the game does: no scrolling off into the void past its edge.
+function clampCam(){
+  if (!S || !S.map) return;
+  const r = cv.getBoundingClientRect(), W = S.map[0].length * HW + 18, H = S.map.length * HH + 36;
+  const hw = r.width / 2 / cam.z, hh = r.height / 2 / cam.z;
+  const cx = x => W > 2 * hw ? Math.min(W - hw, Math.max(hw, x)) : W / 2, cy = y => H > 2 * hh ? Math.min(H - hh, Math.max(hh, y)) : H / 2;
+  cam.x = cx(cam.x); cam.y = cy(cam.y);
+  if (cam.tx !== undefined) { cam.tx = cx(cam.tx); cam.ty = cy(cam.ty); }
+}
+function visibleUnit(u){ return view === 'full' || u.v !== false; }
+function drawUnit(g, u, px, py, alpha){
+  const col = sideColor(u.side);
+  g.globalAlpha = alpha;
+  g.strokeStyle = col; g.lineWidth = 2.5;
+  g.beginPath(); g.ellipse(px + 36, py + 56, 22, 8, 0, 0, Math.PI * 2); g.stroke();
+  const sp = tint(u.img, col); if (sp) g.drawImage(sp, px + 36 - sp.width / 2, py + 72 - sp.height - 4);
+  const f = Math.max(0, Math.min(1, u.hp / u.mhp));
+  g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(px + 8, py + 18, 6, 34);
+  g.fillStyle = f > .66 ? '#3fbf4a' : f > .33 ? '#e3c13b' : '#e04c3d'; g.fillRect(px + 9, py + 19 + 32 * (1 - f), 4, 32 * f);
+  if (u.mxp > 0) { const xf = Math.min(1, u.xp / u.mxp); g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(px + 15, py + 18, 4, 34); g.fillStyle = '#d0d4ff'; g.fillRect(px + 16, py + 19 + 32 * (1 - xf), 2, 32 * xf); }
+  if (u.leader) { g.fillStyle = '#f0d36a'; g.beginPath(); g.moveTo(px + 26, py + 12); g.lineTo(px + 29, py + 4); g.lineTo(px + 33, py + 9); g.lineTo(px + 36, py + 2); g.lineTo(px + 39, py + 9); g.lineTo(px + 43, py + 4); g.lineTo(px + 46, py + 12); g.closePath(); g.fill(); }
+  g.globalAlpha = 1;
+}
+function draw(){
+  if (dirtyTerrain) buildTerrain();
+  if (dirtyFog) buildFog();
+  clampCam();
+  if (cam.tx !== undefined) { cam.x += (cam.tx - cam.x) * 0.12; cam.y += (cam.ty - cam.y) * 0.12; if (Math.hypot(cam.tx - cam.x, cam.ty - cam.y) < 2) cam.tx = undefined; }
+  const g = ctx, dpr = devicePixelRatio;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#07080a'; g.fillRect(0, 0, cv.width, cv.height);
+  if (!S || !terrainCache) return;
+  g.setTransform(cam.z * dpr, 0, 0, cam.z * dpr, cv.width / 2 - cam.x * cam.z * dpr, cv.height / 2 - cam.y * cam.z * dpr);
+  g.imageSmoothingEnabled = cam.z < 1;
+  g.drawImage(terrainCache, 0, 0, terrainCache.width / scale, terrainCache.height / scale);
+  for (const [x, y, owner] of S.villages) {
+    if (!owner) continue;
+    if (view === 'model' && S.fog && S.fog[y-1] && S.fog[y-1][x-1] !== '0' && !(S.sides.find(t => t.side === owner) || {}).agent) continue;
+    const [px, py] = hexXY(x, y); g.fillStyle = sideColor(owner);
+    g.fillRect(px + 50, py + 8, 2, 18); g.beginPath(); g.moveTo(px + 52, py + 8); g.lineTo(px + 64, py + 12); g.lineTo(px + 52, py + 16); g.fill();
+  }
+  if (view === 'model' && fogCache) g.drawImage(fogCache, 0, 0, fogCache.width / scale, fogCache.height / scale);
+  const moving = new Map(anims.filter(a => a.kind === 'move').map(a => [a.id, a]));
+  const list = [...S.units.values()].filter(visibleUnit).sort((a, b) => (a.y + (a.x % 2 ? 0 : .5)) - (b.y + (b.x % 2 ? 0 : .5)));
+  for (const u of list) {
+    let [px, py] = hexXY(u.x, u.y);
+    const m = moving.get(u.id);
+    if (m) { const k = Math.min(1, (clock - m.t0) / m.d), [ax, ay] = hexXY(...m.from), [bx, by] = hexXY(...m.to); px = ax + (bx - ax) * k; py = ay + (by - ay) * k; }
+    drawUnit(g, u, px, py, 1);
+  }
+  for (const a of anims) {
+    const k = (clock - a.t0) / (a.d || a.d0);
+    if (a.kind === 'die' && visibleUnit(a.u)) { const [px, py] = hexXY(a.u.x, a.u.y); drawUnit(g, a.u, px, py, Math.max(0, 1 - k)); }
+    if (a.kind === 'attack' && (view === 'full' || a.v)) {
+      const [ax, ay] = center(...a.a), [dx, dy] = center(...a.d), q = Math.min(1, k * 2.5);
+      g.strokeStyle = `rgba(255,240,220,${0.85 * (1 - k)})`; g.lineWidth = 3; g.beginPath(); g.moveTo(ax, ay); g.lineTo(ax + (dx - ax) * q, ay + (dy - ay) * q); g.stroke();
+      g.font = "700 21px 'Alegreya Sans', sans-serif"; g.textAlign = 'center'; g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.8)';
+      const lift = 28 * k;
+      if (a.dd > 0) { g.strokeText(`-${a.dd}`, dx, dy - 20 - lift); g.fillStyle = `rgba(255,96,90,${1 - k * .6})`; g.fillText(`-${a.dd}`, dx, dy - 20 - lift); }
+      if (a.da > 0) { g.strokeText(`-${a.da}`, ax, ay - 20 - lift); g.fillStyle = `rgba(255,96,90,${1 - k * .6})`; g.fillText(`-${a.da}`, ax, ay - 20 - lift); }
+    }
+  }
+  anims = anims.filter(a => clock - a.t0 < (a.d || a.d0));
+  if (hover) { const [px, py] = hexXY(hover.x, hover.y); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px + 18, py); g.lineTo(px + 54, py); g.lineTo(px + 72, py + 36); g.lineTo(px + 54, py + 72); g.lineTo(px + 18, py + 72); g.lineTo(px, py + 36); g.closePath(); g.stroke(); }
+}
+function drawTimeline(){
+  const g = tctx, W = tl.width, H = tl.height, dpr = devicePixelRatio;
+  g.clearRect(0, 0, W, H);
+  if (!total) return;
+  const bounds = [];
+  E.forEach((e, i) => { if (e.ev === 'scenario') bounds.push(i); });
+  bounds.forEach((b, j) => {
+    const x0 = T[b] / total * W, x1 = (j + 1 < bounds.length ? T[bounds[j+1]] : total) / total * W;
+    g.fillStyle = j % 2 ? '#2d2723' : '#241f1c'; g.fillRect(x0, H * .3, x1 - x0, H * .4);
+    const end = E.slice(b, j + 1 < bounds.length ? bounds[j+1] : E.length).find(e => e.ev === 'end');
+    if (end) { g.fillStyle = isMatch() ? (R.meta.winner_side ? sideColor(R.meta.winner_side) : '#baac7d') : end.result === 'victory' ? '#7bc47f' : '#e2686a'; g.fillRect(x1 - 3 * dpr, H * .3, 3 * dpr, H * .4); }
+  });
+  for (const m of MARKS) { const x = T[m.k] / total * W; g.fillStyle = MARK_COLORS[m.kind]; g.fillRect(x - dpr, H * .05, 2 * dpr, H * .22); }
+  g.fillStyle = '#baac7d'; g.fillRect(0, H * .3, (cur >= 0 ? T[cur] : 0) / total * W, H * .4 * 0.25);
+  const px = (cur >= 0 ? T[cur] : 0) / total * W;
+  g.fillStyle = '#22b8ec'; g.fillRect(px - dpr, H * .1, 2 * dpr, H * .8);
+}
+function hud(){
+  if (!S) return;
+  $('scn').textContent = scnName(S.scn) || R.meta.campaign;
+  $('turn').innerHTML = S.turn ? `<img class="ico" src="${UI}turn.png" alt="">Turn ${S.turn}${S.maxTurns > 0 ? ` of ${S.maxTurns}` : ''}` : '';
+  const art = S.tod && todArt(S.tod.id);
+  $('tod').innerHTML = S.tod ? `${art ? `<img class="todimg" src="${art}" alt="">` : ''}${esc(S.tod.name)}${S.tod.lb ? ` (lawful ${S.tod.lb > 0 ? '+' : ''}${S.tod.lb}%)` : ''}` : '';
+  const side = S.sides.find(t => t.side === S.side);
+  $('clock').textContent = side ? `${isMatch() ? sideName(side.side) : side.agent ? 'Model' : (side.team || `Side ${side.side}`)} to move` : '';
+  $('legend').hidden = isMatch();
+  $('legend').innerHTML = S.sides.filter(t => !t.hidden).map(t => `<span><i style="background:${sideColor(t.side)}"></i>${esc(t.agent ? `${modelName(R.meta.model)}` : (t.team || `Side ${t.side}`))}</span>`).join('');
+  const tl2 = tally(), sc = $('score');
+  sc.hidden = !S.sides.length;
+  const counts = t => `<span class="ct"><span title="Army value"><img src="${UI}units.png" alt="Army value">${t.army}</span><span title="Villages"><img src="${UI}villages.png" alt="Villages">${t.villages}</span><span title="Gold"><img src="${UI}gold.png" alt="Gold">${t.gold}</span></span>`;
+  const agentSide = (S.sides.find(t => t.agent) || {}).side;
+  const L = isMatch() ? {name: sideName(1), sub: (R.meta.sides[1] || {}).faction, c: sideColor(1), on: S.side === 1, m: sideModel(1)}
+                      : {name: modelName(R.meta.model), sub: '', c: agentSide ? sideColor(agentSide) : '#e63b3b', on: S.side === agentSide, m: R.meta.model};
+  const Rt = isMatch() ? {name: sideName(2), sub: (R.meta.sides[2] || {}).faction, c: sideColor(2), on: S.side === 2, m: sideModel(2)}
+                       : {name: 'Others', sub: '', c: '#7d828a', on: S.side !== agentSide, m: null};
+  const half = (t, cls, n) => `<span class="sd ${cls}${t.on ? ' on' : ''}" style="--c:${t.c}">${t.m ? crest(t.m, 30) : ''}<span class="nm"><b>${esc(t.name)}</b>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</span>${counts(n)}</span>`;
+  sc.innerHTML = half(L, 'l', tl2.model) + `<span class="mid">v</span>` + half(Rt, 'r', tl2.other);
+  const m = R.meta;
+  const ago = m.published_at ? Math.max(0, Math.round((Date.now() / 1000 - m.published_at) / 60)) : null;
+  const stalled = !m.finished && ago !== null && ago > 20;      // a live job publishes every few seconds
+  $('result').innerHTML = m.finished ? '' : stalled ? '<span class="stalled">Stalled</span> ' : '<span class="live">Live</span> ';
+  $('result').append( m.finished ? (isMatch() ? (!S.result ? '' : m.winner_side ? `${pretty(sideModel(m.winner_side))} won` : 'Draw') : `${m.campaign_completed ? 'Campaign won' : `${m.scenarios_won} of ${m.scenarios_played} battles won`}${m.cost_usd ? `, $${m.cost_usd.toFixed(2)}` : ''}`)
+    : `newest data ${ago === null ? 'a few minutes old' : ago < 1 ? 'under a minute old' : `${ago} min old`}`);
+  if (livePacing) {
+    const behind = ordersAhead();
+    $('clock').textContent = cur >= E.length - 1 ? 'Waiting for the next orders' : `${behind} order${behind === 1 ? '' : 's'} behind the newest`;
+  }
+}
+
+// ---- loop
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(100, now - last); last = now;
+  if (playing && E.length) {
+    if (!(livePacing && now < holdUntil)) clock += dt * (livePacing ? LIVE_SPEED : speed);
+    let changed = false;
+    while (cur + 1 < E.length && T[cur + 1] <= clock) {
+      if (livePacing && E[cur + 1].ev === 'decision' && heldFor !== cur + 1) {
+        heldFor = cur + 1; holdUntil = now + liveDwell(cur + 1); clock = T[cur + 1] - 1; break;
+      }
+      cur++; apply(E[cur], true); changed = true;
+    }
+    if (changed) { renderFeed(); renderSide(); hud(); if (titleOpen) watchLine(); if (pendingFrame && E[cur].ev === 'turn') { pendingFrame = false; frameArmy(); } }
+    if (cur >= E.length - 1) { if (livePacing) clock = T[cur]; else if (titleOpen && attractFrom !== null) { seek(attractFrom); setPlaying(true); } else setPlaying(false); }
+  } else clock += 0;
+  draw(); drawTimeline();
+  requestAnimationFrame(frame);
+}
+function setPlaying(p){ playing = p; $('playIcon').src = UI + (p ? 'pause.png' : 'play.png'); }
+function stepDecision(dir){
+  setPlaying(false);
+  let i = cur + dir;
+  while (i >= 0 && i < E.length && E[i].ev !== 'decision') i += dir;
+  seekAnimated(Math.max(-1, Math.min(E.length - 1, i)));
+}
+function seekAnimated(i){ seek(i); if (S.map && !terrainCache) fit(); }
+
+// ---- input
+let hover = null, drag = null;
+const map = $('map');
+function toWorld(ev){ const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left - r.width / 2) / cam.z + cam.x, (ev.clientY - r.top - r.height / 2) / cam.z + cam.y]; }
+function hexAt(wx, wy){
+  const x = Math.floor(wx / HW) + 1; let best = null, bd = 1e9;
+  for (let cx = x - 1; cx <= x + 1; cx++) { const y = Math.round((wy - (cx % 2 === 0 ? HH / 2 : 0) - 36) / HH) + 1; for (let cy = y - 1; cy <= y + 1; cy++) { const [a, b] = center(cx, cy), d = (a - wx) ** 2 + (b - wy) ** 2; if (d < bd) { bd = d; best = {x: cx, y: cy}; } } }
+  return best;
+}
+map.addEventListener('pointerdown', ev => { drag = {x: ev.clientX, y: ev.clientY, cx: cam.x, cy: cam.y}; map.setPointerCapture(ev.pointerId); cam.tx = undefined; });
+map.addEventListener('pointerup', () => drag = null);
+map.addEventListener('pointermove', ev => {
+  if (drag) { cam.x = drag.cx - (ev.clientX - drag.x) / cam.z; cam.y = drag.cy - (ev.clientY - drag.y) / cam.z; $('tip').hidden = true; return; }
+  if (!S) return;
+  hover = hexAt(...toWorld(ev));
+  const u = hover && [...S.units.values()].find(q => q.x === hover.x && q.y === hover.y && visibleUnit(q));
+  const tip = $('tip');
+  if (!u) { tip.hidden = true; return; }
+  const side = S.sides.find(t => t.side === u.side) || {};
+  tip.innerHTML = `<canvas width="72" height="72"></canvas><b>${esc(u.name || u.a || u.type)}</b><span>${esc(u.type)}, level ${u.lvl}${u.leader ? ', leader' : ''}</span><span>HP ${u.hp} of ${u.mhp}, XP ${u.xp} of ${u.mxp}</span><span>${esc(isMatch() ? sideName(u.side) : side.agent ? modelName(R.meta.model) : (side.team || `Side ${u.side}`))}</span>`;
+  const sp = tint(u.img, sideColor(u.side)); if (sp) tip.querySelector('canvas').getContext('2d').drawImage(sp, 36 - sp.width / 2, 72 - sp.height);
+  const r = map.getBoundingClientRect(); tip.hidden = false;
+  tip.style.left = Math.min(r.width - tip.offsetWidth - 8, ev.clientX - r.left + 16) + 'px'; tip.style.top = Math.min(r.height - tip.offsetHeight - 8, ev.clientY - r.top + 16) + 'px';
+});
+map.addEventListener('pointerleave', () => { hover = null; $('tip').hidden = true; });
+map.addEventListener('wheel', ev => { ev.preventDefault(); const [wx, wy] = toWorld(ev); const z = Math.max(0.12, Math.min(3, cam.z * Math.exp(-ev.deltaY * 0.0015))); cam.x = wx - (wx - cam.x) * cam.z / z; cam.y = wy - (wy - cam.y) * cam.z / z; cam.z = z; cam.tx = undefined; }, {passive: false});
+map.addEventListener('dblclick', fit);
+$('track').addEventListener('pointerdown', ev => {
+  livePacing = false; liveUi();
+  const go = e2 => { const r = $('track').getBoundingClientRect(), t = Math.max(0, Math.min(1, (e2.clientX - r.left) / r.width)) * total; let i = T.findIndex(x => x >= t); if (i < 0) i = E.length - 1; seek(i); };
+  go(ev); const mv = e2 => go(e2), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up);
+});
+$('track').addEventListener('pointermove', ev => {
+  if (!total) return;
+  const r = $('track').getBoundingClientRect(), t = (ev.clientX - r.left) / r.width * total, tol = total * 6 / r.width;
+  const m = MARKS.find(q => Math.abs(T[q.k] - t) < tol);
+  $('track').title = m ? m.label.replace(/&amp;/g, '&').replace(/&#39;/g, "'") : '';
+});
+$('play').onclick = () => { if (cur >= E.length - 1) seek(-1); setPlaying(!playing); };
+$('prev').onclick = () => stepDecision(-1);
+$('next').onclick = () => stepDecision(1);
+$('speed').onchange = e => { speed = +e.target.value; livePacing = false; liveUi(); };
+$('follow').onchange = e => follow = e.target.checked;
+function setView(v){ view = v; $('vModel').setAttribute('aria-pressed', v === 'model'); $('vFull').setAttribute('aria-pressed', v === 'full'); $('tip').hidden = true; }
+$('vModel').onclick = () => setView('model'); $('vFull').onclick = () => setView('full');
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
+  if (titleOpen) { if (e.key === 'Escape' && !$('talk').hidden) endTalk(); return; }
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  else if (e.key === 'ArrowRight') stepDecision(1); else if (e.key === 'ArrowLeft') stepDecision(-1);
+  else if (e.key === 'v') setView(view === 'model' ? 'full' : 'model');
+});
+addEventListener('resize', () => { resize(); });
+addEventListener('hashchange', () => { const id = location.hash.slice(1); if (!R || R.meta.id !== id) loadRun(id); });
+
+// ---- title screen and Grimdal
+const LINES = [
+  "Well met, traveller. Grimdal Emberhand, keeper of this hall. Mind the soot on the benches. I've been at the ledgers since before dawn.",
+  "Every record on these shelves tells of a campaign fought by a strange sort of commander. Not man, nor elf, nor dwarf, but a reckoning-engine from beyond the Great Ocean, handed a real army of Wesnoth and told to win.",
+  "They see what any captain in the field would see, and no more. Fog hides the foe, ambushers lie quiet in the woods, and every order goes out by word alone: move, strike, recruit, recall.",
+  "And here's the cruel part. Every forty orders, and at the start of each new battle, their memory goes out like a forge left untended. All they keep is what they scratched into their own notes.",
+  "Now, to the watching. The battlefield fills the hall. Drag it to look about, and turn the wheel to draw near or stand back. The play button below sets the armies marching, and the arrows step from one order to the next.",
+  "Up top there are two ways of seeing. Model's view shows the field as the commander saw it, fog and all. Full view lifts the fog entirely, so you can spot the trap before they walk into it.",
+  "On the right hand, the Feed tells each order and what came of it, with the commander's own thinking set beside it. The Journal holds the notes they kept for themselves, and Stats tallies armies, villages and gold as the tide turns.",
+  "Marks along the timeline flag the moments worth seeing twice: a veteran fallen, a leader in peril, an enemy warlord brought low. Beneath any order, 'What it saw' shows the very report the commander read before giving it.",
+  "A battle marked Live is being fought even now, and these records catch up every few minutes. Go on, then. The armies won't wait for the likes of us."
+];
+let titleOpen = true, talkAt = 0;
+function talk(i){
+  talkAt = Math.max(0, Math.min(LINES.length - 1, i));
+  $('talk').hidden = false; document.body.classList.add('talking');
+  $('talkText').textContent = LINES[talkAt];
+  $('talkPage').textContent = `${talkAt + 1} of ${LINES.length}`;
+  $('talkBack').disabled = talkAt === 0;
+  $('talkNext').textContent = talkAt === LINES.length - 1 ? 'To the field' : 'Next';
+}
+function endTalk(){ $('talk').hidden = true; document.body.classList.remove('talking'); try { localStorage.setItem('bench-intro-seen', '1'); } catch {} }
+$('talkBack').onclick = () => talk(talkAt - 1);
+$('talkNext').onclick = () => { if (talkAt === LINES.length - 1) { endTalk(); closeTitle(); } else talk(talkAt + 1); };
+$('talkSkip').onclick = endTalk;
+$('mHow').onclick = () => talk(0);
+
+// ---- standings: the benchmark report (scripts/bench_report.py), drawn as plain SVG
+let STAND = null, standTab = 'h2h';
+const pc = x => `${Math.round(100 * x)}%`;
+const money = x => x >= 10 ? `$${x.toFixed(0)}` : `$${x.toFixed(2)}`;
+function vtip(ev, text){ const t = $('vtip'); if (!text || !ev) { t.hidden = true; return; } t.textContent = text; t.hidden = false;
+  t.style.left = Math.min(innerWidth - 290, ev.clientX + 14) + 'px'; t.style.top = (ev.clientY + 14) + 'px'; }
+function hoverable(root){ root.querySelectorAll('[data-tip]').forEach(n => { n.onmousemove = e => vtip(e, n.dataset.tip); n.onmouseleave = e => vtip(e, null); }); }
+// Head to head, kept to what a reader needs: the verdict and how settled it is, the leaderboard (points per game,
+// Bradley-Terry ratings with 95% intervals, as LMArena and Kaggle Game Arena report them), and who beats whom.
+// Per-map results and the method are folded away; ratings.json carries the rest (factions, seats, odds, cost).
+const bare = m => m.replace(/ (high|medium|low|xhigh|max)$/, '');
+const mapName = m => m.replace(/^multiplayer_/, '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase());
+// diverging fill around an even score: gold above 50%, steel blue below, the table's own navy at 50%
+function heat(score){
+  const d = Math.max(-1, Math.min(1, (score - .5) * 2)), a = (0.1 + 0.52 * Math.abs(d)).toFixed(3);
+  return Math.abs(d) < 0.01 ? '' : d > 0 ? `background:rgba(206,146,28,${a})` : `background:rgba(74,112,196,${a})`;
+}
+function h2hView(rt){
+  const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
+  const P = rt.protocol || null, reps = rt.reps || 1000;
+  let h = '';
+  for (const [gid, g] of Object.entries(byGroup)) {
+    const rows = [...g].sort((a, b) => a.rank - b.rank || b.rating - a.rating);
+    const pairs = (rt.pairs || []).filter(p => (p.group || 1) == gid), maps = (rt.maps || []).filter(m => (m.group || 1) == gid);
+    const pair = (x, y) => pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x));
+    const ahead = (x, y) => { const p = pair(x, y); return !p || p.a_ahead == null ? null : p.a === x ? p.a_ahead : 1 - p.a_ahead; };
+    // the leaderboard, ratings drawn on one shared scale inside the table
+    const lo = Math.floor((Math.min(...rows.map(r => r.ci[0])) - 30) / 50) * 50, hi = Math.ceil((Math.max(...rows.map(r => r.ci[1])) + 30) / 50) * 50;
+    const X = v => `${((v - lo) / (hi - lo) * 100).toFixed(2)}%`, step = hi - lo > 400 ? 100 : 50;
+    let ticks = '', grid = ''; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) { ticks += `<span style="left:${X(t)}">${t}</span>`; grid += `<i style="left:${X(t)}"></i>`; }
+    h += `<div class="tw"><table class="lb2"><thead><tr><th class="num">Rank</th><th>Model</th><th class="num">Score</th><th class="num">W&ndash;D&ndash;L</th><th class="ci" title="rating, with its 95% interval"><div class="axis">${ticks}</div></th><th class="num">$ / game</th></tr></thead><tbody>`
+      + rows.map(r => { const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost);
+        return `<tr><td class="num rk"><b>${roman(r.rank)}</b></td>`
+          + `<td class="mdl">${crest(r.model, 22)}<b>${esc(pretty(r.model))}</b></td>`
+          + `<td class="num"><b>${pc(score)}</b></td><td class="num mute">${r.won}&ndash;${r.drawn}&ndash;${r.lost}</td>`
+          + `<td class="ci" data-tip="${esc(`${pretty(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span><em style="left:${X(r.rating)}">${Math.round(r.rating)}</em></div></td>`
+          + `<td class="num mute">${r.cost_per_game != null ? money(r.cost_per_game) : '&ndash;'}</td></tr>`; }).join('')
+      + `</tbody></table></div>`;
+    // who beats whom
+    if (pairs.length > 1) {
+      const cell = (x, y) => { if (x === y) return '<td class="hm self"></td>';
+        const p = pair(x, y); if (!p) return '<td class="hm self">&ndash;</td>';
+        const mine = p.a === x, sc = mine ? p.a_score : 1 - p.a_score, w = mine ? p.a_won : p.b_won, l = mine ? p.b_won : p.a_won, ah = ahead(x, y);
+        return `<td class="hm" data-pair="${esc(bare(x))}|${esc(bare(y))}" style="${heat(sc)}" data-tip="${esc(`${pretty(x)} against ${pretty(y)}: won ${w}, drawn ${p.drawn}, lost ${l}${ah != null ? `\nrated higher in ${pc(ah)} of resamples` : ''}\nclick to watch these games`)}"><b>${pc(sc)}</b><small>${w}&ndash;${p.drawn}&ndash;${l}</small></td>`; };
+      h += `<h4 class="sec">Who beats whom</h4><div class="tw"><table class="hmt"><thead><tr><th></th>${rows.map(c => `<th class="vs">${crest(c.model, 18)}<span>vs ${esc(pretty(c.model))}</span></th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${crest(r.model, 18)}${esc(pretty(r.model))}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table></div>`;
+    }
+    // by map, folded away
+    if (maps.length) {
+      const names = [...new Set(maps.map(m => m.map))].sort((a, b) => mapName(a).localeCompare(mapName(b)));
+      const mf = Object.fromEntries((rt.map_facts || []).map(m => [m.map, m])), showF = names.some(nm => mf[nm] && mf[nm].factions);
+      h += `<details class="more"><summary>By map</summary><div class="tw"><table class="hmt maps"><thead><tr><th>Map</th>${showF ? '<th>Factions</th>' : ''}${rows.map(c => `<th>${esc(pretty(c.model))}</th>`).join('')}</tr></thead><tbody>`
+        + names.map(nm => `<tr><th>${esc(mapName(nm))}</th>${showF ? `<td class="fac">${mf[nm] && mf[nm].factions ? mf[nm].factions.map(f => esc(f.replace(' Alliance', ''))).join(' v ') : ''}</td>` : ''}`
+          + rows.map(r => { const m = maps.find(m => m.model === r.model && m.map === nm); if (!m) return '<td class="hm self">&ndash;</td>';
+            const pts = m.score * m.games; return `<td class="hm" style="${heat(m.score)}">${pts % 1 ? pts.toFixed(1) : pts}<small>/${m.games}</small></td>`; }).join('') + '</tr>').join('')
+        + `</tbody></table></div></details>`;
+    }
+  }
+  // method, folded away
+  const items = [];
+  if (P) items.push(`${P.maps || ''} two-player maps, each with its own faction matchup. Every pair of models plays every map twice, once from each seat. ${P.turns}-turn limit; reasoning effort ${esc(P.effort)}; each side sees only what its units see.`);
+  items.push(`Ratings are Bradley-Terry on the Elo scale. Intervals and rank ranges come from ${reps.toLocaleString()} resamples of whole games.`);
+  const lim = P ? (P.rules || []).find(r => /^Known limitation/i.test(r)) : null;
+  if (lim) items.push(`Known limitation: ${esc(lim.replace(/^Known limitation,? (accepted)?:?\s*/i, ''))}`);
+  const repo = GH ? `https://github.com/${GH[1]}/${GH[2]}` : null;
+  if (repo) items.push(`<a href="${repo}/tree/runs/${P && P.dir ? esc(P.dir) : ''}" target="_blank" rel="noopener">Every game's trace</a> · ${P ? `<a href="${repo}/blob/main/suites/${esc(P.name)}.json" target="_blank" rel="noopener">protocol</a> · ` : ''}<a href="${dataBase()}data/ratings.json" target="_blank" rel="noopener">ratings.json</a>`);
+  h += `<details class="more"><summary>Method</summary><ul class="method">${items.map(i => `<li>${i}</li>`).join('')}</ul></details>`;
+  return h;
+}
+// Other tracks, one table each: battles from a fixed start, and whole campaigns.
+const nameOf = m => pretty(m);
+const roman = n => { let o = ''; for (const [v, r] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { o += r; n -= v; } return o; };
+function winBar(r){
+  const X = v => `${(v * 100).toFixed(1)}%`;
+  return `<div class="cit">${[0, .25, .5, .75, 1].map(t => `<i style="left:${X(t)}"></i>`).join('')}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.win_rate)}"></span><em style="left:${X(r.win_rate)}">${pc(r.win_rate)}</em></div>`;
+}
+// A campaign run's outcome: a check for each battle won, a cross on the battle that ended it, and the outcome in words.
+const TICK = '<svg class="w" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CROSS = '<svg class="l" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+function result(r){
+  const lost = !r.completed && r.battles_played > r.battles_won;
+  const marks = TICK.repeat(r.battles_won) + (lost ? CROSS : '');
+  const words = r.completed ? '<span class="out won">Won campaign</span>'
+    : lost ? `<span class="out lost">Lost battle ${r.battles_played}</span>` : '<span class="mute">Stopped early</span>';
+  return `<span class="res">${marks}</span>${words}`;
+}
+// Battles: one row per battle, one column per model. Every model faces the same start, seed and dice.
+const bname = item => item.split('/')[1].replace(/^\d+[a-z]?_/, '').replace(/_/g, ' ');
+function battleGrid(battle){
+  const arms = Object.entries(battle).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.won - a.won || a.cost_per_battle - b.cost_per_battle);
+  if (!arms.length) return '';
+  const items = [...new Set(arms.flatMap(a => Object.keys(a.per_battle || {})))].sort();
+  let camp = '', rows = '';
+  for (const it of items) {
+    const c = it.split('/')[0];
+    if (c !== camp) { camp = c; rows += `<tr class="gcamp"><th colspan="${arms.length + 1}">${esc(c.replace(/_/g, ' ').replace(/(?!^)\b(To|The|Of|A)\b/g, w => w.toLowerCase()))}</th></tr>`; }
+    rows += `<tr><td class="bn">${esc(bname(it))}</td>` + arms.map(a => {
+      const b = (a.per_battle || {})[it], who = nameOf(a.arm);
+      if (!b || !b.played) return `<td class="gc" data-tip="${esc(`${who}: not played yet`)}"><span class="gnone"></span></td>`;
+      return `<td class="gc" data-tip="${esc(`${who} ${b.won ? 'won' : 'lost'} ${bname(it)}`)}">${b.won ? TICK : CROSS}</td>`;
+    }).join('') + '</tr>';
+  }
+  const head = `<tr><th class="bn">Battle</th>${arms.map(a => `<th class="gm" data-tip="${esc(nameOf(a.arm))}">${crest(a.arm, 20)}<span>${esc(nameOf(a.arm))}</span></th>`).join('')}</tr>`;
+  const foot = `<tr><td class="bn">Won</td>${arms.map(a => `<td class="gc"><b>${a.won}</b><span class="mute">/${a.battles}</span></td>`).join('')}</tr>`
+    + `<tr><td class="bn">$ / battle</td>${arms.map(a => `<td class="gc mute">${money(a.cost_per_battle)}</td>`).join('')}</tr>`;
+  const key = `<div class="gkey">${arms.map(a => `<span>${crest(a.arm, 16)}${esc(nameOf(a.arm))}</span>`).join('')}</div>`;
+  return `<h4 class="sec first">Battles</h4><div class="tw"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>${key}`;
+}
+function otherView(d){
+  let h = '';
+  h += battleGrid((d && d.battle) || {});
+  const runs = Object.entries((d && d.campaign) || {}).flatMap(([arm, a]) => a.runs.map(r => ({arm, ...r}))).sort((a, b) => a.campaign.localeCompare(b.campaign) || a.difficulty - b.difficulty || b.completed - a.completed || b.battles_won - a.battles_won || a.cost - b.cost);
+  if (runs.length) h += `<h4 class="sec">Campaigns</h4><div class="tw"><table class="lb2 camps"><thead><tr><th>Model</th><th class="camp">Campaign</th><th class="rescol">Result</th><th class="num">Cost</th></tr></thead><tbody>`
+    + runs.map(r => { const camp = `${esc(r.campaign.replace(/_/g, ' '))} <span class="mute">${esc(r.difficulty_name || `level ${r.difficulty}`)}</span>`;
+      return `<tr><td class="mdl">${crest(r.arm, 22)}<b>${esc(nameOf(r.arm))}</b><div class="m-only">${camp}<br>${result(r)}</div></td><td class="camp">${camp}</td>`
+      + `<td class="rescol">${result(r)}</td><td class="num mute">${money(r.cost)}</td></tr>`; }).join('')
+    + `</tbody></table></div>`;
+  return h || '<p class="nodata">Nothing here yet.</p>';
+}
+function standView(){
+  document.querySelectorAll('#standDlg [data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === standTab));
+  const body = $('standBody'), rt = STAND && STAND.ratings;
+  let h;
+  if (standTab === 'h2h') h = rt && rt.ratings && rt.ratings.length ? h2hView(rt) : '<p class="nodata">No head-to-head games yet.</p>';
+  else h = otherView(STAND && STAND.report);
+  body.innerHTML = h; hoverable(body);
+  body.querySelectorAll('td[data-pair]').forEach(td => td.onclick = () => { vtip(null, null); $('standDlg').close(); openPicker(td.dataset.pair.split('|')); });
+}
+async function openStandings(){
+  $('standDlg').showModal(); standView();
+  try {
+    const [report, degradation, ratings] = await Promise.all(['standings', 'degradation', 'ratings'].map(n => fresh(`${dataBase()}data/${n}.json`).then(r => r.ok ? r.json() : null).catch(() => null)));
+    STAND = {report, degradation, ratings}; standView();
+  } catch { $('standBody').innerHTML = '<p class="nodata">Could not load the standings.</p>'; }
+}
+$('mStand').onclick = openStandings;
+$('standClose').onclick = () => $('standDlg').close();
+document.querySelectorAll('#standDlg [data-st]').forEach(b => b.onclick = () => { standTab = b.dataset.st; standView(); });
+function closeTitle(){
+  const wasAttract = document.body.classList.contains('attract');
+  titleOpen = false; $('title').hidden = true; $('talk').hidden = true; document.body.classList.remove('talking', 'attract');
+  resize(); fit();
+  if (wasAttract && R && !livePacing && attractFrom !== null) { const first = E.findIndex(e => e.ev === 'turn'); seek(Math.max(first, 0)); }  // Watch starts the game from its beginning
+  attractFrom = null; frameArmy(); setPlaying(true);
+}
+function openTitle(){ titleOpen = true; $('title').hidden = false; startAttract(true); }
+// The war table: the title screen's backdrop is a game in play, on the real board, the camera on the fighting.
+let attractFrom = null;
+function startAttract(keep){
+  document.body.classList.add('attract'); resize();
+  if (!R || !E.length) return;
+  if (!keep || cur < 0) {
+    const fight = E.findIndex(e => e.ev === 'attack');
+    attractFrom = Math.max(0, fight > 0 ? fight - 40 : E.findIndex(e => e.ev === 'turn'));
+    seek(attractFrom);
+  } else attractFrom = cur;
+  setView('full'); fit(); frameArmy();
+  if (S.map) { const r = cv.getBoundingClientRect(), W = S.map[0].length * HW + 18, H = S.map.length * HH + 36; cam.z = Math.max(cam.z, 1, r.width / W, r.height / H); }   // the board fills the screen
+  setPlaying(true);
+  const ready = () => { if (terrainCache && S.board && imgs[S.board] && imgs[S.board].ok) $('title').classList.add('live'); else if (titleOpen) setTimeout(ready, 300); };
+  ready();
+}
+$('home').onclick = openTitle;
+$('mWatch').onclick = () => { if (R) history.replaceState(null, '', '#' + R.meta.id); closeTitle(); };
+// ---- the replay browser: every game, filtered by pairing; a row shows both commanders, the winner lit
+let pickFilter = 'all';
+function pairKey(r){ return [short(r.sides[1].model), short(r.sides[2].model)].sort().join('|'); }
+function openPicker(pair){
+  if (pair) pickFilter = [...pair].sort().join('|');
+  const matches = runs.filter(r => r.kind === 'match'), pairs = [...new Set(matches.map(pairKey))].sort();
+  const opts = [['all', 'All games'], ...pairs.map(k => [k, k.split('|').map(pretty).join(' v ')]), ...(runs.some(r => r.kind !== 'match') ? [['camp', 'Campaigns']] : [])];
+  if (!opts.some(o => o[0] === pickFilter)) pickFilter = 'all';
+  $('pickSeg').innerHTML = opts.map(([k, n]) => `<button data-pf="${esc(k)}" aria-pressed="${k === pickFilter}">${esc(n)}</button>`).join('');
+  const shown = pickFilter === 'camp' ? runs.filter(r => r.kind !== 'match') : pickFilter === 'all' ? runs : matches.filter(r => pairKey(r) === pickFilter);
+  const groups = {}; for (const r of shown) (groups[r.kind === 'match' ? mapName(r.map) : 'Campaigns'] ||= []).push(r);
+  const names = Object.keys(groups).sort((a, b) => (a === 'Campaigns') - (b === 'Campaigns') || a.localeCompare(b));
+  $('pickList').innerHTML = names.map(g => `<div class="pgrp">${esc(g)}</div>` + groups[g].map(pickRow).join('')).join('') || '<p class="picknone">No replays.</p>';
+  if (!$('pickDlg').open) $('pickDlg').showModal();
+}
+function pickRow(r){
+  if (r.kind !== 'match') return `<button class="mrow camp" data-id="${esc(r.id)}"><b>${esc(r.label)}</b><span>${esc(runStatus(r))}</span></button>`;
+  const side = k => { const sd = r.sides[k], win = r.winner_side == k;
+    return `<span class="ms ${k == 1 ? 'l' : 'r'}${win ? ' win' : ''}">${crest(sd.model, 26)}<span><b>${esc(pretty(sd.model))}</b><small>${esc(sd.faction)}</small></span>${win ? `<i class="lw" style="background-image:url('${UI}laurel.png')"></i>` : ''}</span>`; };
+  return `<button class="mrow" data-id="${esc(r.id)}">${side(1)}<span class="mc">${r.winner_side ? '' : '<b>Draw</b>'}${r.turns_played ? `${r.turns_played} turns` : ''}</span>${side(2)}</button>`;
+}
+$('pickSeg').onclick = e => { const b = e.target.closest('[data-pf]'); if (b) { pickFilter = b.dataset.pf; openPicker(); } };
+$('pickList').onclick = async e => { const b = e.target.closest('[data-id]'); if (!b) return; $('pickDlg').close(); history.replaceState(null, '', '#' + b.dataset.id); attractFrom = null; titleOpen = false; await loadRun(b.dataset.id); closeTitle(); };
+$('pickClose').onclick = () => $('pickDlg').close();
+$('mPick').onclick = () => openPicker();
+$('pickBtn').onclick = () => { setPlaying(false); openPicker(); };
+// The game the Watch button opens: between the top two models, the longest decisive one.
+function featured(){
+  const live = runs.find(r => !r.finished); if (live) return live;
+  const top = PODIUM ? [...PODIUM].sort((a, b) => a.rank - b.rank).slice(0, 2).map(r => short(bare(r.model))) : null;
+  const ms = runs.filter(r => r.kind === 'match' && r.finished && r.winner_side && (!top || top.every(m => [1, 2].some(k => short(r.sides[k].model) === m))));
+  return ms.sort((a, b) => b.turns_played - a.turns_played || a.id.localeCompare(b.id))[0] || runs[0];
+}
+function runStatus(r){
+  if (!r.finished) return 'Live: being fought now';
+  const won = r.campaign_completed ? 'Campaign won' : `${r.scenarios_won} of ${r.scenarios_played} battles won`;
+  return `${won}${r.cost_usd ? `, $${r.cost_usd.toFixed(2)}` : ''}`;
+}
+// Each model keeps one team colour everywhere (validated for colour-blind separation on the dialog navy),
+// and one heraldic charge, so it is never told apart by colour alone.
+const MODEL_COLOR = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? '#e63b3b' : /gemini/i.test(m) ? '#3f5bd6' : /gpt|astra|openai/i.test(m) ? '#22a89e' : /kimi|moonshot/i.test(m) ? '#d98a1f' : /deepseek/i.test(m) ? '#7d8ce8' : /glm|z-ai/i.test(m) ? '#a24ac2' : '#8a8f9e';
+const CHARGE = {
+  star: '<path d="M20 9.5l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7-5.4-4.7 7.1-.6z"/>',
+  bolt: '<path d="M23 8.5L13 23h6l-2.8 11.5L27 19.5h-6.2z"/>',
+  crown: '<path d="M10.5 27.5V16l5 5 4.5-8 4.5 8 5-5v11.5z"/><rect x="10.5" y="29" width="19" height="3" rx="1"/>',
+  chevron: '<path d="M8 28l12-12 12 12-3.4 3.4L20 22.8l-8.6 8.6z"/>',
+  moon: '<path d="M23.5 11.5a10 10 0 1 0 0 19a11 11 0 0 1 0-19z"/>',
+  drop: '<path d="M20 10c4.5 6 8 9.5 8 13.5a8 8 0 0 1-16 0c0-4 3.5-7.5 8-13.5z"/>',
+  ring: '<path fill-rule="evenodd" d="M20 13a8.5 8.5 0 1 0 .01 0zM20 17.5a4 4 0 1 1-.01 0z"/>'};
+const chargeOf = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? 'crown' : /gemini/i.test(m) ? 'bolt' : /gpt|astra|openai/i.test(m) ? 'star' : /kimi|moonshot/i.test(m) ? 'moon' : /deepseek/i.test(m) ? 'drop' : /glm|z-ai/i.test(m) ? 'ring' : 'chevron';
+let crestN = 0;
+function shade(hex, k){ return '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join(''); }
+function crest(m, size = 24){
+  const c = MODEL_COLOR(m || ''), id = `cr${++crestN}`, sh = 'M4 3.5h32v16c0 12.5-8.5 19.5-16 23-7.5-3.5-16-10.5-16-23z';
+  return `<svg class="crest" viewBox="0 0 40 46" width="${size}" height="${Math.round(size * 1.15)}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${shade(c, 1)}"/><stop offset="1" stop-color="${shade(c, .55)}"/></linearGradient></defs>`
+    + `<path d="${sh}" fill="url(#${id})" stroke="#1a1208" stroke-width="2.5"/><path d="${sh}" fill="none" stroke="#dcc07c" stroke-width="1.3" transform="translate(20 23) scale(.86) translate(-20 -23)"/>`
+    + `<g fill="#f6ecd2" stroke="#1a1208" stroke-opacity=".35" stroke-width=".8">${CHARGE[chargeOf(m || '')]}</g></svg>`;
+}
+const LAUREL = ['laurel.png', 'laurel-silver.png', 'laurel-bronze.png'];
+// The standings on a plaque: laurel and rank, crest, model, rating.
+let PODIUM = null;
+function podium(rt){
+  const el = $('podium'); if (!rt || !rt.ratings || rt.ratings.length < 2) { el.hidden = true; return; }
+  PODIUM = rt.ratings;
+  const rows = [...rt.ratings].sort((a, b) => a.rank - b.rank || b.rating - a.rating).slice(0, 5);
+  el.innerHTML = `<span class="ph"><b>Standings</b><span>Head to head &rsaquo;</span></span>` + rows.map((r, i) => {
+    const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost);
+    return `<span class="pr"><span class="lr" style="${i < 3 ? `background-image:url('${UI}${LAUREL[i]}')` : ''}">${r.rank}</span>${crest(r.model, 30)}<span><b>${esc(pretty(r.model))}</b><small>${pc(score)} of points</small></span><em>${Math.round(r.rating)}</em></span>`; }).join('');
+  el.hidden = false;
+  setTitleArt();
+}
+$('podium').onclick = () => openStandings();
+// While the title is open, the Watch line follows the game playing behind it.
+function watchLine(){
+  if (!R || !titleOpen) return;
+  const m = R.meta, where = m.kind === 'match' ? `${pretty(m.sides[1].model)} v ${pretty(m.sides[2].model)}, ${mapName(m.map)}` : m.label;
+  $('mWatchSub').textContent = `${where}${S && S.turn ? `, turn ${S.turn}` : ''}`;
+}
+function setTitleArt(){
+  $('titleArt').style.backgroundImage = `url("${UI}landscape-castle.webp")`;
+  $('talkImg').src = `${UI}runemaster.webp`;
+  const f = featured();
+  $('mWatchT').textContent = f && !f.finished ? 'Watch live' : 'Watch';
+  $('mWatchSub').textContent = !f ? '' : f.kind === 'match' ? `${pretty(f.sides[1].model)} v ${pretty(f.sides[2].model)}, ${mapName(f.map)}` : f.label;
+  watchLine();
+}
+
+// ---- live: a broadcast delay. A live run opens a few minutes behind the newest data and plays forward,
+// a little faster when far behind and slower near the edge, waiting at the edge instead of stopping.
+// Orders between the playhead and the newest data when a live run opens: enough to cover the gap between updates.
+const liveBehind = () => bellLive() ? 3 : 8;
+let livePacing = false, DEC = [];
+function ordersAhead(){ let lo = 0, hi = DEC.length; while (lo < hi) { const m = (lo + hi) >> 1; if (DEC[m] <= cur) lo = m + 1; else hi = m; } return DEC.length - lo; }
+// Orders take the model several seconds each but animate in one or two, so live playback animates at a steady
+// speed and waits before each order: about as long as orders take to arrive, less when far behind, more when close.
+const LIVE_SPEED = 1.5;
+let arrivals = [], holdUntil = 0, heldFor = -1;
+function noteArrival(){
+  if (!R || !R.meta.published_at) return;
+  const t = R.meta.published_at * 1000;
+  if (!arrivals.length || t > arrivals[arrivals.length - 1][0]) arrivals.push([t, DEC.length]);
+  while (arrivals.length > 2 && t - arrivals[0][0] > 15 * 60000) arrivals.shift();
+}
+function msPerOrder(){
+  if (arrivals.length < 2) return 10000;
+  const [a, b] = [arrivals[0], arrivals[arrivals.length - 1]];
+  return b[1] > a[1] ? Math.min(60000, Math.max(1500, (b[0] - a[0]) / (b[1] - a[1]))) : 10000;
+}
+function liveDwell(k){
+  const n = ordersAhead(), target = liveBehind();
+  const f = n > 2 * target ? 0.25 : n > target ? 0.6 : n >= target / 2 ? 0.9 : 1.15;
+  const prev = DEC[DEC.indexOf(k) - 1], anim = prev === undefined ? 0 : (T[k] - T[prev]) / LIVE_SPEED;
+  return Math.max(0, Math.min(20000, msPerOrder() * f - anim));
+}
+function liveStart(){
+  const k = DEC.length - liveBehind();
+  return k > 0 ? Math.max(0, DEC[k] - 1) : 0;
+}
+function goLive(){
+  if (!R || R.meta.finished) return;
+  livePacing = true; holdUntil = 0; seek(liveStart()); frameArmy(); setPlaying(true); liveUi();
+}
+function liveUi(){
+  const live = !!(R && !R.meta.finished);
+  $('goLive').hidden = !live; $('goLive').classList.toggle('on', live && livePacing);
+  hud();
+}
+$('goLive').onclick = goLive;
+
+let poll = null, refreshing = false, queued = null;
+async function refreshLive(sha){
+  if (!R || R.meta.finished) return;
+  if (refreshing) { queued = sha || queued || true; return; }     // a ring during a fetch is kept, not dropped
+  refreshing = true;
+  try {
+    if (sha) headSha = sha; else await lookupHead();
+    const next = await (await fresh(`${dataBase()}data/${R.meta.id}.json`)).json();
+    if (next.events.length <= E.length && next.meta.finished === R.meta.finished && next.meta.resumes === R.meta.resumes) return;
+    const atEnd = cur >= E.length - 1, was = playing, keep = cur;
+    const rewound = next.meta.resumes !== R.meta.resumes;
+    R = next; E = R.events; OBS = null; index(); noteArrival(); buildFeed();
+    seek(rewound && livePacing ? liveStart() : Math.min(keep, E.length - 1));
+    if ((atEnd || livePacing) && was) setPlaying(true);
+    liveUi();
+  } catch {} finally {
+    refreshing = false;
+    if (queued) { const q = queued; queued = null; refreshLive(q === true ? undefined : q); }
+  }
+}
+// Without a doorbell, look for new data once a minute (the API's free allowance); with one, only as a backstop.
+function livePoll(){
+  if (!R || R.meta.finished) return;
+  if (Date.now() - Math.max(lastLookup, lastRing) >= (bellLive() ? 300000 : apiBlocked || !GH ? 60000 : 62000)) refreshLive();
+}
+function ring(msg){
+  const sha = String(msg).trim();
+  if (/^[0-9a-f]{40}$/.test(sha)) { lastRing = Date.now(); refreshLive(sha); }   // any commit of this repo; older data is ignored
+}
+// The doorbell over MQTT on WebSockets ("wss://broker/path#topic"), by hand: connect, subscribe to one topic, read
+// its messages, ping to stay connected. Any other URL is taken as server-sent events.
+function mqttBell(url, topic, onMsg){
+  const utf8 = new TextEncoder(), text = new TextDecoder();
+  const str = s => { const b = utf8.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const packet = (kind, body) => { const size = []; let n = body.length; do { const d = n % 128; n = Math.floor(n / 128); size.push(n ? d | 128 : d); } while (n); return new Uint8Array([kind, ...size, ...body]); };
+  let buf = new Uint8Array(0), wait = 2000, ping = null;
+  const open = () => {
+    const ws = new WebSocket(url, 'mqtt'); ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      wait = 2000;
+      ws.send(packet(0x10, [...str('MQTT'), 4, 0x02, 0, 60, ...str('wb-' + Math.random().toString(36).slice(2, 12))]));
+      ws.send(packet(0x82, [0, 1, ...str(topic), 0]));
+      ping = setInterval(() => { if (ws.readyState === 1) ws.send(new Uint8Array([0xC0, 0])); }, 45000);
+    };
+    ws.onmessage = e => {
+      const more = new Uint8Array(e.data), all = new Uint8Array(buf.length + more.length); all.set(buf); all.set(more, buf.length); buf = all;
+      for (;;) {
+        let len = 0, mul = 1, i = 1;
+        for (; i < buf.length && i < 5; i++) { len += (buf[i] & 127) * mul; mul *= 128; if (!(buf[i] & 128)) break; }
+        if (i >= buf.length || buf.length < i + 1 + len) return;          // wait for the rest of the packet
+        const kind = buf[0], body = buf.subarray(i + 1, i + 1 + len);
+        if ((kind & 0xF0) === 0x30) {                                      // PUBLISH: topic, packet id if QoS > 0, payload
+          const at = 2 + (body[0] << 8 | body[1]) + (kind & 0x06 ? 2 : 0);
+          onMsg(text.decode(body.subarray(at)));
+        }
+        buf = buf.slice(i + 1 + len);
+      }
+    };
+    ws.onclose = () => { clearInterval(ping); buf = new Uint8Array(0); setTimeout(open, wait); wait = Math.min(wait * 2, 60000); };
+  };
+  open();
+}
+if (BELL.startsWith('wss://') || BELL.startsWith('ws://')) {
+  const [url, topic] = BELL.split('#');
+  if (topic) mqttBell(url, decodeURIComponent(topic), ring);
+} else if (BELL && window.EventSource) {
+  const es = new EventSource(BELL);
+  es.onmessage = e => { let m = e.data; try { const j = JSON.parse(e.data); if (j.event && j.event !== 'message') return; m = j.message ?? m; } catch {} ring(m); };
+}
+async function loadRun(id){
+  const meta = runs.find(r => r.id === id) || featured();
+  if (!meta) return;
+  setPlaying(false);
+  $('empty').hidden = false; $('empty').textContent = 'Loading the replay';
+  R = await (await fresh(`${dataBase()}data/${meta.id}.json`)).json();
+  E = R.events; index(); arrivals = []; noteArrival(); buildFeed(); terrainCache = null;
+  setView(isMatch() ? 'full' : 'model');
+  seek(-1);
+  livePacing = !R.meta.finished; holdUntil = 0;
+  if (livePacing) seek(liveStart());
+  else { const first = E.findIndex(e => e.ev === 'turn'); if (first >= 0) seek(first); }
+  frameArmy(); $('empty').hidden = true;
+  setPlaying(!titleOpen);
+  if (titleOpen) startAttract(false);
+  liveUi();
+  clearInterval(poll); if (!R.meta.finished) poll = setInterval(livePoll, 5000);
+}
+(async () => {
+  resize(); requestAnimationFrame(frame);
+  try {
+    await lookupHead();
+    const d = await (await fresh(`${dataBase()}data/runs.json`)).json();
+    runs = d.runs; tiles = d.tiles;
+    setTitleArt();
+    await fresh(`${dataBase()}data/ratings.json`).then(r => r.ok ? r.json() : null).then(podium).catch(() => {});
+    if (location.hash.length > 1) closeTitle();
+    else { let seen = false; try { seen = !!localStorage.getItem('bench-intro-seen'); } catch {} if (!seen) talk(0); }
+    await loadRun(location.hash.slice(1));
+  } catch (err) { $('empty').textContent = 'Could not load the replay data.'; }
+})();
+}
+</script>
+</body></html>
