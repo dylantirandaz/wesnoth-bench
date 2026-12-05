@@ -983,7 +983,7 @@ $('talkNext').onclick = () => { if (talkAt === LINES.length - 1) { endTalk(); cl
 $('talkSkip').onclick = endTalk;
 $('mHow').onclick = () => talk(0);
 
-// ---- standings: the benchmark report (scripts/bench_report.py, scripts/degradation.py), drawn as plain SVG
+// ---- standings: the benchmark report (scripts/bench_report.py), drawn as plain SVG
 let STAND = null, standTab = 'h2h';
 const pc = x => `${Math.round(100 * x)}%`;
 const money = x => x >= 10 ? `$${x.toFixed(0)}` : `$${x.toFixed(2)}`;
@@ -1056,13 +1056,13 @@ function h2hView(rt){
   h += `<details class="more"><summary>Method</summary><ul class="method">${items.map(i => `<li>${i}</li>`).join('')}</ul></details>`;
   return h;
 }
-// Other tracks, one table each: battles from a fixed start, whole campaigns, and whether play wears down.
+// Other tracks, one table each: battles from a fixed start, and whole campaigns.
 const nameOf = m => bare(String(m || ''));
 function winBar(r){
   const X = v => `${(v * 100).toFixed(1)}%`;
   return `<div class="cit">${[0, .25, .5, .75, 1].map(t => `<i style="left:${X(t)}"></i>`).join('')}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.win_rate)}"></span><em style="left:${X(r.win_rate)}">${pc(r.win_rate)}</em></div>`;
 }
-function otherView(d, deg){
+function otherView(d){
   let h = '';
   const arms = Object.entries((d && d.battle) || {}).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.win_rate - a.win_rate);
   if (arms.length) h += `<h4 class="sec first">Battles</h4><div class="tw"><table class="lb2"><thead><tr><th>Model</th><th class="ci"><div class="axis">${[0, 25, 50, 75, 100].map(t => `<span style="left:${t}%">${t}%</span>`).join('')}</div></th><th class="num">Won</th><th class="num">$ / battle</th></tr></thead><tbody>`
@@ -1073,12 +1073,6 @@ function otherView(d, deg){
     + runs.map(r => `<tr><td class="mdl">${crest(r.arm, 22)}<b>${esc(nameOf(r.arm))}</b></td><td>${esc(r.campaign.replace(/_/g, ' '))} <span class="mute">${['', 'easy', 'normal', 'hard', 'nightmare'][r.difficulty] || ''}</span></td>`
       + `<td><span class="pips">${Array.from({length: r.battles_played}, (_, i) => `<i class="${i < r.battles_won ? 'w' : 'l'}"></i>`).join('')}</span>${r.completed ? '<b class="won">Won</b>' : ''}</td><td class="num mute">${money(r.cost)}</td></tr>`).join('')
     + `</tbody></table></div>`;
-  if (deg.length) {
-    const by = {}; for (const r of deg) { const m = by[r.model] ||= {runs: 0, collapsed: 0}; m.runs++; if (r.collapse != null) m.collapsed++; }
-    h += `<h4 class="sec">Endurance</h4><div class="tw"><table class="lb2"><thead><tr><th>Model</th><th class="num">Runs</th><th class="num" title="failed commands jumped to at least 20%, or the model looped on a failing call">Broke down</th></tr></thead><tbody>`
-      + Object.entries(by).sort((a, b) => a[1].collapsed / a[1].runs - b[1].collapsed / b[1].runs).map(([m, v]) => `<tr><td class="mdl">${crest(m, 22)}<b>${esc(nameOf(m))}</b></td><td class="num mute">${v.runs}</td><td class="num"><b>${v.collapsed}</b></td></tr>`).join('')
-      + `</tbody></table></div>`;
-  }
   return h || '<p class="nodata">Nothing here yet.</p>';
 }
 function standView(){
@@ -1086,7 +1080,7 @@ function standView(){
   const body = $('standBody'), rt = STAND && STAND.ratings;
   let h;
   if (standTab === 'h2h') h = rt && rt.ratings && rt.ratings.length ? h2hView(rt) : '<p class="nodata">No head-to-head games yet.</p>';
-  else h = otherView(STAND && STAND.report, (STAND && STAND.degradation) || []);
+  else h = otherView(STAND && STAND.report);
   body.innerHTML = h; hoverable(body);
   body.querySelectorAll('td[data-pair]').forEach(td => td.onclick = () => { vtip(null, null); $('standDlg').close(); openPicker(td.dataset.pair.split('|')); });
 }
