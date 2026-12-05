@@ -14,7 +14,7 @@ on:
       effort: {description: "Reasoning effort", default: "high"}
       max_cost: {description: "Dollar cap per battle", default: "40"}
       vision: {description: "Picture of the model's view", type: choice, options: ["off", "add", "swap"], default: "off"}
-      actions: {description: "tools: a tool call per command; code: the model writes Python", type: choice, options: ["tools", "code"], default: "tools"}
+      actions: {description: "tools: a tool call per command (code mode is turned off: its sandbox can be escaped)", type: choice, options: ["tools"], default: "tools"}
       max_parallel: {description: "Battles played at once", default: "10"}
 
 permissions:

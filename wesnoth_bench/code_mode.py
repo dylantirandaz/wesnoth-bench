@@ -56,8 +56,17 @@ def _limits():          # runs in the child before the worker starts
     os.setsid()
 
 
+# Off. The containment in code_worker.py is a Python audit hook inside the same process as the model's code, and an
+# audit in December 2026 showed the code can switch it off (through game._call.__globals__) and then read any file or
+# open sockets. Turn this back on only once the worker runs in an OS-level sandbox (its own user, no file system, no
+# network). No published result used code mode.
+ENABLED = False
+
+
 class CodeSession:
     def __init__(self):
+        if not ENABLED:
+            raise RuntimeError("code mode is turned off: its sandbox can be escaped (see ENABLED in wesnoth_bench/code_mode.py)")
         self.proc = None
 
     def start(self):

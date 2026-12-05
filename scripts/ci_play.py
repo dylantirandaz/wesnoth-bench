@@ -17,7 +17,7 @@ ap.add_argument("--no-resume", action="store_true")
 ap.add_argument("--scenarios", type=int, default=0, help="stop after this many scenarios (0: the whole campaign)")
 ap.add_argument("--vision", choices=["off", "add", "swap"], default="off")
 ap.add_argument("--start-scenario", default=None, help="battle track: start at this scenario from its default start")
-ap.add_argument("--actions", choices=["tools", "code"], default="tools")
+ap.add_argument("--actions", choices=["tools"], default="tools")     # code mode is turned off (wesnoth_bench/code_mode.py)
 a = ap.parse_args()
 
 tag = f"{a.model.replace('/', '_')}-{a.effort}" + (f"-first{a.scenarios}" if a.scenarios else "") + \

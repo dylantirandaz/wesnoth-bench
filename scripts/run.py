@@ -36,8 +36,8 @@ ap.add_argument("--resume", help="continue a stopped run from its trace (replaye
 ap.add_argument("--max-scenarios", type=int, default=None, help="stop after this many scenarios (e.g. 1: the first battle only)")
 ap.add_argument("--vision", choices=["off", "add", "swap"], default="off",
                 help="a picture of the model's view: add it to each text map, or swap it in for the map rows")
-ap.add_argument("--actions", choices=["tools", "code"], default="tools",
-                help="tools: one tool call per command; code: the model writes Python against the game (disposable machines only)")
+ap.add_argument("--actions", choices=["tools"], default="tools",
+                help="tools: one tool call per command (code mode is turned off; see wesnoth_bench/code_mode.py)")
 ap.add_argument("--dice", choices=["keyed", "stream"], default="keyed",
                 help="keyed: each hit roll is tied to the attack, so runs that diverge still share dice (default); "
                      "stream: the engine's original order")

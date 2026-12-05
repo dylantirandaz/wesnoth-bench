@@ -6,12 +6,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from wesnoth_bench.agent import ClaudePolicy, RunConfig, run_campaign
 from wesnoth_bench.replay import ReplayPolicy, events
+from wesnoth_bench import code_mode
 
 fails = []
 def check(c, label):
     print(("PASS " if c else "FAIL ") + label)
     if not c: fails.append(label)
 B = types.SimpleNamespace
+
+# Code mode is off for real runs: starting a session is refused.
+try:
+    code_mode.CodeSession(); refused = False
+except RuntimeError as e:
+    refused = "turned off" in str(e)
+check(refused, "code mode is turned off for real runs")
+code_mode.ENABLED = True        # the rest checks the mechanics only; the containment is known not to hold
 
 PROGRAMS = [
     # decision 0: define a helper, use it, end the turn
