@@ -133,10 +133,15 @@ dialog header b{font:400 22px var(--title);color:var(--gold)}
 .lb2 .mdl .crest{display:inline-block;vertical-align:middle;margin-right:10px}
 .hmt td.hm{cursor:pointer}.hmt td.hm:hover{box-shadow:inset 0 0 0 1px rgba(246,239,220,.55)}
 .standbody h4.sec.first{margin-top:4px}
-.pips{display:inline-flex;gap:5px;vertical-align:middle}
-.pips i{width:10px;height:10px;transform:rotate(45deg) scale(.8);background:#2c3350}
-.pips i.w{background:#d9b25a}
-.lb2 b.won{color:#e9cf8a;margin-left:10px;font-weight:700}
+.res{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-right:10px}
+.res svg{width:15px;height:15px}
+.res .w{color:#d9b25a}
+.res .l{color:#e0625a}
+.lb2 .out{font-weight:700}
+.lb2 .out.won{color:#e9cf8a}
+.lb2 .out.lost{color:#f0a49e}
+.camps .m-only{display:none}
+@media(max-width:760px){.camps .camp,.camps .rescol{display:none}.camps .m-only{display:block;margin:4px 0 0 32px;font-weight:400;font-size:14px}.camps td.mdl{white-space:normal}}
 .lb2 .mdl b{font-weight:700;color:#f3eedf;font-size:15px}
 .lb2 th.ci,.lb2 td.ci{width:34%;min-width:230px;padding-left:18px;padding-right:18px}
 .lb2 .axis{position:relative;height:14px}
@@ -1062,6 +1067,16 @@ function winBar(r){
   const X = v => `${(v * 100).toFixed(1)}%`;
   return `<div class="cit">${[0, .25, .5, .75, 1].map(t => `<i style="left:${X(t)}"></i>`).join('')}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.win_rate)}"></span><em style="left:${X(r.win_rate)}">${pc(r.win_rate)}</em></div>`;
 }
+// A campaign run's outcome: a check for each battle won, a cross on the battle that ended it, and the outcome in words.
+const TICK = '<svg class="w" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CROSS = '<svg class="l" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+function result(r){
+  const lost = !r.completed && r.battles_played > r.battles_won;
+  const marks = TICK.repeat(r.battles_won) + (lost ? CROSS : '');
+  const words = r.completed ? '<span class="out won">Won campaign</span>'
+    : lost ? `<span class="out lost">Lost battle ${r.battles_played}</span>` : '<span class="mute">Stopped early</span>';
+  return `<span class="res">${marks}</span>${words}`;
+}
 function otherView(d){
   let h = '';
   const arms = Object.entries((d && d.battle) || {}).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.win_rate - a.win_rate);
@@ -1069,9 +1084,10 @@ function otherView(d){
     + arms.map(r => `<tr><td class="mdl">${crest(r.arm, 22)}<b>${esc(nameOf(r.arm))}</b></td><td class="ci" data-tip="${esc(`${nameOf(r.arm)}: won ${r.won} of ${r.battles}\n95% interval ${pc(r.ci[0])} to ${pc(r.ci[1])}`)}">${winBar(r)}</td><td class="num mute">${r.won} of ${r.battles}</td><td class="num mute">${money(r.cost_per_battle)}</td></tr>`).join('')
     + `</tbody></table></div>`;
   const runs = Object.entries((d && d.campaign) || {}).flatMap(([arm, a]) => a.runs.map(r => ({arm, ...r}))).sort((a, b) => a.campaign.localeCompare(b.campaign) || a.difficulty - b.difficulty || b.completed - a.completed || b.battles_won - a.battles_won || a.cost - b.cost);
-  if (runs.length) h += `<h4 class="sec">Campaigns</h4><div class="tw"><table class="lb2"><thead><tr><th>Model</th><th>Campaign</th><th>Battles</th><th class="num">Cost</th></tr></thead><tbody>`
-    + runs.map(r => `<tr><td class="mdl">${crest(r.arm, 22)}<b>${esc(nameOf(r.arm))}</b></td><td>${esc(r.campaign.replace(/_/g, ' '))} <span class="mute">${esc(r.difficulty_name || `level ${r.difficulty}`)}</span></td>`
-      + `<td><span class="pips">${Array.from({length: r.battles_played}, (_, i) => `<i class="${i < r.battles_won ? 'w' : 'l'}"></i>`).join('')}</span>${r.completed ? '<b class="won">Won</b>' : ''}</td><td class="num mute">${money(r.cost)}</td></tr>`).join('')
+  if (runs.length) h += `<h4 class="sec">Campaigns</h4><div class="tw"><table class="lb2 camps"><thead><tr><th>Model</th><th class="camp">Campaign</th><th class="rescol">Result</th><th class="num">Cost</th></tr></thead><tbody>`
+    + runs.map(r => { const camp = `${esc(r.campaign.replace(/_/g, ' '))} <span class="mute">${esc(r.difficulty_name || `level ${r.difficulty}`)}</span>`;
+      return `<tr><td class="mdl">${crest(r.arm, 22)}<b>${esc(nameOf(r.arm))}</b><div class="m-only">${camp}<br>${result(r)}</div></td><td class="camp">${camp}</td>`
+      + `<td class="rescol">${result(r)}</td><td class="num mute">${money(r.cost)}</td></tr>`; }).join('')
     + `</tbody></table></div>`;
   return h || '<p class="nodata">Nothing here yet.</p>';
 }
