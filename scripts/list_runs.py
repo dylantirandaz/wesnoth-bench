@@ -28,13 +28,15 @@ def difficulty_name(campaign: str, level: int) -> str:
 
 
 def pretty_model(m: str) -> str:
-    """openai/gpt-6.2-astra -> GPT-6.2 Astra; moonshotai/kimi-k3.1-pro -> Kimi K3.1 Pro."""
-    name = (m or "model").split("/")[-1]
+    """openai/gpt-6.2-astra -> GPT-6.2 Astra, z-ai/glm-5.4 -> GLM-5.4, deepseek/deepseek-v4.1-flash-1017 -> DeepSeek V4.1 Flash."""
+    name = re.sub(r"-\d{4}$", "", (m or "model").split("/")[-1])      # drop a release-date suffix (deepseek-...-1017)
     cap = lambda ws: [w[:1].upper() + w[1:] for w in ws if w]
-    if name.startswith("gpt-"):
-        version, _, rest = name[4:].partition("-")
-        return " ".join([f"GPT-{version}"] + cap(rest.split("-")))
-    return " ".join(cap(name.split("-")))
+    for prefix, brand in (("gpt-", "GPT"), ("glm-", "GLM")):
+        if name.startswith(prefix):
+            version, _, rest = name[len(prefix):].partition("-")
+            return " ".join([f"{brand}-{version}"] + cap(rest.split("-")))
+    words = cap(name.split("-"))
+    return " ".join(["DeepSeek" if w == "Deepseek" else w for w in words])
 
 
 def main(store):
