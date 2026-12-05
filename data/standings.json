@@ -1,0 +1,673 @@
+{
+ "finished": 78,
+ "unfinished": [
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s101.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s102.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s103.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s104.jsonl",
+   "stop": "stalled"
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s105.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s106.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s107.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s108.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s109.jsonl",
+   "stop": null
+  },
+  {
+   "path": "/home/user/wb-runs/Northern_Rebirth/anthropic_claude-opus-5.5-high-first1-d1-s110.jsonl",
+   "stop": null
+  }
+ ],
+ "battle": {
+  "claude-sonnet-5.5 high": {
+   "track": "battle",
+   "battles": 20,
+   "won": 9,
+   "win_rate": 0.45,
+   "ci": [
+    0.25819785703764037,
+    0.6579146589808726
+   ],
+   "luck_adjusted": 0.45,
+   "turns_used": 0.9711199294532629,
+   "units_lost": {
+    "n": 20,
+    "mean": 4.5,
+    "ci": [
+     2.4,
+     7.1
+    ],
+    "median": 2.5,
+    "worst": 0,
+    "best": 22,
+    "sd": 5.548826333938604
+   },
+   "cost_per_battle": 1.90275,
+   "cost_total": 38.055,
+   "worst_battle": {
+    "item": "Dead_Water/01_Invasion/d1",
+    "win_rate": 0.0
+   },
+   "per_battle": {
+    "Dead_Water/01_Invasion/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Dead_Water/02_Flight/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/01_The_Elves_Besieged/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Heir_To_The_Throne/02_Blackwater_Port/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Heir_To_The_Throne/03_The_Isle_of_Alduin/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/04_The_Bay_of_Pearls/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/05a_Muff_Malals_Peninsula/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/05b_Isle_of_the_Damned/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Liberty/01_The_Raid/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Liberty/02_Civil_Disobedience/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Liberty/03_A_Strategy_of_Hope/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/01_Born_to_the_Banner/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/02_Proven_by_the_Sword/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/03_A_Desperate_Errand/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "The_South_Guard/04_Vale_of_Tears/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "The_South_Guard/07a_Return_to_Kerlath/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Two_Brothers/01_Rooting_Out_a_Mage/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Two_Brothers/02_The_Chase/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Two_Brothers/03_Guarded_Castle/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Two_Brothers/04_Return_to_the_Village/d1": {
+     "won": 0,
+     "played": 1
+    }
+   }
+  },
+  "gemini-4-neon high": {
+   "track": "battle",
+   "battles": 20,
+   "won": 15,
+   "win_rate": 0.75,
+   "ci": [
+    0.5312991206074114,
+    0.8881382993000237
+   ],
+   "luck_adjusted": 0.75,
+   "turns_used": 0.5335971074720122,
+   "units_lost": {
+    "n": 20,
+    "mean": 2.4,
+    "ci": [
+     1.35,
+     3.7
+    ],
+    "median": 1.0,
+    "worst": 0,
+    "best": 10,
+    "sd": 2.7606254058779776
+   },
+   "cost_per_battle": 2.4501999999999997,
+   "cost_total": 49.004,
+   "worst_battle": {
+    "item": "Dead_Water/02_Flight/d1",
+    "win_rate": 0.0
+   },
+   "per_battle": {
+    "Dead_Water/01_Invasion/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Dead_Water/02_Flight/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/01_The_Elves_Besieged/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Heir_To_The_Throne/02_Blackwater_Port/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Heir_To_The_Throne/03_The_Isle_of_Alduin/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/04_The_Bay_of_Pearls/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/05a_Muff_Malals_Peninsula/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Heir_To_The_Throne/05b_Isle_of_the_Damned/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Liberty/01_The_Raid/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Liberty/02_Civil_Disobedience/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Liberty/03_A_Strategy_of_Hope/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/01_Born_to_the_Banner/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/02_Proven_by_the_Sword/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/03_A_Desperate_Errand/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/04_Vale_of_Tears/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "The_South_Guard/07a_Return_to_Kerlath/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Two_Brothers/01_Rooting_Out_a_Mage/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Two_Brothers/02_The_Chase/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Two_Brothers/03_Guarded_Castle/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Two_Brothers/04_Return_to_the_Village/d1": {
+     "won": 1,
+     "played": 1
+    }
+   }
+  },
+  "gpt-6.2-sol high": {
+   "track": "battle",
+   "battles": 20,
+   "won": 12,
+   "win_rate": 0.6,
+   "ci": [
+    0.3865814992347542,
+    0.7811934687282198
+   ],
+   "luck_adjusted": 0.6,
+   "turns_used": 0.7120771656550642,
+   "units_lost": {
+    "n": 20,
+    "mean": 4.05,
+    "ci": [
+     2.65,
+     5.65
+    ],
+    "median": 3.0,
+    "worst": 0,
+    "best": 11,
+    "sd": 3.4713109915419564
+   },
+   "cost_per_battle": 0.8279,
+   "cost_total": 16.558,
+   "worst_battle": {
+    "item": "Dead_Water/02_Flight/d1",
+    "win_rate": 0.0
+   },
+   "per_battle": {
+    "Dead_Water/01_Invasion/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Dead_Water/02_Flight/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/01_The_Elves_Besieged/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Heir_To_The_Throne/02_Blackwater_Port/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/03_The_Isle_of_Alduin/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/04_The_Bay_of_Pearls/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Heir_To_The_Throne/05a_Muff_Malals_Peninsula/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Heir_To_The_Throne/05b_Isle_of_the_Damned/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Liberty/01_The_Raid/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Liberty/02_Civil_Disobedience/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Liberty/03_A_Strategy_of_Hope/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/01_Born_to_the_Banner/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/02_Proven_by_the_Sword/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/03_A_Desperate_Errand/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "The_South_Guard/04_Vale_of_Tears/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "The_South_Guard/07a_Return_to_Kerlath/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Two_Brothers/01_Rooting_Out_a_Mage/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Two_Brothers/02_The_Chase/d1": {
+     "won": 1,
+     "played": 1
+    },
+    "Two_Brothers/03_Guarded_Castle/d1": {
+     "won": 0,
+     "played": 1
+    },
+    "Two_Brothers/04_Return_to_the_Village/d1": {
+     "won": 1,
+     "played": 1
+    }
+   }
+  }
+ },
+ "luck_explains": {
+  "won": 0.12766450025628315,
+  "units_lost": 0.057958385091245866
+ },
+ "comparisons": [
+  {
+   "a": "claude-sonnet-5.5 high",
+   "b": "gemini-4-neon high",
+   "pairs": 20,
+   "diff": -0.3,
+   "ci": [
+    -0.5,
+    -0.1
+   ],
+   "correlation": 0.5222329678670935,
+   "a_only": 0,
+   "b_only": 6,
+   "p": 0.03125,
+   "luck_adjusted": {
+    "pairs": 20,
+    "diff": -0.3,
+    "ci": [
+     -0.4737886559852254,
+     -0.13179477227484723
+    ],
+    "correlation": 0.5376772300035814
+   },
+   "battles_for_10pt": 234
+  },
+  {
+   "a": "claude-sonnet-5.5 high",
+   "b": "gpt-6.2-sol high",
+   "pairs": 20,
+   "diff": -0.15,
+   "ci": [
+    -0.35,
+    0.05
+   ],
+   "correlation": 0.5333964609104419,
+   "a_only": 1,
+   "b_only": 4,
+   "p": 0.375,
+   "luck_adjusted": {
+    "pairs": 20,
+    "diff": -0.15,
+    "ci": [
+     -0.3274189234642333,
+     0.01533057211392028
+    ],
+    "correlation": 0.6163738159852422
+   },
+   "battles_for_10pt": 194
+  },
+  {
+   "a": "gemini-4-neon high",
+   "b": "gpt-6.2-sol high",
+   "pairs": 20,
+   "diff": 0.15,
+   "ci": [
+    0.0,
+    0.3
+   ],
+   "correlation": 0.7071067811865476,
+   "a_only": 3,
+   "b_only": 0,
+   "p": 0.25,
+   "luck_adjusted": {
+    "pairs": 20,
+    "diff": 0.15000000000000002,
+    "ci": [
+     -0.016915875345533394,
+     0.34937356665332553
+    ],
+    "correlation": 0.5527074506690459
+   },
+   "battles_for_10pt": 116
+  }
+ ],
+ "campaign": {
+  "claude-opus-5.5 high": {
+   "track": "campaign",
+   "runs": [
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 8.136
+    },
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 2,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 9.254
+    },
+    {
+     "campaign": "Two_Brothers",
+     "difficulty": 1,
+     "difficulty_name": "Beginner",
+     "seed": 1,
+     "battles_won": 5,
+     "battles_played": 5,
+     "completed": true,
+     "cost": 16.111
+    }
+   ]
+  },
+  "deepseek-v4.1-flash-1017 high": {
+   "track": "campaign",
+   "runs": [
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 0.192
+    },
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 2,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 0.405
+    },
+    {
+     "campaign": "Two_Brothers",
+     "difficulty": 1,
+     "difficulty_name": "Beginner",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 0.276
+    }
+   ]
+  },
+  "gemini-4-neon high": {
+   "track": "campaign",
+   "runs": [
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 5.786
+    },
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 2,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 4.018
+    },
+    {
+     "campaign": "Two_Brothers",
+     "difficulty": 1,
+     "difficulty_name": "Beginner",
+     "seed": 1,
+     "battles_won": 5,
+     "battles_played": 5,
+     "completed": true,
+     "cost": 7.089
+    }
+   ]
+  },
+  "glm-5.4 high": {
+   "track": "campaign",
+   "runs": [
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 1.936
+    },
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 2,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 3.71
+    },
+    {
+     "campaign": "Two_Brothers",
+     "difficulty": 1,
+     "difficulty_name": "Beginner",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 1.737
+    }
+   ]
+  },
+  "gpt-6.2-astra high": {
+   "track": "campaign",
+   "runs": [
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 2.511
+    },
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 2,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 3.944
+    },
+    {
+     "campaign": "Two_Brothers",
+     "difficulty": 1,
+     "difficulty_name": "Beginner",
+     "seed": 1,
+     "battles_won": 1,
+     "battles_played": 2,
+     "completed": false,
+     "cost": 2.029
+    }
+   ]
+  },
+  "kimi-k3.1-pro high": {
+   "track": "campaign",
+   "runs": [
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 3.319
+    },
+    {
+     "campaign": "Northern_Rebirth",
+     "difficulty": 3,
+     "difficulty_name": "Nightmare",
+     "seed": 2,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 3.245
+    },
+    {
+     "campaign": "Two_Brothers",
+     "difficulty": 1,
+     "difficulty_name": "Beginner",
+     "seed": 1,
+     "battles_won": 0,
+     "battles_played": 1,
+     "completed": false,
+     "cost": 0.795
+    }
+   ]
+  }
+ }
+}
