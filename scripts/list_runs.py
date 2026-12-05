@@ -28,8 +28,13 @@ def difficulty_name(campaign: str, level: int) -> str:
 
 
 def pretty_model(m: str) -> str:
-    name = (m or "model").split("/")[-1].replace("-", " ")
-    return " ".join(w[:1].upper() + w[1:] for w in name.split())
+    """openai/gpt-6.2-astra -> GPT-6.2 Astra; moonshotai/kimi-k3.1-pro -> Kimi K3.1 Pro."""
+    name = (m or "model").split("/")[-1]
+    cap = lambda ws: [w[:1].upper() + w[1:] for w in ws if w]
+    if name.startswith("gpt-"):
+        version, _, rest = name[4:].partition("-")
+        return " ".join([f"GPT-{version}"] + cap(rest.split("-")))
+    return " ".join(cap(name.split("-")))
 
 
 def main(store):
