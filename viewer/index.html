@@ -97,8 +97,6 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid #3a3f55}
 dialog header b{font:400 22px var(--title);color:var(--gold)}
 .stand{--data:#d28e05;--grid:#262c42;--axis:#9aa3b5;--muted:#6b7088;--rule:#2b3149;--rule2:#1e2338;--ink2:#c9cdd8;--ink3:#8f97ab;width:min(1180px,97vw);max-height:93vh}
-.stand header{gap:14px;padding:10px 18px}
-.stand header .seg{margin-right:auto}
 .standbody{padding:22px 30px 34px;max-height:calc(93vh - 62px);overflow:auto;font-variant-numeric:lining-nums tabular-nums}
 .standbody h4{font:400 20px var(--title);color:var(--gold);margin:18px 0 4px}
 .standbody h4:first-child{margin-top:0}
@@ -123,55 +121,12 @@ dialog header b{font:400 22px var(--title);color:var(--gold)}
 .standbody h4.sec{font:700 11.5px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--gilt);margin:30px 0 8px;padding-bottom:7px;border-bottom:1px solid var(--rule)}
 .standbody p.cap{color:var(--ink3);font-size:12.5px;line-height:1.5;margin:8px 0 0;max-width:86ch}
 .tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.standbody table.lb2{margin:0;font-size:14px}
-.lb2 th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:700;border-bottom:1px solid var(--rule);padding:8px 10px;white-space:nowrap;vertical-align:bottom}
-.lb2 td{padding:11px 10px;border-bottom:1px solid var(--rule2);vertical-align:middle;white-space:nowrap}
-.lb2 tbody tr:hover td{background:rgba(255,255,255,.025)}
-.lb2 .rk b{font:800 21px var(--ui);color:#f3eedf;vertical-align:middle}
-.lb2 .mdl .crest{display:inline-block;vertical-align:middle;margin-right:10px}
 .hmt td.hm{cursor:pointer}.hmt td.hm:hover{box-shadow:inset 0 0 0 1px rgba(246,239,220,.55)}
 .standbody h4.sec.first{margin-top:4px}
 .res{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-right:10px}
 .res svg{width:15px;height:15px}
 .res .w{color:#d9b25a}
 .res .l{color:#e0625a}
-.lb2 .out{font-weight:700}
-.lb2 .out.won{color:#e9cf8a}
-.lb2 .out.lost{color:#f0a49e}
-.grid{border-collapse:collapse;margin:0;font-size:14px;width:100%}
-.grid th,.grid td{padding:7px 6px;border-bottom:1px solid var(--rule2);white-space:nowrap}
-.grid thead th{font-size:12px;font-weight:700;color:var(--ink3);border-bottom:1px solid var(--rule);vertical-align:bottom}
-.grid th.bn{text-align:left;font-size:11px;letter-spacing:.08em;text-transform:uppercase}
-.grid th.gm{text-align:center;width:11%;min-width:64px}
-.grid th.gm .crest{display:block;margin:0 auto 4px}
-.grid th.gm span{display:block;white-space:normal;line-height:1.2;color:#e6dfcc}
-.grid .gcamp th{text-align:left;font-family:var(--title,inherit);font-size:13px;font-weight:700;color:#d9b25a;padding-top:16px;border-bottom:1px solid var(--rule)}
-.grid td.bn{color:#e6dfcc;text-align:left;font-size:15px}
-.grid td.gc{text-align:center}
-.grid td.gc svg{display:inline-block;width:17px;height:17px;vertical-align:middle}
-.grid td.gc .w{color:#d9b25a}
-.grid td.gc .l{color:#e0625a}
-.grid .gnone{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ink3);opacity:.5;vertical-align:middle}
-.grid tbody tr:hover td{background:rgba(255,255,255,.025)}
-.grid tfoot td{border-bottom:none;padding-top:10px}
-.grid tfoot tr:first-child td{border-top:1px solid var(--rule)}
-.grid tfoot td.bn{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);font-weight:700}
-.grid tfoot b{color:#f3eedf;font-size:15px}
-.gkey{display:none}
-@media(max-width:760px){.grid th.gm span{display:none}.grid th.gm{min-width:0}.grid td.bn{white-space:normal;min-width:96px}.grid th,.grid td{padding:7px 3px}.gkey{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;font-size:13px;color:#e6dfcc}.gkey span{display:inline-flex;align-items:center;gap:5px}}
-.camps .m-only{display:none}
-@media(max-width:760px){.camps .camp,.camps .rescol{display:none}.camps .m-only{display:block;margin:4px 0 0 32px;font-weight:400;font-size:14px}.camps td.mdl{white-space:normal}}
-.lb2 .mdl b{font-weight:700;color:#f3eedf;font-size:15px}
-.lb2 th.ci,.lb2 td.ci{width:34%;min-width:230px;padding-left:18px;padding-right:18px}
-.lb2 .axis{position:relative;height:14px}
-.lb2 .axis span{position:absolute;transform:translateX(-50%);font-size:11px;letter-spacing:0;text-transform:none;font-weight:400;color:var(--axis)}
-.lb2 .cit{position:relative;height:22px;margin-top:10px}
-.lb2 .cit i{position:absolute;top:-11px;bottom:-11px;width:1px;background:var(--grid)}
-.lb2 .wh{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--data);border-radius:1px}
-.lb2 .wh::before,.lb2 .wh::after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:var(--data);border-radius:1px}
-.lb2 .wh::before{left:-1px}.lb2 .wh::after{right:-1px}
-.lb2 .cit em{position:absolute;top:-13px;transform:translateX(-50%);font-style:normal;font-size:11.5px;font-weight:700;color:#f3eedf}
-.lb2 .pt{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--data);box-shadow:0 0 0 2px #0f1423}
 .standbody table.hmt{margin:0;width:auto;border-collapse:separate;border-spacing:2px}
 .standbody table.hmt.maps{min-width:100%}
 .hmt td.hm{min-width:120px}
@@ -192,46 +147,123 @@ ul.method{margin:6px 0 0;padding-left:18px;color:var(--ink2);font-size:13.5px;li
 ul.method li{margin-bottom:4px}
 /* the roll: standings set like a heraldic register, gold rules on azure, square and sharp */
 .stand{--rule:rgba(196,164,96,.34);--rule2:rgba(196,164,96,.13);--grid:rgba(196,164,96,.14);--axis:#a99d80;--ink3:#a39a86;--data:#d9a53a}
-.stand header{align-items:flex-end;gap:0;padding:16px 28px 0;border-bottom:1px solid var(--rule)}
-.stand header b{font:500 27px/1 var(--title);color:#e7d6a4;padding-bottom:10px;margin-right:34px;letter-spacing:.01em}
-.stand header .seg{display:flex;gap:26px;margin-right:auto}
-.stand header .seg button{border:0;border-image:none;background:none;padding:0 1px 12px;position:relative;font:400 18px/1 var(--title);color:var(--ink3);text-shadow:none}
+/* the shell: filigree in the corners of the gilt frame, the title centred over its tabs */
+.stand .orn{position:absolute;width:38px;height:38px;background-size:38px;pointer-events:none;z-index:3;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44' fill='none' stroke='%23c9a45c'%3E%3Cpath d='M2 31V9a7 7 0 0 1 7-7h22' stroke-width='1.5'/%3E%3Cpath d='M7.5 22V13a5.5 5.5 0 0 1 5.5-5.5h9' stroke-width='1' stroke-opacity='.65'/%3E%3Cpath d='M31 2c4.5 0 7 2.4 7 5.6 0 2-1.4 3.2-3 3.2' stroke-width='1.2'/%3E%3Cpath d='M2 31c0 4.5 2.4 7 5.6 7 2 0 3.2-1.4 3.2-3' stroke-width='1.2'/%3E%3Cpath d='M13 13l3.6-3.6 3.6 3.6-3.6 3.6z' fill='%23c9a45c' stroke='none'/%3E%3C/svg%3E") no-repeat}
+.stand .orn.tl{top:5px;left:5px}.stand .orn.tr{top:5px;right:5px;transform:scaleX(-1)}.stand .orn.bl{bottom:5px;left:5px;transform:scaleY(-1)}.stand .orn.br{bottom:5px;right:5px;transform:scale(-1)}
+.stand header{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;padding:20px 30px 0;border-bottom:1px solid var(--rule)}
+.stand header b{grid-column:2;grid-row:1;display:flex;align-items:center;gap:16px;font:500 30px/1 var(--title);color:#ead9a6;letter-spacing:.015em;margin:0 0 14px;text-shadow:0 2px 3px #000}
+.stand header b::before,.stand header b::after{content:"";width:70px;height:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 10'%3E%3Cdefs%3E%3ClinearGradient id='g'%3E%3Cstop offset='0' stop-color='%23b8924e' stop-opacity='0'/%3E%3Cstop offset='1' stop-color='%23b8924e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 5h52' stroke='url(%23g)' stroke-width='1.2'/%3E%3Cpath d='M55 5l4.5-4.2L64 5l-4.5 4.2z' fill='%23c9a45c'/%3E%3Ccircle cx='68' cy='5' r='1.5' fill='%23c9a45c'/%3E%3C/svg%3E") center/contain no-repeat}
+.stand header b::after{transform:scaleX(-1)}
+.stand header .seg{grid-column:1/-1;grid-row:2;justify-self:center;display:flex;gap:34px;margin:0}
+.stand header .seg button{border:0;border-image:none;background:none;padding:0 2px 12px;position:relative;font:400 18.5px/1 var(--title);color:var(--ink3);text-shadow:none;cursor:pointer}
 .stand header .seg button:hover{color:#e6dcc2}
 .stand header .seg button[aria-pressed=true]{color:#f3e9cc}
-.stand header .seg button[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--gold) 18%,var(--gold) 82%,transparent)}
-.stand header .saw{margin-bottom:10px}
-.standbody{padding:26px 32px 36px}
+.stand header .seg button[aria-pressed=true]::after{content:"";position:absolute;left:-6px;right:-6px;bottom:-1px;height:2px;background:linear-gradient(90deg,transparent,var(--gold) 20%,var(--gold) 80%,transparent)}
+.stand header .saw{grid-column:3;grid-row:1;justify-self:end;align-self:start;margin:0}
+/* head to head: a standard for each model, the leader raised, then two framed panels */
+.standbody svg.standard{display:block;width:74px;height:auto;max-width:none;filter:drop-shadow(0 7px 8px rgba(0,0,0,.6))}
+.field{display:flex;justify-content:center;align-items:flex-end;gap:clamp(16px,6vw,84px);padding:0 0 24px;margin:0 0 24px;border-bottom:1px solid var(--rule2)}
+.std{display:flex;flex-direction:column;align-items:center;text-align:center;width:210px}
+.std .lr{width:46px;height:46px;display:grid;place-items:center;background:center/contain no-repeat;font:600 17px var(--title);color:#f3e9cc;text-shadow:0 1px 2px #000;margin-bottom:2px}
+.std.first svg.standard{width:96px}
+.std .nm{font:500 21px/1.15 var(--title);color:#f1e7c9;margin-top:12px}
+.std .rt{font:600 40px/1 var(--title);color:#ead9a6;margin-top:6px}
+.std.first .rt{font-size:50px}
+.std .ri{font-size:13px;color:var(--ink3);margin-top:3px}
+.std .wdl{font-size:14.5px;color:var(--ink2);margin-top:12px}
+.std .wdl em{font-style:normal;font-weight:700;color:#f1e7c9}
+.std .sc{font-size:13px;color:var(--ink3);margin-top:3px}
+.duo{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:stretch}
+.panel{border:3px solid transparent;border-image:var(--i-frame-thin) 3 / 3px round;background:rgba(4,7,15,.45);background-clip:padding-box;padding:16px 20px 18px}
+.ladder{width:100%;border-collapse:collapse}
+.ladder th{font:500 16px var(--title);color:#efe4c4;text-align:left;white-space:nowrap;padding:10px 14px 10px 0;border-bottom:1px solid var(--rule2)}
+.ladder th .crest{display:inline-block;vertical-align:-4px;margin-right:8px}
+.ladder thead th{padding:0 0 6px;border-bottom:1px solid var(--rule)}
+.ladder tr:last-child th,.ladder tr:last-child td{border-bottom:0}
+.ladder .ci{width:100%;padding:10px 10px;border-bottom:1px solid var(--rule2)}
+.ladder .axis{position:relative;height:14px}
+.ladder .axis span{position:absolute;transform:translateX(-50%);font-size:11.5px;color:var(--axis)}
+.ladder .cit{position:relative;height:20px}
+.ladder .cit i{position:absolute;top:-10px;bottom:-10px;width:1px;background:var(--grid)}
+.ladder .wh{position:absolute;top:50%;height:2px;margin-top:-1px;background:var(--data)}
+.ladder .wh::before,.ladder .wh::after{content:"";position:absolute;top:-4px;width:2px;height:10px;background:var(--data)}
+.ladder .wh::before{left:-1px}.ladder .wh::after{right:-1px}
+.ladder .pt{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;transform:rotate(45deg);background:var(--data);box-shadow:0 0 0 2px #0a0e1a}
+.hmt th{font:400 14.5px/1.2 var(--title);color:var(--ink3);text-transform:none;letter-spacing:0}
+.hmt th.vs{padding-bottom:8px}
+.hmt th.vs .crest{display:block;margin:0 auto}
+.panel .hmt{width:100%}
+.panel .hmt td.hm{min-width:0;width:26%}
+/* other tracks: one roll, a column per model under its banner */
+.standbody table.roll{width:100%;border-collapse:collapse;font-size:15px;margin:0}
+.roll thead th{position:sticky;top:-26px;box-shadow:0 6px 10px -6px rgba(0,0,0,.6);z-index:2;background:#0e1322;padding:6px 4px 12px;vertical-align:bottom;border-bottom:1px solid var(--rule)}
+.roll th.gm{text-align:center;width:11.5%;font-weight:400}
+.roll th.gm .rk{display:block;font:600 15px var(--title);color:var(--gold);margin-bottom:6px}
+.standbody .roll svg.standard{width:42px;margin:0 auto;filter:drop-shadow(0 4px 5px rgba(0,0,0,.55))}
+.roll th.gm .nm{display:block;font:500 15.5px/1.15 var(--title);color:#efe4c4;margin-top:8px}
+.roll td{padding:7px 4px;border-bottom:1px solid var(--rule2)}
+.roll td.bn{color:#e6dfcc;white-space:nowrap;padding-left:2px;font-size:16px}
+.roll td.gc{text-align:center}
+.roll td.gc svg{display:inline-block;width:17px;height:17px;vertical-align:middle}
+.roll .w{color:#d9b25a}.roll .l{color:#e0625a}
+.roll tbody tr:hover td{background:rgba(196,164,96,.05)}
+.roll tr.lv1 th{padding:30px 0 4px;text-align:left;font-weight:400}
+.roll tbody tr.lv1:first-child th{padding-top:18px}
+.roll tr.lv1 th span{display:flex;align-items:center;gap:12px;font:500 21px/1.1 var(--title);color:#e2cf98}
+.roll tr.lv1 th span::before{content:"";width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
+.roll tr.lv1 th span::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--rule),transparent)}
+.roll tr.gcamp th{text-align:left;font:500 16.5px/1.2 var(--title);color:#d8c48e;padding:16px 0 5px 2px;border-bottom:1px solid var(--rule)}
+.roll .gnone{display:inline-block;width:4px;height:4px;background:var(--ink3);opacity:.5;transform:rotate(45deg);vertical-align:middle}
+.roll tr.sum td{border-bottom:0}
+.roll tr.sum.first td{border-top:1px solid var(--rule);padding-top:12px}
+.roll tr.sum td.bn{font:400 15.5px var(--title);color:var(--ink3)}
+.roll td.tot b{font:600 19px var(--title);color:#f1e7c9}
+.roll td.camp .res{margin:0;gap:2px;display:inline-flex;flex-wrap:wrap;justify-content:center}
+.roll td.camp .res svg{width:15px;height:15px}
+.roll td.camp .won{display:block;font:600 13px var(--title);color:#e9cf8a;letter-spacing:.03em}
+.rkey{display:none}
+.standbody:not(.scrolled) .roll thead th{background:none;box-shadow:none}
+@media(max-width:700px){
+  .stand .orn{width:30px;height:30px;background-size:30px}
+  .stand header{padding:14px 12px 0}
+  .stand header b{font-size:24px;margin-bottom:10px}
+  .stand header b::before,.stand header b::after{display:none}
+  .stand header .saw{position:absolute;top:16px;right:30px}
+  .stand header .seg{gap:24px}
+  .stand header .seg button{font-size:16.5px;padding-bottom:10px}
+  .standbody{padding:18px 14px 30px}
+  .field{gap:6px;padding-bottom:18px}
+  .std{width:auto;flex:1;min-width:0}
+  .standbody svg.standard{width:50px}.std.first svg.standard{width:64px}
+  .std .lr{width:36px;height:36px;font-size:14px}
+  .std .nm{font-size:15.5px}.std .rt{font-size:28px}.std.first .rt{font-size:34px}
+  .std .ri{font-size:11.5px}.std .wdl,.std .sc{display:none}
+  .duo{grid-template-columns:1fr;gap:14px}
+  .panel{padding:12px 12px 14px}
+  .ladder tbody th span,.hmt tbody th span{display:none}.ladder th{padding-right:10px}.ladder th .crest,.hmt tbody th .crest{margin-right:0}.ladder .axis span:nth-child(even){display:none}
+  .hmt tbody th{font-size:14px;white-space:normal}.hmt td small{display:none}
+  .standbody table.roll{font-size:13.5px}.roll td.bn{font-size:14px}.roll th.gm .nm{display:none}.standbody .roll svg.standard{width:30px}
+  .roll td.bn{white-space:normal}.roll th.gm{padding:4px 1px 10px}.roll td{padding:7px 2px}
+  .roll td.camp .res svg{width:11px;height:11px}.roll td.camp .won{font-size:11.5px}
+  .roll tr.lv1 th span{font-size:19px}.roll tr.gcamp th{font-size:15px}
+  .rkey{display:flex;flex-wrap:wrap;gap:6px 14px;margin:12px 0 0;font-size:13px;color:#e6dfcc}.rkey span{display:inline-flex;align-items:center;gap:5px}
+}
+.standbody{padding:26px 42px 40px}
 .standbody h4.sec{display:flex;align-items:center;gap:12px;font:500 21px/1.1 var(--title);letter-spacing:.01em;text-transform:none;color:#e2cf98;margin:36px 0 12px;padding:0;border:0}
 .standbody h4.sec::before{content:"";flex:none;width:7px;height:7px;background:var(--gold);transform:rotate(45deg)}
 .standbody h4.sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--rule),transparent)}
 .standbody h4.sec.first{margin-top:2px}
-.lb2 th,.grid thead th,.grid th.bn,.grid tfoot td.bn,.hmt th{font:400 14.5px/1.2 var(--title);letter-spacing:.01em;text-transform:none;color:var(--ink3)}
-.lb2 th{padding:6px 10px 9px}
-.lb2 tbody tr:hover td,.grid tbody tr:hover td{background:rgba(196,164,96,.05)}
-.lb2 .rk b{font:600 21px/1 var(--title);color:var(--gold);letter-spacing:.04em}
-.lb2 .mdl b{font:500 17.5px/1.1 var(--title);color:#f1e7c9}
-.lb2 .wh,.lb2 .wh::before,.lb2 .wh::after{border-radius:0}
-.lb2 .pt{width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:0;transform:rotate(45deg);box-shadow:0 0 0 2px #0f1423}
-.lb2 .cit em{font:600 13px var(--title);color:#f1e7c9;top:-15px}
 .hmt tbody th{font:500 16px var(--title);color:#efe4c4}
 .hmt th .crest,.hmt tbody th .crest{display:inline-block;vertical-align:-4px;margin-right:7px}
 .hmt td{background:#111729;outline:1px solid rgba(196,164,96,.10);outline-offset:-1px;font-size:14.5px}
 .hmt td small{font-size:12.5px}
 .hmt td.fac,.hmt td.self{outline:0}
 .hmt thead th:first-child{text-align:left}
-.hmt th.vs .crest{display:block;margin:0 auto 5px}
-.standbody table.lb2 td{font-size:15px}
-.grid th.gm span{font:500 15px/1.15 var(--title);color:#efe4c4}
-.grid .gcamp th{display:table-cell;font:500 17px/1.2 var(--title);color:#e2cf98;padding-top:20px}
-.grid .gcamp th::before{content:"";display:inline-block;width:5px;height:5px;background:var(--gold);transform:rotate(45deg);margin:0 10px 2px 2px;vertical-align:middle}
-.grid tfoot b{font:600 17px var(--title);color:#f1e7c9}
-.grid .gnone{border-radius:0;transform:rotate(45deg);width:4px;height:4px}
 details.more{border-top:1px solid var(--rule)}
 details.more summary{display:flex;align-items:center;gap:12px;font:500 19px var(--title);letter-spacing:.01em;text-transform:none;color:#e2cf98;padding:14px 0 4px}
 details.more summary::before{content:"";width:6px;height:6px;border:1px solid var(--gold);transform:rotate(45deg);margin:0 1px}
 details.more[open] summary::before{content:"";background:var(--gold)}
 .stand .vtip{background:rgba(12,14,24,.97);border:1px solid var(--rule);border-radius:0}
-@media(max-width:700px){.lb2 th:nth-child(4),.lb2 td:nth-child(4),.lb2 th:nth-child(6),.lb2 td:nth-child(6){display:none}.lb2 th.ci,.lb2 td.ci{min-width:0;width:auto;padding-left:8px;padding-right:4px;text-align:right}.lb2 th.ci .axis{display:none}.lb2 th.ci::after{content:'Rating'}.lb2 .cit{height:auto;margin:0}.lb2 .cit i,.lb2 .cit .wh,.lb2 .cit .pt{display:none}.lb2 .cit em{position:static;transform:none;font:600 16px var(--title)}.hmt th.vs span{display:none}.lb2 th,.lb2 td{padding-left:5px;padding-right:5px}.lb2 .mdl b{font-size:15.5px}.lb2 .mdl .crest{margin-right:6px}.lb2 .axis span:nth-child(even){display:none}.hmt td.hm{min-width:58px}.hmt td small{display:none}.hmt tbody th{font-size:14px;white-space:normal}.hmt th{white-space:normal}.stand header{flex-wrap:wrap;padding:12px 14px 0;row-gap:4px}.stand header b{font-size:23px;padding-bottom:6px}.stand header .saw{margin:0 0 6px auto}.stand header .seg{order:3;flex-basis:100%;gap:22px}.stand header .seg button{font-size:16px;padding:6px 1px 10px}.standbody{padding:16px 14px 26px;max-height:calc(93vh - 96px)}.rep h3{font-size:26px}}
 .vtip{position:fixed;pointer-events:none;background:rgba(10,13,24,.97);border:1px solid #3a3f55;padding:6px 9px;font-size:12px;color:#e8e4da;z-index:90;max-width:280px;white-space:pre-line}
 dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
 .jn h3{margin:4px 0 2px;font:400 19px var(--title);color:var(--gold)}
@@ -426,6 +458,7 @@ body.talking .plaque,body.talking .credit{visibility:hidden}
 </footer>
 
 <dialog id="standDlg" class="stand" aria-label="Standings">
+  <i class="orn tl"></i><i class="orn tr"></i><i class="orn bl"></i><i class="orn br"></i>
   <header><b>Standings</b><span class="seg" role="tablist"><button data-st="h2h" aria-pressed="true">Head to head</button><button data-st="other" aria-pressed="false">Other tracks</button></span><button class="saw" id="standClose">Close</button></header>
   <div class="standbody" id="standBody">Loading the standings</div>
   <div class="vtip" id="vtip" hidden></div>
@@ -1081,26 +1114,27 @@ function h2hView(rt){
     const pairs = (rt.pairs || []).filter(p => (p.group || 1) == gid), maps = (rt.maps || []).filter(m => (m.group || 1) == gid);
     const pair = (x, y) => pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x));
     const ahead = (x, y) => { const p = pair(x, y); return !p || p.a_ahead == null ? null : p.a === x ? p.a_ahead : 1 - p.a_ahead; };
-    // the leaderboard, ratings drawn on one shared scale inside the table
+    // the field: one standard per model, the leader raised in the middle
     const lo = Math.floor((Math.min(...rows.map(r => r.ci[0])) - 30) / 50) * 50, hi = Math.ceil((Math.max(...rows.map(r => r.ci[1])) + 30) / 50) * 50;
     const X = v => `${((v - lo) / (hi - lo) * 100).toFixed(2)}%`, step = hi - lo > 400 ? 100 : 50;
     let ticks = '', grid = ''; for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) { ticks += `<span style="left:${X(t)}">${t}</span>`; grid += `<i style="left:${X(t)}"></i>`; }
-    h += `<div class="tw"><table class="lb2"><thead><tr><th class="num">Rank</th><th>Model</th><th class="num">Score</th><th class="num">W&ndash;D&ndash;L</th><th class="ci" title="rating, with its 95% interval"><div class="axis">${ticks}</div></th><th class="num">$ / game</th></tr></thead><tbody>`
-      + rows.map(r => { const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost);
-        return `<tr><td class="num rk"><b>${roman(r.rank)}</b></td>`
-          + `<td class="mdl">${crest(r.model, 22)}<b>${esc(pretty(r.model))}</b></td>`
-          + `<td class="num"><b>${pc(score)}</b></td><td class="num mute">${r.won}&ndash;${r.drawn}&ndash;${r.lost}</td>`
-          + `<td class="ci" data-tip="${esc(`${pretty(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span><em style="left:${X(r.rating)}">${Math.round(r.rating)}</em></div></td>`
-          + `<td class="num mute">${r.cost_per_game != null ? money(r.cost_per_game) : '&ndash;'}</td></tr>`; }).join('')
-      + `</tbody></table></div>`;
-    // who beats whom
+    const order = rows.length === 3 ? [rows[1], rows[0], rows[2]] : rows;
+    h += `<div class="field">${order.map(r => { const score = r.score ?? (r.won + r.drawn / 2) / Math.max(1, r.won + r.drawn + r.lost), i = r.rank - 1;
+      return `<div class="std${r.rank === 1 ? ' first' : ''}"><span class="lr" style="${i < 3 ? `background-image:url('${UI}${LAUREL[i]}')` : ''}">${roman(r.rank)}</span>${banner(r.model, 74)}`
+        + `<b class="nm">${esc(pretty(r.model))}</b><span class="rt">${Math.round(r.rating)}</span><span class="ri">${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}</span>`
+        + `<span class="wdl"><em>${r.won}</em> won <em>${r.drawn}</em> drawn <em>${r.lost}</em> lost</span><span class="sc">${pc(score)} of points${r.cost_per_game != null ? ` · ${money(r.cost_per_game)} a game` : ''}</span></div>`; }).join('')}</div>`;
+    const ladder = `<table class="ladder"><thead><tr><th></th><th class="ci"><div class="axis">${ticks}</div></th></tr></thead><tbody>`
+      + rows.map(r => `<tr><th>${crest(r.model, 18)}<span>${esc(pretty(r.model))}</span></th><td class="ci" data-tip="${esc(`${pretty(r.model)}\nrating ${Math.round(r.rating)}, 95% interval ${Math.round(r.ci[0])} to ${Math.round(r.ci[1])}`)}"><div class="cit">${grid}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.rating)}"></span></div></td></tr>`).join('')
+      + `</tbody></table>`;
+    let beats = '';
     if (pairs.length > 1) {
       const cell = (x, y) => { if (x === y) return '<td class="hm self"></td>';
         const p = pair(x, y); if (!p) return '<td class="hm self">&ndash;</td>';
         const mine = p.a === x, sc = mine ? p.a_score : 1 - p.a_score, w = mine ? p.a_won : p.b_won, l = mine ? p.b_won : p.a_won, ah = ahead(x, y);
         return `<td class="hm" data-pair="${esc(bare(x))}|${esc(bare(y))}" style="${heat(sc)}" data-tip="${esc(`${pretty(x)} against ${pretty(y)}: won ${w}, drawn ${p.drawn}, lost ${l}${ah != null ? `\nrated higher in ${pc(ah)} of resamples` : ''}\nclick to watch these games`)}"><b>${pc(sc)}</b><small>${w}&ndash;${p.drawn}&ndash;${l}</small></td>`; };
-      h += `<h4 class="sec">Who beats whom</h4><div class="tw"><table class="hmt"><thead><tr><th></th>${rows.map(c => `<th class="vs">${crest(c.model, 18)}<span>vs ${esc(pretty(c.model))}</span></th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${crest(r.model, 18)}${esc(pretty(r.model))}</th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table></div>`;
+      beats = `<table class="hmt"><thead><tr><th></th>${rows.map(c => `<th class="vs" data-tip="${esc(`against ${pretty(c.model)}`)}">${crest(c.model, 20)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr><th>${crest(r.model, 18)}<span>${esc(pretty(r.model))}</span></th>${rows.map(c => cell(r.model, c.model)).join('')}</tr>`).join('')}</tbody></table>`;
     }
+    h += `<div class="duo"><section class="panel"><h4 class="sec first">Ratings</h4>${ladder}</section>${beats ? `<section class="panel"><h4 class="sec first">Who beats whom</h4>${beats}</section>` : ''}</div>`;
     // by map, folded away
     if (maps.length) {
       const names = [...new Set(maps.map(m => m.map))].sort((a, b) => mapName(a).localeCompare(mapName(b)));
@@ -1126,52 +1160,52 @@ function h2hView(rt){
 // Other tracks, one table each: battles from a fixed start, and whole campaigns.
 const nameOf = m => pretty(m);
 const roman = n => { let o = ''; for (const [v, r] of [[10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { o += r; n -= v; } return o; };
-function winBar(r){
-  const X = v => `${(v * 100).toFixed(1)}%`;
-  return `<div class="cit">${[0, .25, .5, .75, 1].map(t => `<i style="left:${X(t)}"></i>`).join('')}<span class="wh" style="left:${X(r.ci[0])};width:calc(${X(r.ci[1])} - ${X(r.ci[0])})"></span><span class="pt" style="left:${X(r.win_rate)}"></span><em style="left:${X(r.win_rate)}">${pc(r.win_rate)}</em></div>`;
-}
-// A campaign run's outcome: a check for each battle won, a cross on the battle that ended it, and the outcome in words.
+// A check for a battle won, a cross for a battle lost.
 const TICK = '<svg class="w" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CROSS = '<svg class="l" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
-function result(r){
-  const lost = !r.completed && r.battles_played > r.battles_won;
-  const marks = TICK.repeat(r.battles_won) + (lost ? CROSS : '');
-  const words = r.completed ? '<span class="out won">Won campaign</span>'
-    : lost ? `<span class="out lost">Lost battle ${r.battles_played}</span>` : '<span class="mute">Stopped early</span>';
-  return `<span class="res">${marks}</span>${words}`;
-}
-// Battles: one row per battle, one column per model. Every model faces the same start, seed and dice.
+// Other tracks as one roll: a column per model under its banner, the battles, then the campaign runs.
 const bname = item => item.split('/')[1].replace(/^\d+[a-z]?_/, '').replace(/_/g, ' ');
-function battleGrid(battle){
-  const arms = Object.entries(battle).map(([arm, r]) => ({arm, ...r})).sort((a, b) => b.won - a.won || a.cost_per_battle - b.cost_per_battle);
-  if (!arms.length) return '';
-  const items = [...new Set(arms.flatMap(a => Object.keys(a.per_battle || {})))].sort();
-  let camp = '', rows = '';
-  for (const it of items) {
-    const c = it.split('/')[0];
-    if (c !== camp) { camp = c; rows += `<tr class="gcamp"><th colspan="${arms.length + 1}">${esc(c.replace(/_/g, ' ').replace(/(?!^)\b(To|The|Of|A)\b/g, w => w.toLowerCase()))}</th></tr>`; }
-    rows += `<tr><td class="bn">${esc(bname(it))}</td>` + arms.map(a => {
-      const b = (a.per_battle || {})[it], who = nameOf(a.arm);
-      if (!b || !b.played) return `<td class="gc" data-tip="${esc(`${who}: not played yet`)}"><span class="gnone"></span></td>`;
-      return `<td class="gc" data-tip="${esc(`${who} ${b.won ? 'won' : 'lost'} ${bname(it)}`)}">${b.won ? TICK : CROSS}</td>`;
-    }).join('') + '</tr>';
-  }
-  const head = `<tr><th class="bn">Battle</th>${arms.map(a => `<th class="gm" data-tip="${esc(nameOf(a.arm))}">${crest(a.arm, 20)}<span>${esc(nameOf(a.arm))}</span></th>`).join('')}</tr>`;
-  const foot = `<tr><td class="bn">Won</td>${arms.map(a => `<td class="gc"><b>${a.won}</b><span class="mute">/${a.battles}</span></td>`).join('')}</tr>`
-    + `<tr><td class="bn">$ / battle</td>${arms.map(a => `<td class="gc mute">${money(a.cost_per_battle)}</td>`).join('')}</tr>`;
-  const key = `<div class="gkey">${arms.map(a => `<span>${crest(a.arm, 16)}${esc(nameOf(a.arm))}</span>`).join('')}</div>`;
-  return `<h4 class="sec first">Battles</h4><div class="tw"><table class="grid"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>${key}`;
-}
+const cname = c => c.replace(/_/g, ' ').replace(/(?!^)\b(To|The|Of|A)\b/g, w => w.toLowerCase());
 function otherView(d){
-  let h = '';
-  h += battleGrid((d && d.battle) || {});
-  const runs = Object.entries((d && d.campaign) || {}).flatMap(([arm, a]) => a.runs.map(r => ({arm, ...r}))).sort((a, b) => a.campaign.localeCompare(b.campaign) || a.difficulty - b.difficulty || b.completed - a.completed || b.battles_won - a.battles_won || a.cost - b.cost);
-  if (runs.length) h += `<h4 class="sec">Campaigns</h4><div class="tw"><table class="lb2 camps"><thead><tr><th>Model</th><th class="camp">Campaign</th><th class="rescol">Result</th><th class="num">Cost</th></tr></thead><tbody>`
-    + runs.map(r => { const camp = `${esc(r.campaign.replace(/_/g, ' '))} <span class="mute">${esc(r.difficulty_name || `level ${r.difficulty}`)}</span>`;
-      return `<tr><td class="mdl">${crest(r.arm, 22)}<b>${esc(nameOf(r.arm))}</b><div class="m-only">${camp}<br>${result(r)}</div></td><td class="camp">${camp}</td>`
-      + `<td class="rescol">${result(r)}</td><td class="num mute">${money(r.cost)}</td></tr>`; }).join('')
-    + `</tbody></table></div>`;
-  return h || '<p class="nodata">Nothing here yet.</p>';
+  const battle = (d && d.battle) || {}, camp = (d && d.campaign) || {};
+  const ids = [...new Set([...Object.keys(battle), ...Object.keys(camp)])];
+  if (!ids.length) return '<p class="nodata">Nothing here yet.</p>';
+  const B = id => battle[id] || {won: -1, battles: 0, cost_per_battle: Infinity, per_battle: {}};
+  const arms = ids.sort((a, b) => B(b).won - B(a).won || B(a).cost_per_battle - B(b).cost_per_battle);
+  const n = arms.length, row = (label, cells, cls = '') => `<tr${cls ? ` class="${cls}"` : ''}><td class="bn">${label}</td>${cells.join('')}</tr>`;
+  const head = `<tr><th class="bn"></th>${arms.map((a, i) => `<th class="gm">${battle[a] ? `<span class="rk">${roman(i + 1)}</span>` : ''}${banner(a, 40)}<span class="nm">${esc(nameOf(a))}</span></th>`).join('')}</tr>`;
+  let body = '';
+  const items = [...new Set(arms.flatMap(a => Object.keys(B(a).per_battle || {})))].sort();
+  if (items.length) {
+    body += `<tr class="lv1"><th colspan="${n + 1}"><span>Battles</span></th></tr>`;
+    let cur = '';
+    for (const it of items) {
+      const c = it.split('/')[0];
+      if (c !== cur) { cur = c; body += `<tr class="gcamp"><th colspan="${n + 1}">${esc(cname(c))}</th></tr>`; }
+      body += row(esc(bname(it)), arms.map(a => { const b = (B(a).per_battle || {})[it], who = nameOf(a);
+        if (!b || !b.played) return `<td class="gc"><span class="gnone"></span></td>`;
+        return `<td class="gc" data-tip="${esc(`${who} ${b.won ? 'won' : 'lost'} ${bname(it)}`)}">${b.won ? TICK : CROSS}</td>`; }));
+    }
+    body += row('Won', arms.map(a => battle[a] ? `<td class="gc tot"><b>${battle[a].won}</b><span class="mute">/${battle[a].battles}</span></td>` : '<td class="gc"></td>'), 'sum first');
+    body += row('$ per battle', arms.map(a => `<td class="gc mute">${battle[a] ? money(battle[a].cost_per_battle) : ''}</td>`), 'sum');
+  }
+  const runs = arms.flatMap(a => ((camp[a] || {}).runs || []).map(r => ({a, ...r})));
+  if (runs.length) {
+    const keyOf = r => `${r.campaign}|${r.difficulty}|${r.seed}`;
+    const keys = [...new Set(runs.map(keyOf))].sort((x, y) => x.localeCompare(y, 'en', {numeric: true}));
+    const seeds = {}; for (const k of keys) { const [c, d] = k.split('|'); seeds[`${c}|${d}`] = (seeds[`${c}|${d}`] || 0) + 1; }
+    body += `<tr class="lv1"><th colspan="${n + 1}"><span>Campaigns</span></th></tr>`;
+    for (const k of keys) {
+      const [c, d, sd] = k.split('|'), any = runs.find(r => keyOf(r) === k);
+      const label = `${esc(cname(c))} <span class="mute">${esc(any.difficulty_name || `level ${d}`)}${seeds[`${c}|${d}`] > 1 ? `, seed ${sd}` : ''}</span>`;
+      body += row(label, arms.map(a => { const r = runs.find(r => r.a === a && keyOf(r) === k);
+        if (!r) return `<td class="gc"><span class="gnone"></span></td>`;
+        const lost = !r.completed && r.battles_played > r.battles_won;
+        const words = r.completed ? 'won the campaign' : lost ? `lost battle ${r.battles_played}` : 'stopped early';
+        return `<td class="gc camp${r.completed ? ' done' : ''}" data-tip="${esc(`${nameOf(a)} ${words}\n${money(r.cost)}`)}"><span class="res">${TICK.repeat(r.battles_won)}${lost ? CROSS : ''}</span>${r.completed ? '<span class="won">Won</span>' : ''}</td>`; }));
+    }
+  }
+  return `<table class="roll"><thead>${head}</thead><tbody>${body}</tbody></table><div class="rkey">${arms.map(a => `<span>${crest(a, 16)}${esc(nameOf(a))}</span>`).join('')}</div>`;
 }
 function standView(){
   document.querySelectorAll('#standDlg [data-st]').forEach(b => b.setAttribute('aria-pressed', b.dataset.st === standTab));
@@ -1180,6 +1214,7 @@ function standView(){
   if (standTab === 'h2h') h = rt && rt.ratings && rt.ratings.length ? h2hView(rt) : '<p class="nodata">No head-to-head games yet.</p>';
   else h = otherView(STAND && STAND.report);
   body.innerHTML = h; hoverable(body);
+  body.onscroll = () => body.classList.toggle('scrolled', body.scrollTop > 140);
   body.querySelectorAll('td[data-pair]').forEach(td => td.onclick = () => { vtip(null, null); $('standDlg').close(); openPicker(td.dataset.pair.split('|')); });
 }
 async function openStandings(){
@@ -1270,6 +1305,15 @@ const CHARGE = {
 const chargeOf = m => /claude|opus|sonnet|haiku|fable/i.test(m) ? 'crown' : /gemini/i.test(m) ? 'bolt' : /gpt|astra|openai/i.test(m) ? 'star' : /kimi|moonshot/i.test(m) ? 'moon' : /deepseek/i.test(m) ? 'drop' : /glm|z-ai/i.test(m) ? 'ring' : 'chevron';
 let crestN = 0;
 function shade(hex, k){ return '#' + [1, 3, 5].map(i => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join(''); }
+// A hanging standard: the model's colour on cloth with a gold trim and its charge, under a crossbar.
+function banner(m, w = 60){
+  const c = MODEL_COLOR(m || ''), id = `bn${++crestN}`;
+  return `<svg class="standard" viewBox="0 0 60 84" width="${w}" height="${Math.round(w * 1.4)}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${shade(c, .55)}"/><stop offset=".42" stop-color="${shade(c, 1.05)}"/><stop offset="1" stop-color="${shade(c, .5)}"/></linearGradient></defs>`
+    + `<path d="M9 8h42v63l-21-10-21 10z" fill="url(#${id})" stroke="#1a1208" stroke-width="2" stroke-linejoin="round"/>`
+    + `<path d="M13.5 8v57.5L30 57.6l16.5 7.9V8" fill="none" stroke="#dcc07c" stroke-width="1.3"/>`
+    + `<rect x="3.5" y="4.5" width="53" height="4.6" rx="1.4" fill="#b8924e" stroke="#1a1208" stroke-width="1.2"/><circle cx="3.6" cy="6.8" r="3" fill="#dcc07c" stroke="#1a1208" stroke-width="1.1"/><circle cx="56.4" cy="6.8" r="3" fill="#dcc07c" stroke="#1a1208" stroke-width="1.1"/>`
+    + `<g transform="translate(30 32) scale(1.12) translate(-20 -21.5)" fill="#f6ecd2" stroke="#1a1208" stroke-opacity=".35" stroke-width=".8">${CHARGE[chargeOf(m || '')]}</g></svg>`;
+}
 function crest(m, size = 24){
   const c = MODEL_COLOR(m || ''), id = `cr${++crestN}`, sh = 'M4 3.5h32v16c0 12.5-8.5 19.5-16 23-7.5-3.5-16-10.5-16-23z';
   return `<svg class="crest" viewBox="0 0 40 46" width="${size}" height="${Math.round(size * 1.15)}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${shade(c, 1)}"/><stop offset="1" stop-color="${shade(c, .55)}"/></linearGradient></defs>`
