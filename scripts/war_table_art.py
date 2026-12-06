@@ -1,6 +1,6 @@
-"""Build the standings window's art from the Wesnoth source tree: the table boards, the painted header, a parchment
-sheet, the five battle-track campaign maps and a champion portrait per faction. All of it is the game's own art
-(GPL-2.0+), re-encoded smaller for the web.
+"""Build the standings window's and title screen's art from the Wesnoth source tree: the table boards, the painted
+header, a parchment sheet, the title screen's map, the five battle-track campaign maps and a champion portrait per
+faction. All of it is the game's own art (GPL-2.0+), re-encoded smaller for the web.
 
   python scripts/war_table_art.py OUT_DIR      # e.g. the site's wesnoth/ui folder
 
@@ -53,6 +53,7 @@ def main(out):
     save(wide(Image.open(W / "core/images/maps/background.webp").convert("RGB"), 1600), out, "wt-table.webp", 60)
     save(wide(Image.open(W / "core/images/story/landscape-plain.webp").convert("RGB"), 1400), out, "wt-header.webp", 62)
     save(paper(), out, "wt-paper.webp", 72)
+    save(Image.open(W / "core/images/maps/titlescreen.webp").convert("RGBA"), out, "title-map.webp", 64)   # the title screen's map
     for k, f in MAPS.items():
         save(Image.open(W / "campaigns" / f).convert("RGBA"), out, f"map-{k}.webp", 64)
     for k, f in CHAMPIONS.items():
