@@ -471,11 +471,10 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 .st .marks i{display:inline-block;width:3px;height:12px;vertical-align:-1px}
 /* Title screen: the game's art full-bleed, a text menu in the manner of the big strategy games, the standings on a plaque */
 .title{position:fixed;inset:0;z-index:50;background:#0b0a08;transition:background-color 1.2s;display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:20px 40px;padding:max(5vh,24px) max(5vw,18px) max(4vh,16px);color:#ece4d2;overflow:hidden}
-.title .art{position:absolute;inset:-2%;background:center/cover no-repeat;animation:drift 60s ease-in-out infinite alternate;transition:opacity 1.2s}
+.title .art{position:absolute;inset:0;background:center/cover no-repeat}
 /* the title screen as the game draws its own: the map of the Great Continent lying on the war table */
 .title .art{background:var(--i-title-map) right 3% center/auto 94% no-repeat,var(--i-wt-table) center/cover #2a1a0d}
 @media(max-aspect-ratio:1/1){.title .art{background-position:62% 58%,center;background-size:auto 60%,cover}}
-@keyframes drift{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
 .title::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(5,6,10,.9) 0%,rgba(5,6,10,.66) 30%,rgba(5,6,10,.1) 62%,rgba(5,6,10,.3) 100%),linear-gradient(0deg,rgba(5,6,10,.8) 0%,rgba(5,6,10,0) 40%),radial-gradient(ellipse at 70% 45%,rgba(0,0,0,0) 35%,rgba(0,0,0,.55) 100%);pointer-events:none}
 .title>*:not(.art){position:relative;z-index:2}
 .title h1{grid-column:1/-1;margin:0;font:400 clamp(42px,6vw,80px)/1 var(--mark);letter-spacing:.01em;color:#e7d6a4;text-shadow:0 3px 3px #000,0 0 30px rgba(0,0,0,.9)}
@@ -489,7 +488,7 @@ dialog pre{margin:0;padding:14px 16px;max-height:calc(86vh - 60px);overflow:auto
 .mi.first{font-size:44px;margin-bottom:6px}
 .mi small{font:400 14px/1.35 var(--ui);color:#c9bea4;letter-spacing:0;text-shadow:0 1px 3px #000}
 .mi.quiet{font-size:22px;color:#b9ae94}
-@media(prefers-reduced-motion:reduce){.title .art{animation:none}.mi{transition:none}}
+@media(prefers-reduced-motion:reduce){.mi{transition:none}}
 .plaque{grid-column:2;grid-row:2/4;justify-self:end;align-self:end;width:min(390px,100%);padding:16px 20px 12px;border:5px solid transparent;border-image:var(--i-frame) 5 / 5px round;background:rgba(9,12,22,.86);background-clip:padding-box;color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:0 18px 40px rgba(0,0,0,.55);transition:transform .2s}
 .plaque:hover{transform:translateY(-2px)}
 .plaque .ph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
