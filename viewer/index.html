@@ -1308,7 +1308,7 @@ function heat(score){
   return Math.abs(d) < 0.01 ? '' : d > 0 ? `background:rgba(184,116,18,${a})` : `background:rgba(46,86,178,${a})`;
 }
 // Each model's champion: the faction it scored best with, ties going to the faction it lifted most above that
-// faction's overall average. The portraits are the game's own.
+// faction's overall average. The portraits are the game's own. The score shows only where it is a winning one.
 const CHAMP = {Drakes: 'drakes', Northerners: 'northerners', Undead: 'undead', 'Knalgan Alliance': 'knalgan', Loyalists: 'loyalists', Rebels: 'rebels'};
 const facName = f => f.replace(' Alliance', '');
 function bestFaction(rt, m){
@@ -1320,7 +1320,7 @@ function champ(rt, m, w){
   const bf = bestFaction(rt, m); if (!bf) return {art: standard(m, w), cap: ''};
   const all = (rt.factions || []).filter(f => f.model === m && f.games).sort((a, b) => b.score - a.score).map(f => `as ${facName(f.faction)}: ${pc(f.score)} of points`).join('\n');
   return {art: `<div class="champ" data-tip="${esc(`${pretty(m)}\n${all}`)}"><img src="${UI}champ-${CHAMP[bf.faction]}.webp" alt="${esc(facName(bf.faction))} champion"></div>`,
-          cap: `<span class="bf"><span class="w">Best as </span><b>${esc(facName(bf.faction))}</b> · ${pc(bf.score)}</span>`};
+          cap: `<span class="bf"><span class="w">Best as </span><b>${esc(facName(bf.faction))}</b>${bf.score >= .5 ? ` · ${pc(bf.score)}` : ''}</span>`};
 }
 function h2hView(rt){
   const byGroup = {}; for (const r of rt.ratings) (byGroup[r.group || 1] ||= []).push(r);
